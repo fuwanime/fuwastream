@@ -12,12 +12,10 @@ import com.fuwanime.data.LibraryRepository
 import com.fuwanime.data.SortOrder
 import com.fuwanime.data.isMatureAnimeGenre
 import com.fuwanime.data.local.SettingsStore
-import com.fuwanime.data.manga.Manga
 import com.fuwanime.data.manga.MangaRepository
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import com.fuwanime.data.manga.dedupeByTitle
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.util.UiText
 import com.fuwanime.util.friendlyText
@@ -74,8 +72,6 @@ data class ExploreUiState(
     val endReached: Boolean = false,
     val error: UiText? = null,
     /** Universal search: manga hits shown next to the anime results. */
-    val mangaResults: List<Manga> = emptyList(),
-    val mangaLoading: Boolean = false,
     val kuramanimeLoading: Boolean = false,
     val animekompiLoading: Boolean = false,
 )
@@ -104,7 +100,6 @@ class ExploreViewModel(
     private var nextPage = 0
     private var loadJob: Job? = null
     private var debounceJob: Job? = null
-    private var mangaJob: Job? = null
     private var kuramanimeJob: Job? = null
     private var kuramanimeRaw = emptyList<Anime>()
     private var animekompiJob: Job? = null
@@ -168,37 +163,8 @@ class ExploreViewModel(
         animekompiRaw = emptyList()
         _state.update { it.copy(results = emptyList(), loading = true, endReached = false, error = null) }
         loadMore()
-        searchManga(_state.value.filters.query)
         searchKuramanime(_state.value.filters.query)
         searchAnimekompi(_state.value.filters.query)
-    }
-
-    /** Universal search: anime and manga in one query, without waiting for the anime pager to finish. */
-    private fun searchManga(query: String) {
-        mangaJob?.cancel()
-        val q = query.trim()
-        if (q.length < 2) {
-            _state.update { it.copy(mangaResults = emptyList(), mangaLoading = false) }
-            return
-        }
-        mangaJob = viewModelScope.launch {
-            _state.update { it.copy(mangaLoading = true) }
-            val (local, english) = coroutineScope {
-                val id = async {
-                    try {
-                        (1..3).flatMap { page -> mangaRepository.searchIndonesiaPaged(q, page).items }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                }
-                val en = async { try { mangaRepository.searchComix(q) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() } }
-                id.await() to en.await()
-            }
-            val merged = dedupeByTitle((local + english).distinctBy { it.id }).take(60)
-            _state.update { it.copy(mangaResults = merged, mangaLoading = false) }
-        }
     }
 
     /** Kuramanime as an additive anime source: search when typing, popular browse when query is empty. */
