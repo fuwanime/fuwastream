@@ -252,4 +252,7 @@
     <string name="mine_qr_scan_done_action">完成</string>
     <string name="mine_qr_scan_corrupt">二维码无法读取。请从头重新扫描。</string>
     <string name="mine_qr_scan_failed">恢复失败：%1$s</string>
+
+    <string name="mine_hide_mature">隐藏 18+ 内容</string>
+    <string name="mine_hide_mature_desc">成人动画和漫画不会出现在搜索中，除非将年龄筛选设为成人</string>
 </resources>

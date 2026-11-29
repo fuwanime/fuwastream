@@ -6,6 +6,9 @@ import com.fuwanime.ui.manga.MangaTabScreen
 import com.fuwanime.ui.manga.MangaReaderRoute
 import com.fuwanime.ui.manga.MangaDetailRoute
 import com.fuwanime.ui.manga.pendingMangaGenre
+import com.fuwanime.ui.novel.NovelRoute
+import com.fuwanime.ui.novel.NovelDetailRoute
+import com.fuwanime.ui.novel.NovelReaderRoute
 import androidx.compose.ui.res.stringResource
 import com.fuwanime.R
 import androidx.annotation.StringRes
@@ -142,6 +145,12 @@ internal object Routes {
     fun mangaDetail(id: String) = "manga/${Uri.encode(id)}"
     const val MANGA_READER = "manga/{mangaId}/read/{chapterId}"
     fun mangaReader(mangaId: String, chapterId: String) = "manga/${Uri.encode(mangaId)}/read/${Uri.encode(chapterId)}"
+
+    const val NOVEL = "novel"
+    const val NOVEL_DETAIL = "novel/{slug}"
+    const val NOVEL_READER = "novel/{slug}/read/{number}"
+    fun novelDetail(slug: String) = "novel/${Uri.encode(slug)}"
+    fun novelReader(slug: String, number: Int) = "novel/${Uri.encode(slug)}/read/$number"
 
     fun legal(type: String) = "legal/${Uri.encode(type)}"
 
@@ -361,6 +370,7 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                     focusSearch = entry.arguments?.getBoolean("focus") == true,
                                     onAnimeClick = openAnime,
                                     onMangaClick = openManga,
+                                    onNovelClick = { nav.navigate(Routes.NOVEL) },
                                 )
                             }
                         }
@@ -394,6 +404,31 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                     entry.arguments?.getString("chapterId").orEmpty(),
                                     onBack = { nav.popBackStack() },
                                 )
+                            }
+                        }
+                        composable(Routes.NOVEL) {
+                            Scoped { NovelRoute(onNovel = { nav.navigate(Routes.novelDetail(it)) }, onBack = { nav.popBackStack() }) }
+                        }
+                        composable(
+                            Routes.NOVEL_DETAIL,
+                            arguments = listOf(navArgument("slug") { type = NavType.StringType }),
+                        ) { entry ->
+                            val slug = entry.arguments?.getString("slug").orEmpty()
+                            Scoped {
+                                NovelDetailRoute(slug, onRead = { s, n -> nav.navigate(Routes.novelReader(s, n)) }, onBack = { nav.popBackStack() })
+                            }
+                        }
+                        composable(
+                            Routes.NOVEL_READER,
+                            arguments = listOf(
+                                navArgument("slug") { type = NavType.StringType },
+                                navArgument("number") { type = NavType.IntType },
+                            ),
+                        ) { entry ->
+                            val slug = entry.arguments?.getString("slug").orEmpty()
+                            val number = entry.arguments?.getInt("number") ?: 1
+                            Scoped {
+                                NovelReaderRoute(slug, number, onNavigate = { nav.navigate(Routes.novelReader(slug, it)) }, onBack = { nav.popBackStack() })
                             }
                         }
                         composable(Routes.SCHEDULE) { Scoped { ScheduleRoute(onAnimeClick = openAnime) } }

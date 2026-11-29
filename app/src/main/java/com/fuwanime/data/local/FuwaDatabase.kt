@@ -187,8 +187,8 @@ interface DownloadDao {
 }
 
 @Database(
-    entities = [FavoriteEntity::class, WatchHistoryEntity::class, SearchHistoryEntity::class, DownloadEntity::class, WatchDailyEntity::class, AnimeLinkEntity::class, MangaFavoriteEntity::class, MangaHistoryEntity::class, MangaDownloadEntity::class, ContentPreferenceEntity::class, SourceStatEntity::class, ProfileEntity::class, QuestEntity::class, CountedEntity::class, BorderEntity::class, CollectionListEntity::class, CollectionItemEntity::class, SavedSearchFilterEntity::class, PlaybackBookmarkEntity::class],
-    version = 14,
+    entities = [FavoriteEntity::class, WatchHistoryEntity::class, SearchHistoryEntity::class, DownloadEntity::class, WatchDailyEntity::class, AnimeLinkEntity::class, MangaFavoriteEntity::class, MangaHistoryEntity::class, MangaDownloadEntity::class, ContentPreferenceEntity::class, SourceStatEntity::class, ProfileEntity::class, QuestEntity::class, CountedEntity::class, BorderEntity::class, CollectionListEntity::class, CollectionItemEntity::class, SavedSearchFilterEntity::class, PlaybackBookmarkEntity::class, NovelProgressEntity::class],
+    version = 15,
     exportSchema = false,
 )
 abstract class FuwaDatabase : RoomDatabase() {
@@ -207,12 +207,23 @@ abstract class FuwaDatabase : RoomDatabase() {
     abstract fun collectionListDao(): CollectionListDao
     abstract fun savedSearchFilterDao(): SavedSearchFilterDao
     abstract fun playbackBookmarkDao(): PlaybackBookmarkDao
+    abstract fun novelProgressDao(): NovelProgressDao
 
     companion object {
         fun create(context: Context): FuwaDatabase =
             Room.databaseBuilder(context, FuwaDatabase::class.java, "fuwanime.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                 .build()
+
+        /** v15 adds light-novel reading progress; nothing existing changes. */
+        internal val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `novel_progress` (`slug` TEXT PRIMARY KEY NOT NULL, `title` TEXT NOT NULL, " +
+                        "`cover` TEXT NOT NULL, `chapterNumber` INTEGER NOT NULL, `chapterTitle` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL)",
+                )
+            }
+        }
 
         /** v14 adds player bookmark moments ("momen menarik"); nothing existing changes. */
         internal val MIGRATION_13_14 = object : Migration(13, 14) {

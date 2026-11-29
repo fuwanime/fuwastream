@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
@@ -61,6 +62,9 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -104,6 +108,9 @@ import com.fuwanime.ui.components.MessageState
 import com.fuwanime.ui.components.PosterCard
 import com.fuwanime.ui.components.PosterSkeleton
 import com.fuwanime.ui.components.TagChip
+import com.fuwanime.data.manga.Manga
+import com.fuwanime.ui.manga.mangaStatusLabel
+import com.fuwanime.ui.manga.toPoster
 import com.fuwanime.ui.motion.Motion
 import com.fuwanime.ui.motion.OpenAnime
 import com.fuwanime.ui.motion.rememberStaggerState
@@ -122,14 +129,14 @@ fun availableAnimeGenres(matureContent: Boolean): List<String> =
     if (matureContent) GeneralAnimeGenres + MATURE_ANIME_GENRES else GeneralAnimeGenres
 
 @Composable
-fun ExploreRoute(focusSearch: Boolean, onAnimeClick: OpenAnime, onMangaClick: (String) -> Unit) {
+fun ExploreRoute(focusSearch: Boolean, onAnimeClick: OpenAnime, onMangaClick: (String) -> Unit, onNovelClick: () -> Unit) {
     val vm: ExploreViewModel = fuwaViewModel { c, h ->
         ExploreViewModel(c.animeRepository, c.libraryRepository, c.mangaRepository, c.settingsStore, h)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val recent by vm.recentSearches.collectAsStateWithLifecycle()
     val matureContent by vm.matureContent.collectAsStateWithLifecycle()
-    ExploreScreen(state, recent, matureContent, focusSearch, vm, onAnimeClick, onMangaClick)
+    ExploreScreen(state, recent, matureContent, focusSearch, vm, onAnimeClick, onMangaClick, onNovelClick)
 }
 
 @Composable
@@ -141,6 +148,7 @@ private fun ExploreScreen(
     vm: ExploreViewModel,
     onAnimeClick: OpenAnime,
     onMangaClick: (String) -> Unit,
+    onNovelClick: () -> Unit,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -195,7 +203,7 @@ private fun ExploreScreen(
         TextField(
             value = state.filters.query,
             onValueChange = vm::onQueryChange,
-            placeholder = { Text(stringResource(R.string.ux_search_all)) },
+            placeholder = { Text(stringResource(if (state.filters.kind == SearchKind.MANGA) R.string.browse_search_manga else R.string.ux_search_all)) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             trailingIcon = {
                 if (state.filters.query.isNotEmpty()) {
@@ -232,6 +240,26 @@ private fun ExploreScreen(
                 .padding(horizontal = 16.dp)
                 .focusRequester(focusRequester)
                 .onFocusChanged { searchFocused = it.isFocused },
+        )
+
+        // Manga and anime searches are separate runs; the selector keeps their sources from mixing.
+        SingleChoiceSegmentedButtonRow(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        ) {
+            SearchKind.entries.forEachIndexed { i, kind ->
+                SegmentedButton(
+                    selected = state.filters.kind == kind,
+                    onClick = { vm.setKind(kind) },
+                    shape = SegmentedButtonDefaults.itemShape(i, SearchKind.entries.size),
+                ) { Text(stringResource(kind.label)) }
+            }
+        }
+
+        AssistChip(
+            onClick = onNovelClick,
+            label = { Text(stringResource(R.string.novel_entry)) },
+            leadingIcon = { Icon(Icons.Rounded.MenuBook, null) },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
         )
 
         if (!showRecent) {
@@ -288,12 +316,43 @@ private fun RecentSearches(items: List<String>, topPad: Dp, onPick: (String) -> 
 
 @Composable
 private fun FilterBar(filters: ExploreFilters, matureContent: Boolean, vm: ExploreViewModel) {
-    // One row: the genre picker (a sheet) then the content types, instead of a second endless row of genres.
+    // One row: the genre picker (a sheet), content types, then the age facet — instead of endless genre chips.
     var genresOpen by remember { mutableStateOf(false) }
+    var maturityOpen by remember { mutableStateOf(false) }
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(key = "genre") { GenreChip(filters.genres.size) { genresOpen = true } }
-        items(TypeFilter.entries, key = { it.name }) { t ->
-            TagChip(stringResource(t.label), onClick = { vm.setType(t) }, selected = t == filters.type)
+        if (filters.kind.includesAnime) item(key = "genre") { GenreChip(filters.genres.size) { genresOpen = true } }
+        if (filters.kind.includesAnime) {
+            items(TypeFilter.entries, key = { it.name }) { t ->
+                TagChip(stringResource(t.label), onClick = { vm.setType(t) }, selected = t == filters.type)
+            }
+        }
+        item(key = "maturity") {
+            Box {
+                TagChip(
+                    stringResource(filters.maturity.label),
+                    onClick = { maturityOpen = true },
+                    selected = filters.maturity != MaturityFilter.ALL,
+                )
+                DropdownMenu(
+                    maturityOpen,
+                    onDismissRequest = { maturityOpen = false },
+                    shape = MaterialTheme.shapes.medium,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    MenuLabel(stringResource(R.string.browse_maturity_menu))
+                    MaturityFilter.entries.forEach { m ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(m.label)) },
+                            onClick = { vm.setMaturity(m); maturityOpen = false },
+                            trailingIcon = { if (m == filters.maturity) Icon(Icons.Rounded.Check, null) },
+                            colors = MenuDefaults.itemColors(
+                                textColor = MaterialTheme.colorScheme.onSurface,
+                                trailingIconColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
+                }
+            }
         }
     }
     if (genresOpen) {
@@ -320,8 +379,14 @@ private fun ResultsHeader(filters: ExploreFilters, vm: ExploreViewModel, onRando
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            filters.query.trim().takeIf { it.isNotEmpty() }?.let { stringResource(R.string.browse_results_for, it) }
-                ?: filters.genres.takeIf { it.isNotEmpty() }?.joinToString(" + ") ?: filters.type.takeIf { it != TypeFilter.ALL }?.let { stringResource(it.label) } ?: stringResource(R.string.browse_all_anime),
+            when {
+                filters.query.trim().isNotEmpty() -> stringResource(R.string.browse_results_for, filters.query.trim())
+                filters.kind == SearchKind.MANGA -> stringResource(R.string.manga_tab)
+                filters.type == TypeFilter.DONGHUA -> stringResource(R.string.browse_type_donghua)
+                filters.genres.isNotEmpty() -> filters.genres.joinToString(" + ")
+                filters.type != TypeFilter.ALL -> stringResource(filters.type.label)
+                else -> stringResource(R.string.browse_all_anime)
+            },
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f),
@@ -425,10 +490,12 @@ private fun ResultsGrid(
         if (nearEnd && state.results.isNotEmpty() && !state.loading) vm.loadMore()
     }
 
+    val showManga = state.filters.kind.includesManga
+    val mangaCaption = mangaStatusLabel()
     val branch = when {
-        state.loading && state.results.isEmpty() -> ResultsBranch.LOADING
-        state.error != null && state.results.isEmpty() -> ResultsBranch.ERROR
-        state.results.isEmpty() && !state.loadingMore && !state.kuramanimeLoading && !state.animekompiLoading -> ResultsBranch.EMPTY
+        state.loading && state.results.isEmpty() && state.mangaResults.isEmpty() -> ResultsBranch.LOADING
+        state.error != null && state.results.isEmpty() && state.mangaResults.isEmpty() -> ResultsBranch.ERROR
+        state.results.isEmpty() && state.mangaResults.isEmpty() && !state.loadingMore && !state.mangaLoading && !state.kuramanimeLoading && !state.animekompiLoading && !state.donghuaLoading -> ResultsBranch.EMPTY
         else -> ResultsBranch.RESULTS
     }
     Crossfade(branch, animationSpec = tween(Motion.Medium), label = "exploreResults") { shown ->
@@ -458,6 +525,34 @@ private fun ResultsGrid(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (showManga && state.mangaResults.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "manga-header") {
+                    Text(
+                        stringResource(R.string.manga_tab),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+                    )
+                }
+                items(state.mangaResults, key = { "manga-" + it.id }) { manga ->
+                    PosterCard(
+                        manga.toPoster(),
+                        onClick = { onMangaClick(manga.id) },
+                        modifier = Modifier.animateItem(),
+                        caption = mangaCaption(manga.status),
+                    )
+                }
+            }
+            if (showManga && state.mangaResults.isNotEmpty() && state.results.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "anime-header") {
+                    Text(
+                        stringResource(if (state.filters.type == TypeFilter.DONGHUA) R.string.browse_type_donghua else R.string.browse_all_anime),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 2.dp),
+                    )
+                }
+            }
             itemsIndexed(state.results, key = { _, a -> a.id }) { index, anime ->
                 PosterCard(
                     anime,
@@ -466,7 +561,7 @@ private fun ResultsGrid(
                     sharedOrigin = "explore",
                 )
             }
-            if (state.kuramanimeLoading || state.animekompiLoading) {
+            if (state.mangaLoading || state.kuramanimeLoading || state.animekompiLoading || state.donghuaLoading) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)

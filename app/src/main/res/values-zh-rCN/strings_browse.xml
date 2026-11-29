@@ -57,4 +57,15 @@
     <string name="browse_schedule_continuing">续播</string>
     <string name="browse_schedule_section">%1$s（%2$d）</string>
     <string name="source_kuramanime">Kuramanime</string>
+
+    <string name="browse_kind_anime">动画</string>
+    <string name="browse_kind_manga">漫画</string>
+    <string name="browse_kind_all">全部</string>
+    <string name="browse_type_donghua">国漫</string>
+    <string name="browse_maturity_menu">年龄分级</string>
+    <string name="browse_maturity_all">全部</string>
+    <string name="browse_maturity_all_ages">全年龄</string>
+    <string name="browse_maturity_adult">成人</string>
+    <string name="browse_search_manga">搜索漫画</string>
+    <string name="novel_entry">阅读轻小说</string>
 </resources>

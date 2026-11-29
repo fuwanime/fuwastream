@@ -57,4 +57,15 @@
     <string name="browse_schedule_continuing">Sambungan</string>
     <string name="browse_schedule_section">%1$s (%2$d)</string>
     <string name="source_kuramanime">Kuramanime</string>
+
+    <string name="browse_kind_anime">Anime</string>
+    <string name="browse_kind_manga">Manga</string>
+    <string name="browse_kind_all">Semua</string>
+    <string name="browse_type_donghua">Donghua</string>
+    <string name="browse_maturity_menu">Kumpulan umur</string>
+    <string name="browse_maturity_all">Semua</string>
+    <string name="browse_maturity_all_ages">Semua umur</string>
+    <string name="browse_maturity_adult">Dewasa</string>
+    <string name="browse_search_manga">Cari manga</string>
+    <string name="novel_entry">Baca novel ringan</string>
 </resources>

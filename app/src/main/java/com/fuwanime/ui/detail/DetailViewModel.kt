@@ -24,6 +24,7 @@ import com.fuwanime.data.local.ContentPreferenceEntity
 import com.fuwanime.data.local.TitleNotifyMode
 import com.fuwanime.data.remote.AnimeApiService.Companion.EPISODE_PAGE_SIZE
 import com.fuwanime.data.remote.isKuramanimeId
+import com.fuwanime.data.remote.isRajadonghuaId
 import android.content.res.Resources
 import com.fuwanime.R
 import com.fuwanime.util.UiText
@@ -185,8 +186,8 @@ class DetailViewModel(
             }
             val latest = newest.maxOfOrNull { it.sortKey }?.takeIf { it != Double.MAX_VALUE }
             val pageCount = when {
-                // Kuramanime returns the whole list on page 0, regardless of episode number.
-                isKuramanimeId(animeId) -> 1
+                // Kuramanime/Raja Donghua return the whole list on page 0, regardless of episode number.
+                isKuramanimeId(animeId) || isRajadonghuaId(animeId) -> 1
                 newest.size < EPISODE_PAGE_SIZE || latest == null -> 1
                 else -> ceil(latest / EPISODE_PAGE_SIZE).toInt().coerceAtLeast(1)
             }
@@ -302,7 +303,7 @@ class DetailViewModel(
             }
             val pageCount = ceil(newest.sortKey / EPISODE_PAGE_SIZE).toInt().coerceAtLeast(1)
             val inFlight = downloads.forAnime(animeId).first()
-            val all = if (isKuramanimeId(animeId)) {
+            val all = if (isKuramanimeId(animeId) || isRajadonghuaId(animeId)) {
                 repo.episodePage(animeId, 0).getOrNull().orEmpty()
             } else {
                 (pageCount - 1 downTo 0).flatMap { page ->

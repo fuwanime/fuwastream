@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.SignalCellularAlt
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.SystemUpdateAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -345,6 +346,15 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                     stringResource(R.string.manga_settings_mature_desc),
                     mature,
                 ) { vm.update { setMatureContent(it) } }
+            }
+            item {
+                val hideMature by vm.store.hideMature.collectAsStateWithLifecycle(true)
+                SwitchRow(
+                    Icons.Rounded.VisibilityOff,
+                    stringResource(R.string.mine_hide_mature),
+                    stringResource(R.string.mine_hide_mature_desc),
+                    hideMature,
+                ) { vm.update { setHideMature(it) } }
             }
 
             item { Group(stringResource(R.string.mine_group_player)) }

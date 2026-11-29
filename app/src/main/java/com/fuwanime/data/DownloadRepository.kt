@@ -14,7 +14,9 @@ import com.fuwanime.data.local.DownloadDao
 import com.fuwanime.data.local.DownloadEntity
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.AnimekompiSource
+import com.fuwanime.data.remote.RajadonghuaSource
 import com.fuwanime.data.remote.isAnimekompiId
+import com.fuwanime.data.remote.isRajadonghuaId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -124,6 +126,8 @@ class DownloadRepository(
                         if (isAnimekompiId(episode.id)) {
                             addRequestHeader("Referer", AnimekompiSource.BASE + "/")
                             addRequestHeader("Origin", AnimekompiSource.BASE)
+                        } else if (isRajadonghuaId(episode.id)) {
+                            addRequestHeader("Referer", RajadonghuaSource.BASE + "/")
                         }
                     }
                     .setTitle(localizedContext(context).getString(R.string.system_download_title, show.title, episode.number))

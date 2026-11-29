@@ -252,4 +252,7 @@
     <string name="mine_qr_scan_done_action">Selesai</string>
     <string name="mine_qr_scan_corrupt">QR tidak bisa dibaca. Coba scan ulang dari awal.</string>
     <string name="mine_qr_scan_failed">Gagal memulihkan: %1$s</string>
+
+    <string name="mine_hide_mature">Sembunyikan konten 18+</string>
+    <string name="mine_hide_mature_desc">Anime dan manga dewasa tidak muncul di pencarian sampai filter usia diubah ke Dewasa</string>
 </resources>

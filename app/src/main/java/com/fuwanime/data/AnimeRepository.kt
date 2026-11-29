@@ -7,8 +7,10 @@ import androidx.annotation.StringRes
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.AnimekompiSource
 import com.fuwanime.data.remote.KuramanimeSource
+import com.fuwanime.data.remote.RajadonghuaSource
 import com.fuwanime.data.remote.isAnimekompiId
 import com.fuwanime.data.remote.isKuramanimeId
+import com.fuwanime.data.remote.isRajadonghuaId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -34,6 +36,7 @@ class AnimeRepository(
     private val cachedApi: AnimeApiService = api,
     private val kuramanime: KuramanimeSource? = null,
     private val animekompi: AnimekompiSource? = null,
+    private val rajadonghua: RajadonghuaSource? = null,
     /** Global "Mature content" preference; false hides anime carrying explicit mature genres. */
     private val mature: suspend () -> Boolean = { false },
 ) {
@@ -79,6 +82,8 @@ class AnimeRepository(
         type: String? = null,
         genre: String? = null,
         cacheOnly: Boolean = false,
+        /** Keep explicit titles even while the mature setting hides them (age facet "Dewasa"). */
+        includeMature: Boolean = false,
     ): Result<List<Anime>> =
         io {
             val source = if (cacheOnly) cachedApi else api
@@ -98,7 +103,8 @@ class AnimeRepository(
                 else -> source.explore(page = page, sort = sort.apiValue, keyword = "")
             }
             val items = response.data?.movie.orEmpty()
-            remember(visible(items.map { it.toAnime() }.distinctBy { it.id }))
+            val mapped = items.map { it.toAnime() }.distinctBy { it.id }
+            remember(if (includeMature) mapped else visible(mapped))
         }
 
     private suspend fun ensureGenreIds(): Map<String, String> {
@@ -158,6 +164,10 @@ class AnimeRepository(
             val kr = kuramanime ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
             val anime = kr.detail(id)
             AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
+        } else if (isRajadonghuaId(id)) {
+            val rjd = rajadonghua ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
+            val anime = rjd.detail(id)
+            AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
         } else {
             val data = api.detail(id).data
             val anime = data?.movie?.toAnime() ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
@@ -183,6 +193,10 @@ class AnimeRepository(
                 // Kuramanime lists all episodes in one page; return newest-first on page 0 to match app convention.
                 if (page != 0) emptyList()
                 else (kuramanime?.episodes(animeId).orEmpty()).sortedByDescending { it.sortKey }
+            isRajadonghuaId(animeId) ->
+                // Raja Donghua also hands out the whole episode list at once.
+                if (page != 0) emptyList()
+                else (rajadonghua?.episodes(animeId).orEmpty()).sortedByDescending { it.sortKey }
             else -> {
                 api.episodes(animeId, page = page).data?.episode.orEmpty().map { it.toEpisode() }
             }
@@ -202,6 +216,10 @@ class AnimeRepository(
         } else if (isKuramanimeId(animeId)) {
             val q = query.trim()
             val all = episodePages[animeId]?.get(0) ?: kuramanime?.episodes(animeId).orEmpty().sortedByDescending { it.sortKey }
+            all.filter { it.number.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
+        } else if (isRajadonghuaId(animeId)) {
+            val q = query.trim()
+            val all = episodePages[animeId]?.get(0) ?: rajadonghua?.episodes(animeId).orEmpty().sortedByDescending { it.sortKey }
             all.filter { it.number.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
         } else {
             api.episodes(animeId, page = 0, search = query.trim()).data?.episode.orEmpty().map { it.toEpisode() }
@@ -233,7 +251,7 @@ class AnimeRepository(
 
     /** For episodes opened from history: estimate the page from the episode number, then verify. */
     private suspend fun locatePage(animeId: String, episode: Episode): Int? {
-        if (isAnimekompiId(animeId) || isKuramanimeId(animeId)) {
+        if (isAnimekompiId(animeId) || isKuramanimeId(animeId) || isRajadonghuaId(animeId)) {
             val page = pageOf(animeId, episode.id)
             if (page != null) return page
             // ensure page 0 loaded
@@ -263,6 +281,11 @@ class AnimeRepository(
             val stream = kr.stream(episodeId)
             if (stream.sources.isEmpty()) throw UiTextException(UiText(R.string.common_error_stream_unavailable))
             stream
+        } else if (isRajadonghuaId(episodeId)) {
+            val rjd = rajadonghua ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            val stream = rjd.stream(episodeId)
+            if (stream.sources.isEmpty()) throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            stream
         } else {
             val data = api.stream(episodeId).data ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
             val servers = data.server.orEmpty().filter { it.link.isNotBlank() }
@@ -277,19 +300,22 @@ class AnimeRepository(
 
     // --- Kuramanime browse/search (additive source) ---
 
-    suspend fun kuramanimeBrowse(order: String = "popular", page: Int = 1): Result<List<Anime>> = io {
+    suspend fun kuramanimeBrowse(order: String = "popular", page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
         val kr = kuramanime ?: return@io emptyList()
-        remember(visible(kr.browse(order, page).items))
+        val items = kr.browse(order, page).items
+        remember(if (includeMature) items else visible(items))
     }
 
-    suspend fun kuramanimeLatest(page: Int = 1): Result<List<Anime>> = io {
+    suspend fun kuramanimeLatest(page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
         val kr = kuramanime ?: return@io emptyList()
-        remember(visible(kr.latest(page).items))
+        val items = kr.latest(page).items
+        remember(if (includeMature) items else visible(items))
     }
 
-    suspend fun kuramanimeSearch(query: String): Result<List<Anime>> = io {
+    suspend fun kuramanimeSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
         val kr = kuramanime ?: return@io emptyList()
-        remember(visible(kr.search(query)))
+        val items = kr.search(query)
+        remember(if (includeMature) items else visible(items))
     }
 
     suspend fun kuramanimeSchedule(day: String): Result<List<Anime>> = io {
@@ -299,24 +325,47 @@ class AnimeRepository(
 
     // --- Animekompi browse/search (additive source) ---
 
-    suspend fun animekompiBrowse(order: String = "popular", page: Int = 1): Result<List<Anime>> = io {
+    suspend fun animekompiBrowse(order: String = "popular", page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
         val ak = animekompi ?: return@io emptyList()
-        remember(visible(ak.browse(order, page).items))
+        val items = ak.browse(order, page).items
+        remember(if (includeMature) items else visible(items))
     }
 
-    suspend fun animekompiLatest(page: Int = 1): Result<List<Anime>> = io {
+    suspend fun animekompiLatest(page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
         val ak = animekompi ?: return@io emptyList()
-        remember(visible(ak.latest(page).items))
+        val items = ak.latest(page).items
+        remember(if (includeMature) items else visible(items))
     }
 
-    suspend fun animekompiSearch(query: String): Result<List<Anime>> = io {
+    suspend fun animekompiSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
         val ak = animekompi ?: return@io emptyList()
-        remember(visible(ak.search(query)))
+        val items = ak.search(query)
+        remember(if (includeMature) items else visible(items))
     }
 
     suspend fun animekompiSchedule(day: String): Result<List<Anime>> = io {
         val ak = animekompi ?: return@io emptyList()
         remember(visible(ak.schedule(day)))
+    }
+
+    // --- Raja Donghua browse/search (donghua-only additive source) ---
+
+    suspend fun rajadonghuaBrowse(order: String = "popular", page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
+        val rjd = rajadonghua ?: return@io emptyList()
+        val items = rjd.browse(order, page).items
+        remember(if (includeMature) items else visible(items))
+    }
+
+    suspend fun rajadonghuaLatest(page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
+        val rjd = rajadonghua ?: return@io emptyList()
+        val items = rjd.latest(page).items
+        remember(if (includeMature) items else visible(items))
+    }
+
+    suspend fun rajadonghuaSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
+        val rjd = rajadonghua ?: return@io emptyList()
+        val items = rjd.search(query)
+        remember(if (includeMature) items else visible(items))
     }
 
     private suspend fun <T> io(block: suspend () -> T): Result<T> = withContext(Dispatchers.IO) {

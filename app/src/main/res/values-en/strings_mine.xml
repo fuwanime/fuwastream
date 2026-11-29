@@ -258,4 +258,7 @@
     <string name="mine_qr_scan_done_action">Done</string>
     <string name="mine_qr_scan_corrupt">The QR could not be read. Try scanning again from the start.</string>
     <string name="mine_qr_scan_failed">Restore failed: %1$s</string>
+
+    <string name="mine_hide_mature">Hide 18+ content</string>
+    <string name="mine_hide_mature_desc">Adult anime and manga stay out of search until the age filter is set to Adult</string>
 </resources>

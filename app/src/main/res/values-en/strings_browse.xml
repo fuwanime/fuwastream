@@ -57,4 +57,15 @@
     <string name="browse_schedule_continuing">Continuing</string>
     <string name="browse_schedule_section">%1$s (%2$d)</string>
     <string name="source_kuramanime">Kuramanime</string>
+
+    <string name="browse_kind_anime">Anime</string>
+    <string name="browse_kind_manga">Manga</string>
+    <string name="browse_kind_all">All</string>
+    <string name="browse_type_donghua">Donghua</string>
+    <string name="browse_maturity_menu">Age group</string>
+    <string name="browse_maturity_all">All</string>
+    <string name="browse_maturity_all_ages">All ages</string>
+    <string name="browse_maturity_adult">Adult</string>
+    <string name="browse_search_manga">Search manga</string>
+    <string name="novel_entry">Read light novel</string>
 </resources>
