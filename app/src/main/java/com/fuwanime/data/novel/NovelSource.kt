@@ -50,12 +50,27 @@ class NovelSource(private val client: OkHttpClient) {
     }
 
     suspend fun chapters(slug: String): List<NovelChapter> {
+        // The chapter list is lazy-loaded in groups of 25; the detail HTML only carries the
+        // group ranges (data-to). Walk the ranges through the JSON endpoint to get every chapter.
         val html = get("/novel/$slug")
-        return allMatches(html, """/novel/${Regex.escape(slug)}/chapter-(\d+)""")
-            .mapNotNull { it.toIntOrNull() }
-            .distinct()
-            .sortedByDescending { it }
-            .map { NovelChapter(it) }
+        val maxTo = Regex("""data-to="(\d+)"""").findAll(html)
+            .mapNotNull { it.groupValues[1].toIntOrNull() }.maxOrNull() ?: 1
+        val out = LinkedHashMap<Int, String>()
+        var from = 1
+        while (from <= maxTo) {
+            val to = from + 24
+            val json = runCatching { get("/novel/$slug/chapters?from=$from&to=$to") }.getOrNull() ?: break
+            runCatching {
+                val arr = org.json.JSONObject(json).optJSONArray("chapters") ?: return@runCatching
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val num = o.optInt("num", 0)
+                    if (num > 0) out[num] = o.optString("title", "")
+                }
+            }
+            from = to + 1
+        }
+        return out.map { (n, t) -> NovelChapter(n, t) }.sortedByDescending { it.number }
     }
 
     /** Chapter prose as plain text with paragraph breaks preserved. */

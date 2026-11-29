@@ -91,7 +91,8 @@ fun NovelDetailRoute(slug: String, onRead: (slug: String, number: Int) -> Unit, 
             }
             items(chapters, key = { it.number }) { ch ->
                 ListItem(
-                    headlineContent = { Text("Bab ${ch.number}") },
+                    headlineContent = { Text(ch.title.ifBlank { "Bab ${ch.number}" }) },
+                    supportingContent = if (ch.title.isNotBlank()) { { Text("Bab ${ch.number}") } } else null,
                     modifier = Modifier.clickable { onRead(slug, ch.number) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 )
