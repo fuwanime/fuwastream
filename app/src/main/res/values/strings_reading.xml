@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_to_manga">Beralih ke Baca (manga, manhwa, manhua, light novel)</string>
+    <string name="nav_to_anime">Beralih ke Anime dan Donghua</string>
+    <string name="browse_search_reading">Cari manga, manhwa, manhua, atau light novel</string>
+    <string name="reading_schedule_title">Jadwal Bacaan</string>
+    <string name="reading_schedule_subtitle">Chapter terbaru manga, manhwa, manhua, dan light novel</string>
+    <string name="reading_schedule_empty">Belum ada update chapter.</string>
+    <string name="reading_library_title">Koleksi Bacaan</string>
+    <string name="reading_library_subtitle">Lanjutkan membaca dan judul favoritmu</string>
+</resources>

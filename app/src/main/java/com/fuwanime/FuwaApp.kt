@@ -86,9 +86,9 @@ class AppContainer(private val app: Application) {
         AnimeApiService.create(apiHttpClient),
         AnimeApiService.create(apiHttpClient.newBuilder().addInterceptor(ForceCache).build()),
         kuramanime = KuramanimeSource(httpClient, mature = { !settingsStore.hideMature.first() }),
-        animekompi = AnimekompiSource(httpClient, mature = { settingsStore.matureContent.first() }),
+        animekompi = AnimekompiSource(httpClient, mature = { !settingsStore.hideMature.first() }),
         rajadonghua = RajadonghuaSource(httpClient, mature = { !settingsStore.hideMature.first() }),
-        mature = { settingsStore.matureContent.first() || !settingsStore.hideMature.first() },
+        mature = { !settingsStore.hideMature.first() },
     )
 
     /** For writes that must outlive the screen that started them (e.g. saving progress on exit). */
@@ -178,8 +178,8 @@ class AppContainer(private val app: Application) {
             webtoon = WebtoonSource(mangaHttpClient),
             kakaManga = KakaMangaSource(mangaHttpClient),
             mangaPark = MangaParkSource(mangaHttpClient),
-            rawkuma = RawkumaSource(mangaHttpClient, mature = { settingsStore.matureContent.first() }),
-            mature = { settingsStore.matureContent.first() },
+            rawkuma = RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }),
+            mature = { !settingsStore.hideMature.first() },
         )
     }
 

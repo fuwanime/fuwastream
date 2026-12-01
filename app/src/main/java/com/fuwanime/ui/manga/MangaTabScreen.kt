@@ -1,5 +1,6 @@
 package com.fuwanime.ui.manga
 
+import androidx.annotation.StringRes
 import com.fuwanime.ui.components.SectionHeader
 import com.fuwanime.data.manga.MangaTag
 import com.fuwanime.data.manga.MangaType
@@ -47,7 +48,7 @@ import com.fuwanime.util.fuwaViewModel
 
 /** The Manga tab: search and filters on top; shelves (Lanjut baca, Populer, Terbaru) until a search or filter is active. */
 @Composable
-fun MangaTabScreen(onMangaClick: (String) -> Unit, onRead: (mangaId: String, chapterId: String) -> Unit) {
+fun MangaTabScreen(onMangaClick: (String) -> Unit, onRead: (mangaId: String, chapterId: String) -> Unit, @StringRes headerRes: Int = R.string.manga_tab) {
     val homeVm: MangaHomeViewModel = fuwaViewModel { c, _ -> MangaHomeViewModel(c.mangaRepository, c.mangaLibrary) }
     val exploreVm: MangaExploreViewModel = fuwaViewModel { c, _ -> MangaExploreViewModel(c.mangaRepository) }
     val home by homeVm.state.collectAsStateWithLifecycle()
@@ -63,7 +64,7 @@ fun MangaTabScreen(onMangaClick: (String) -> Unit, onRead: (mangaId: String, cha
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Text(
-            stringResource(R.string.manga_tab),
+            stringResource(headerRes),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp),
         )

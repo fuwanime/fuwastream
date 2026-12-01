@@ -1,6 +1,7 @@
 package com.fuwanime.ui.navigation
 
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import com.fuwanime.ui.manga.MangaTabScreen
 import com.fuwanime.ui.manga.MangaReaderRoute
@@ -9,6 +10,9 @@ import com.fuwanime.ui.manga.pendingMangaGenre
 import com.fuwanime.ui.novel.NovelRoute
 import com.fuwanime.ui.novel.NovelDetailRoute
 import com.fuwanime.ui.novel.NovelReaderRoute
+import com.fuwanime.data.local.ContentMode
+import com.fuwanime.ui.schedule.ReadingScheduleRoute
+import com.fuwanime.ui.library.ReadingLibraryRoute
 import androidx.compose.ui.res.stringResource
 import com.fuwanime.R
 import androidx.annotation.StringRes
@@ -23,6 +27,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.HazeState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +41,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemColors
 import androidx.compose.material3.NavigationRail
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,6 +86,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.SmallFloatingActionButton
+import kotlinx.coroutines.launch
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -176,7 +183,6 @@ internal object Routes {
 private enum class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector, val selectedIcon: ImageVector) {
     HOME(Routes.HOME, R.string.common_tab_home, Icons.Outlined.Home, Icons.Rounded.Home),
     EXPLORE(Routes.EXPLORE, R.string.common_tab_explore, Icons.Outlined.Explore, Icons.Rounded.Explore),
-    MANGA(Routes.MANGA_TAB, R.string.manga_tab, Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Rounded.MenuBook),
     SCHEDULE(Routes.SCHEDULE, R.string.common_tab_schedule, Icons.Outlined.CalendarMonth, Icons.Rounded.CalendarMonth),
     LIBRARY(Routes.LIBRARY, R.string.common_tab_library, Icons.Outlined.VideoLibrary, Icons.Rounded.VideoLibrary),
 }
@@ -240,6 +246,12 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
     val currentTab = Tab.entries.firstOrNull { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
 
     val container = (LocalContext.current.applicationContext as FuwaApp).container
+    val contentMode by container.settingsStore.contentMode.collectAsStateWithLifecycle(ContentMode.ANIME)
+    val reading = contentMode == ContentMode.READING
+    val modeScope = rememberCoroutineScope()
+    val toggleMode: () -> Unit = {
+        modeScope.launch { container.settingsStore.setContentMode(if (reading) ContentMode.ANIME else ContentMode.READING) }
+    }
     val animeRepository = container.animeRepository
     val netState by container.networkStatus.state.collectAsStateWithLifecycle()
     val openAnime: (Anime, String) -> Unit = { anime, from ->
@@ -310,19 +322,11 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                 exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + slideOutHorizontally { -it },
             ) {
                 NavigationRail(containerColor = colors.surfaceContainerLow) {
-                    Tab.entries.filter { it != Tab.MANGA }.forEach { tab ->
-                        val selected = tab == currentTab
-                        NavigationRailItem(
-                            selected = selected,
-                            onClick = { onTab(tab) },
-                            icon = { Icon(if (selected) tab.selectedIcon else tab.icon, null) },
-                            label = { NavLabel(stringResource(tab.label), selected) },
-                            colors = railColors,
-                        )
-                    }
+                    Tab.entries.take(2).forEach { tab -> RailItem(tab, currentTab, ::onTab, railColors) }
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        MangaNavFab(active = currentTab == Tab.MANGA, onClick = { nav.navigateTab(Routes.MANGA_TAB) })
+                        ModeNavFab(reading = reading, onToggle = toggleMode)
                     }
+                    Tab.entries.drop(2).forEach { tab -> RailItem(tab, currentTab, ::onTab, railColors) }
                 }
             }
         }
@@ -344,6 +348,13 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                     ) {
                         composable(Routes.HOME) {
                             Scoped {
+                                if (reading) {
+                                    MangaTabScreen(
+                                        onMangaClick = openManga,
+                                        onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
+                                        headerRes = R.string.common_tab_home,
+                                    )
+                                } else {
                                 HomeRoute(
                                     onAnimeClick = openAnime,
                                     onContinue = { e ->
@@ -361,6 +372,7 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                     onSchedule = { nav.navigateTab(Routes.SCHEDULE) },
                                     onExplore = { g -> openExplore(g, false) },
                                 )
+                                }
                             }
                         }
                         composable(
@@ -376,6 +388,7 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                     onAnimeClick = openAnime,
                                     onMangaClick = openManga,
                                     onNovelClick = { nav.navigate(Routes.NOVEL) },
+                                    mangaMode = reading,
                                 )
                             }
                         }
@@ -436,9 +449,20 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                 NovelReaderRoute(slug, number, onNavigate = { nav.navigate(Routes.novelReader(slug, it)) }, onBack = { nav.popBackStack() })
                             }
                         }
-                        composable(Routes.SCHEDULE) { Scoped { ScheduleRoute(onAnimeClick = openAnime) } }
+                        composable(Routes.SCHEDULE) {
+                            Scoped {
+                                if (reading) {
+                                    ReadingScheduleRoute(onMangaClick = openManga, onNovelClick = { nav.navigate(Routes.NOVEL) })
+                                } else {
+                                    ScheduleRoute(onAnimeClick = openAnime)
+                                }
+                            }
+                        }
                         composable(Routes.LIBRARY) {
                             Scoped {
+                                if (reading) {
+                                    ReadingLibraryRoute(onMangaClick = openManga)
+                                } else {
                                 LibraryRoute(
                                     onAnimeClick = openAnime,
                                     onResume = { e -> nav.navigate(playerRouteFor(e, "library")) },
@@ -449,6 +473,7 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                     onQrSend = { nav.navigate(Routes.QR_EXPORT) },
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
                                 )
+                                }
                             }
                         }
                         composable(
@@ -560,8 +585,7 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                             .drawBehind { drawLine(NavHairline, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) },
                         containerColor = Color.Transparent,
                     ) {
-                        // Manga is no longer a bottom tab; its slot holds a FAB instead (same route).
-                        Tab.entries.filter { it != Tab.MANGA }.forEach { tab ->
+                        Tab.entries.take(2).forEach { tab ->
                             val selected = tab == currentTab
                             NavigationBarItem(
                                 selected = selected,
@@ -572,7 +596,17 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                             )
                         }
                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            MangaNavFab(active = currentTab == Tab.MANGA, onClick = { nav.navigateTab(Routes.MANGA_TAB) })
+                            ModeNavFab(reading = reading, onToggle = toggleMode)
+                        }
+                        Tab.entries.drop(2).forEach { tab ->
+                            val selected = tab == currentTab
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { onTab(tab) },
+                                icon = { Icon(if (selected) tab.selectedIcon else tab.icon, null) },
+                                label = { NavLabel(stringResource(tab.label), selected) },
+                                colors = itemColors,
+                            )
                         }
                     }
                 }
@@ -583,13 +617,35 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
 }
 
 @Composable
-private fun MangaNavFab(active: Boolean, onClick: () -> Unit) {
+private fun RailItem(
+    tab: Tab,
+    currentTab: Tab?,
+    onTab: (Tab) -> Unit,
+    colors: NavigationRailItemColors,
+) {
+    val selected = tab == currentTab
+    NavigationRailItem(
+        selected = selected,
+        onClick = { onTab(tab) },
+        icon = { Icon(if (selected) tab.selectedIcon else tab.icon, null) },
+        label = { NavLabel(stringResource(tab.label), selected) },
+        colors = colors,
+    )
+}
+
+/** Centre button that flips Anime/Donghua browsing to Reading and back; its icon shows the target mode. */
+@Composable
+private fun ModeNavFab(reading: Boolean, onToggle: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     SmallFloatingActionButton(
-        onClick = onClick,
-        containerColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-        contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+        onClick = onToggle,
+        containerColor = if (reading) colors.tertiaryContainer else colors.primaryContainer,
+        contentColor = if (reading) colors.onTertiaryContainer else colors.onPrimaryContainer,
     ) {
-        Icon(Icons.AutoMirrored.Rounded.MenuBook, stringResource(R.string.manga_tab))
+        Icon(
+            if (reading) Icons.Rounded.PlayCircle else Icons.AutoMirrored.Rounded.MenuBook,
+            stringResource(if (reading) R.string.nav_to_anime else R.string.nav_to_manga),
+        )
     }
 }
 

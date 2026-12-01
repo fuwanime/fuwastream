@@ -68,4 +68,8 @@
     <string name="browse_maturity_adult">成人</string>
     <string name="browse_search_manga">搜索漫画</string>
     <string name="novel_entry">阅读轻小说</string>
+    <string name="browse_type_manga2">漫画</string>
+    <string name="browse_type_manhwa">韩漫</string>
+    <string name="browse_type_manhua">国漫</string>
+    <string name="browse_type_light_novel">轻小说</string>
 </resources>

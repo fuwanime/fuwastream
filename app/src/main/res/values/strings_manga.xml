@@ -7,9 +7,9 @@
     <string name="manga_status_completed">Tamat</string>
     <string name="manga_status_hiatus">Hiatus</string>
     <string name="manga_status_cancelled">Dibatalkan</string>
-    <string name="manga_home_continue">Lanjut baca</string>
+    <string name="manga_home_continue">Lanjutkan Membaca</string>
     <string name="manga_home_popular">Trending dunia</string>
-    <string name="manga_home_latest">Baru update</string>
+    <string name="manga_home_latest">Chapter Terbaru</string>
     <string name="manga_filter_all">Semua</string>
     <string name="manga_search_hint">Cari manga</string>
     <string name="manga_detail_start">Mulai baca</string>

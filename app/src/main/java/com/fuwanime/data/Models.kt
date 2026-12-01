@@ -40,6 +40,8 @@ val MATURE_ANIME_GENRES = listOf("Ecchi", "Erotica", "Hentai")
 private val MATURE_ANIME_GENRE_KEYS = setOf(
     "ecchi", "erotica", "hentai", "adult", "mature", "smut",
     "sexual content", "explicit sexual content", "18+", "r18", "r 18", "rx",
+    // Explicit sub-genres people search for by name.
+    "ntr", "netorare", "netori", "doujinshi", "uncensored", "borderline h",
     // Manga-only tags that are explicit by themselves.
     "loli", "shota", "incest",
 )

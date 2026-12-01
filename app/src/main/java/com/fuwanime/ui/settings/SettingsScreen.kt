@@ -339,15 +339,6 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
 
             item { Group(stringResource(R.string.mine_group_content)) }
             item {
-                val mature by vm.store.matureContent.collectAsStateWithLifecycle(false)
-                SwitchRow(
-                    Icons.Rounded.Explicit,
-                    stringResource(R.string.manga_settings_mature),
-                    stringResource(R.string.manga_settings_mature_desc),
-                    mature,
-                ) { vm.update { setMatureContent(it) } }
-            }
-            item {
                 val hideMature by vm.store.hideMature.collectAsStateWithLifecycle(true)
                 SwitchRow(
                     Icons.Rounded.VisibilityOff,

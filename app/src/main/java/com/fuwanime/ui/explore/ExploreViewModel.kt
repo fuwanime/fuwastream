@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -51,7 +52,26 @@ enum class TypeFilter(@StringRes val label: Int, val apiType: String?) {
     ONA(R.string.browse_type_ona, "ONA"),
     OVA(R.string.browse_type_ova, "OVA"),
     SPECIAL(R.string.browse_type_special, "SPECIAL"),
-    DONGHUA(R.string.browse_type_donghua, "DONGHUA");
+    DONGHUA(R.string.browse_type_donghua, "DONGHUA"),
+    MANGA(R.string.browse_type_manga2, "MANGA"),
+    MANHWA(R.string.browse_type_manhwa, "MANHWA"),
+    MANHUA(R.string.browse_type_manhua, "MANHUA"),
+    LIGHT_NOVEL(R.string.browse_type_light_novel, "LIGHT_NOVEL");
+
+    /** Reading-mode type chips. */
+    companion object {
+        val readingEntries = listOf(MANGA, MANHWA, MANHUA, LIGHT_NOVEL)
+    }
+
+    /** Content-type match for manga results (Manhwa/Manhua from the source's own type). */
+    fun matchesManga(manga: Manga): Boolean = when (this) {
+        ALL -> true
+        MANGA -> manga.type?.equals("Manga", true) == true
+        MANHWA -> manga.type?.equals("Manhwa", true) == true
+        MANHUA -> manga.type?.equals("Manhua", true) == true
+        LIGHT_NOVEL -> false
+        else -> true
+    }
 
     /**
      * Donghua is served by its own source and only shown under [DONGHUA]; ALL and SERIES keep the
@@ -135,7 +155,7 @@ class ExploreViewModel(
         library.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val matureContent: StateFlow<Boolean> =
-        settingsStore.matureContent.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        settingsStore.hideMature.map { !it }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** Default-on 18+ filter; the age facet can still reveal explicit titles on demand. */
     val hideMature: StateFlow<Boolean> =
@@ -167,16 +187,6 @@ class ExploreViewModel(
                 _state.update { s -> s.copy(filters = s.filters.copy(maturity = facet)) }
             }
             reload()
-        }
-        viewModelScope.launch {
-            settingsStore.matureContent.distinctUntilChanged().drop(1).collect { enabled ->
-                if (!enabled) {
-                    _state.update { s ->
-                        s.copy(filters = s.filters.copy(genres = s.filters.genres.filterNot(::isMatureAnimeGenre).toSet()))
-                    }
-                }
-                reload()
-            }
         }
         viewModelScope.launch {
             settingsStore.hideMature.distinctUntilChanged().drop(1).collect { hidden ->
@@ -513,6 +523,7 @@ class ExploreViewModel(
         val mangaShown = if (f.kind.includesManga) {
             _state.value.mangaResults.filter { m ->
                 matchesGenres(m, f.genres) &&
+                f.type.matchesManga(m) &&
                     (f.query.trim().length >= 2 || f.genres.isEmpty()) &&
                     allowsMature(m.hasMatureTag())
             }

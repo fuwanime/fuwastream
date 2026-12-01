@@ -101,7 +101,7 @@ class ScheduleViewModel(
 
     init {
         viewModelScope.launch {
-            settingsStore.matureContent.distinctUntilChanged().drop(1).collect {
+            settingsStore.hideMature.distinctUntilChanged().drop(1).collect {
                 val loaded = _days.value.filterValues { day -> day.loaded }.keys
                 _days.value = Day.entries.associateWith { DaySchedule() }
                 loaded.forEach { ensureLoaded(it) }

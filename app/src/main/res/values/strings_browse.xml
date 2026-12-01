@@ -68,4 +68,8 @@
     <string name="browse_maturity_adult">Dewasa</string>
     <string name="browse_search_manga">Cari manga</string>
     <string name="novel_entry">Baca light novel</string>
+    <string name="browse_type_manga2">Manga</string>
+    <string name="browse_type_manhwa">Manhwa</string>
+    <string name="browse_type_manhua">Manhua</string>
+    <string name="browse_type_light_novel">Light novel</string>
 </resources>
