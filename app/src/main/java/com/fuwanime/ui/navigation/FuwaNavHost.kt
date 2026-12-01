@@ -38,6 +38,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -78,6 +79,7 @@ import com.fuwanime.ui.components.OfflinePill
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -308,7 +310,7 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                 exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + slideOutHorizontally { -it },
             ) {
                 NavigationRail(containerColor = colors.surfaceContainerLow) {
-                    Tab.entries.forEach { tab ->
+                    Tab.entries.filter { it != Tab.MANGA }.forEach { tab ->
                         val selected = tab == currentTab
                         NavigationRailItem(
                             selected = selected,
@@ -317,6 +319,9 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                             label = { NavLabel(stringResource(tab.label), selected) },
                             colors = railColors,
                         )
+                    }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        MangaNavFab(active = currentTab == Tab.MANGA, onClick = { nav.navigateTab(Routes.MANGA_TAB) })
                     }
                 }
             }
@@ -555,7 +560,8 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                             .drawBehind { drawLine(NavHairline, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) },
                         containerColor = Color.Transparent,
                     ) {
-                        Tab.entries.forEach { tab ->
+                        // Manga is no longer a bottom tab; its slot holds a FAB instead (same route).
+                        Tab.entries.filter { it != Tab.MANGA }.forEach { tab ->
                             val selected = tab == currentTab
                             NavigationBarItem(
                                 selected = selected,
@@ -565,11 +571,25 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                 colors = itemColors,
                             )
                         }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            MangaNavFab(active = currentTab == Tab.MANGA, onClick = { nav.navigateTab(Routes.MANGA_TAB) })
+                        }
                     }
                 }
             }
         }
     }
+    }
+}
+
+@Composable
+private fun MangaNavFab(active: Boolean, onClick: () -> Unit) {
+    SmallFloatingActionButton(
+        onClick = onClick,
+        containerColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+        contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Icon(Icons.AutoMirrored.Rounded.MenuBook, stringResource(R.string.manga_tab))
     }
 }
 
