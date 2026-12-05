@@ -220,7 +220,10 @@ class PlayerViewModel(
             // The legacy API's file host now answers with a Cloudflare challenge, so every one of its
             // sources fails with HTTP 403. Resolve the same title/episode on the other catalogues.
             if (stream.sources.isNotEmpty() && stream.sources.all { isBlockedStorage(it.url) }) {
-                val title = _state.value.anime?.title.orEmpty()
+                val cachedTitle = _state.value.anime?.title.orEmpty()
+                val title = cachedTitle.ifBlank {
+                    repo.detailWithSeasons(animeId).getOrNull()?.anime?.title.orEmpty()
+                }
                 val number = episode.number.ifBlank { _state.value.episode.number }
                 repo.alternateStream(title, number).getOrNull()
                     ?.takeIf { it.sources.isNotEmpty() }
