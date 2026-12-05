@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -74,7 +75,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.fuwanime.ui.theme.PlusJakarta
 import com.fuwanime.ui.components.ImageScrim
 import com.fuwanime.ui.components.Pill
 import com.fuwanime.ui.components.TagChip
@@ -125,6 +125,7 @@ import com.fuwanime.ui.components.ContinueWatchingCard
 import com.fuwanime.ui.components.ErrorState
 import com.fuwanime.ui.components.NetImage
 import com.fuwanime.ui.components.RefreshHairline
+import com.fuwanime.ui.components.PosterCard
 import com.fuwanime.ui.components.PosterRow
 import com.fuwanime.ui.components.SectionHeader
 import com.fuwanime.ui.components.SkeletonBox
@@ -367,11 +368,11 @@ private fun HomeScreen(
 
             item(key = "popular") {
                 Section(stringResource(R.string.common_sort_popular), subtitle = stringResource(R.string.browse_home_popular_subtitle), onSeeAll = { onExplore(null) }) {
-                    val top = feed.popular.take(10)
+                    val top = feed.popular.take(4)
                     if (top.isEmpty()) {
                         PosterRow(top, feed.loading, { onAnimeClick(it, "home-popular") })
                     } else {
-                        RankedRow(top, { onAnimeClick(it, "home-popular") }, origin = "home-popular")
+                        PopularGrid(top, { onAnimeClick(it, "home-popular") }, origin = "home-popular")
                     }
                 }
             }
@@ -644,8 +645,8 @@ private fun HomeTopBar(solid: Boolean, syncing: Boolean, onSearch: () -> Unit, o
 fun Wordmark(onDark: Boolean = false) {
     val style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 21.sp, letterSpacing = (-0.03).em)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("fuwa", style = style, color = MaterialTheme.colorScheme.primary)
-        Text("stream", style = style, color = if (onDark) Color.White else MaterialTheme.colorScheme.onSurface)
+        Text("Fuwa", style = style, color = MaterialTheme.colorScheme.primary)
+        Text("Stream", style = style, color = if (onDark) Color.White else MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -723,7 +724,7 @@ private fun HeroCard(
     val press = remember { MutableInteractionSource() }
     Surface(
         color = container,
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         Box(Modifier.fillMaxSize()) {
@@ -822,6 +823,32 @@ private fun HeroCard(
     }
 }
 
+/** Two-column popular grid: real catalogue titles, equal cells, filled left-to-right. */
+@Composable
+private fun PopularGrid(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
+    val res = LocalContext.current.resources
+    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        items.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+                row.forEach { anime ->
+                    val caption = listOf(
+                        anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(res, it) }.orEmpty(),
+                        stringResource(R.string.browse_views, compactNumber(res, anime.views)),
+                    ).filter { it.isNotBlank() }.joinToString(" · ")
+                    PosterCard(
+                        anime = anime,
+                        onClick = { onClick(anime) },
+                        modifier = Modifier.weight(1f),
+                        caption = caption,
+                        sharedOrigin = origin,
+                    )
+                }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 /** Top-10 row: big outlined rank numbers peeking out from behind each poster. */
 @Composable
 private fun RankedRow(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
@@ -836,7 +863,7 @@ private fun RankedRow(items: List<Anime>, onClick: (Anime) -> Unit, origin: Stri
                 Text(
                     "${index + 1}",
                     style = TextStyle(
-                        fontFamily = PlusJakarta,
+                        fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
                         fontSize = 120.sp,
                         lineHeight = 120.sp,
                         fontWeight = FontWeight.ExtraBold,

@@ -190,8 +190,8 @@ private enum class Tab(val route: String, @StringRes val label: Int, val icon: I
 /** Detail and player sit on top of the tabs; moving to or from them is a fade under a shared element. */
 private fun NavBackStackEntry.isOverlay() = destination.route == Routes.DETAIL || destination.route == Routes.PLAYER
 
-private val NavInactive = Color(0xFF8A8494)
-private val NavHairline = Color(0xFF1F1C27)
+private val NavInactive: Color
+    @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 
 private val FadeThroughIn = fadeIn(tween(Motion.Medium, 90, Motion.EmphasizedDecelerate)) +
     scaleIn(tween(Motion.Medium, 90, Motion.EmphasizedDecelerate), initialScale = 0.94f)
@@ -353,6 +353,8 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                         onMangaClick = openManga,
                                         onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
                                         headerRes = R.string.common_tab_home,
+                                        onSettings = { nav.navigate(Routes.SETTINGS) },
+                                        onNovel = { nav.navigate(Routes.NOVEL) },
                                     )
                                 } else {
                                 HomeRoute(
@@ -393,7 +395,7 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                             }
                         }
                         composable(Routes.MANGA_TAB) {
-                            Scoped { MangaTabScreen(onMangaClick = openManga, onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) }) }
+                            Scoped { MangaTabScreen(onMangaClick = openManga, onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) }, onNovel = { nav.navigate(Routes.NOVEL) }) }
                         }
                         composable(
                             Routes.MANGA_DETAIL,
@@ -580,10 +582,9 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                     NavigationBar(
                         modifier = Modifier
                             .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
-                            .hazeEffect(hazeState, frostedStyle())
                             // Hairline on top separates the bar from posters scrolling under it.
-                            .drawBehind { drawLine(NavHairline, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) },
-                        containerColor = Color.Transparent,
+                            .drawBehind { drawLine(colors.outlineVariant, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) },
+                        containerColor = colors.surfaceContainer,
                     ) {
                         Tab.entries.take(2).forEach { tab ->
                             val selected = tab == currentTab
@@ -639,8 +640,8 @@ private fun ModeNavFab(reading: Boolean, onToggle: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     SmallFloatingActionButton(
         onClick = onToggle,
-        containerColor = if (reading) colors.tertiaryContainer else colors.primaryContainer,
-        contentColor = if (reading) colors.onTertiaryContainer else colors.onPrimaryContainer,
+        containerColor = colors.primary,
+        contentColor = colors.onPrimary,
     ) {
         Icon(
             if (reading) Icons.Rounded.PlayCircle else Icons.AutoMirrored.Rounded.MenuBook,

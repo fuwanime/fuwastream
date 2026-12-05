@@ -262,13 +262,6 @@ private fun ExploreScreen(
             }
         }
 
-        AssistChip(
-            onClick = onNovelClick,
-            label = { Text(stringResource(R.string.novel_entry)) },
-            leadingIcon = { Icon(Icons.Rounded.MenuBook, null) },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-        )
-
         if (!showRecent) {
             Spacer(Modifier.height(12.dp))
             FilterBar(state.filters, matureContent, vm, mangaMode)

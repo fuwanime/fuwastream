@@ -8,4 +8,5 @@
     <string name="reading_schedule_empty">Belum ada kemas kini chapter.</string>
     <string name="reading_library_title">Koleksi Bacaan</string>
     <string name="reading_library_subtitle">Teruskan membaca dan judul kegemaran</string>
+    <string name="reading_tab_light_novel">Novel ringan</string>
 </resources>

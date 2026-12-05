@@ -78,6 +78,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -91,7 +92,6 @@ import androidx.lifecycle.viewModelScope
 import com.fuwanime.data.LibraryRepository
 import com.fuwanime.ui.components.MessageState
 import com.fuwanime.ui.components.TagChip
-import com.fuwanime.ui.theme.PlusJakarta
 import com.fuwanime.util.epochDay
 import com.fuwanime.util.fuwaViewModel
 import java.io.File
@@ -335,16 +335,18 @@ private fun BarChart(title: String, labels: List<String>, minutes: List<Int>) {
     }
 }
 
-private val RecapBg = Color(0xFF0B0A0F)
-private val RecapBgEnd = Color(0xFF1A1721)
-private val RecapPrimary = Color(0xFFD4BBFF)
-private val RecapPink = Color(0xFFFFB0C9)
-private val RecapText = Color(0xFFE8E0EE)
-private val RecapMuted = Color(0xFFA39DAE)
+private val RecapBg: Color @Composable get() = MaterialTheme.colorScheme.surface
+private val RecapBgEnd: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
+private val RecapPrimary: Color @Composable get() = MaterialTheme.colorScheme.primary
+private val RecapPink: Color @Composable get() = MaterialTheme.colorScheme.tertiary
+private val RecapText: Color @Composable get() = MaterialTheme.colorScheme.onSurface
+private val RecapMuted: Color @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 
 /** Shareable 4:5 card in the banner style; fixed palette so it looks the same in light mode. */
 @Composable
 private fun RecapCard(stats: WatchStats, monthYear: String) {
+    val glowPrimary = RecapPrimary
+    val glowPink = RecapPink
     Box(
         Modifier
             .fillMaxWidth()
@@ -352,8 +354,8 @@ private fun RecapCard(stats: WatchStats, monthYear: String) {
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.verticalGradient(listOf(RecapBg, RecapBgEnd)))
             .drawWithContent {
-                drawCircle(Brush.radialGradient(listOf(RecapPrimary.copy(alpha = 0.20f), Color.Transparent), Offset(size.width * 0.8f, size.height * 0.25f), size.width * 0.6f), size.width * 0.6f, Offset(size.width * 0.8f, size.height * 0.25f))
-                drawCircle(Brush.radialGradient(listOf(RecapPink.copy(alpha = 0.13f), Color.Transparent), Offset(size.width * 0.15f, size.height * 0.9f), size.width * 0.5f), size.width * 0.5f, Offset(size.width * 0.15f, size.height * 0.9f))
+                drawCircle(Brush.radialGradient(listOf(glowPrimary.copy(alpha = 0.20f), Color.Transparent), Offset(size.width * 0.8f, size.height * 0.25f), size.width * 0.6f), size.width * 0.6f, Offset(size.width * 0.8f, size.height * 0.25f))
+                drawCircle(Brush.radialGradient(listOf(glowPink.copy(alpha = 0.13f), Color.Transparent), Offset(size.width * 0.15f, size.height * 0.9f), size.width * 0.5f), size.width * 0.5f, Offset(size.width * 0.15f, size.height * 0.9f))
                 drawContent()
             }
             .padding(24.dp),
@@ -363,24 +365,24 @@ private fun RecapCard(stats: WatchStats, monthYear: String) {
                 withStyle(SpanStyle(color = RecapPrimary)) { append("fuwa") }
                 withStyle(SpanStyle(color = RecapText)) { append("stream") }
             },
-            fontFamily = PlusJakarta,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 22.sp,
             modifier = Modifier.align(Alignment.TopStart),
         )
         Column(Modifier.align(Alignment.CenterStart), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.mine_recap_watch_time), color = RecapMuted, fontSize = 14.sp, fontFamily = PlusJakarta, fontWeight = FontWeight.SemiBold)
-            Text(watchTimeLabel(LocalContext.current.resources, stats.totalWatchedMs), color = RecapPrimary, fontSize = 40.sp, lineHeight = 44.sp, fontFamily = PlusJakarta, fontWeight = FontWeight.ExtraBold)
+            Text(stringResource(R.string.mine_recap_watch_time), color = RecapMuted, fontSize = 14.sp, fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold)
+            Text(watchTimeLabel(LocalContext.current.resources, stats.totalWatchedMs), color = RecapPrimary, fontSize = 40.sp, lineHeight = 44.sp, fontFamily = FontFamily.Default, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(10.dp))
             RecapLine(pluralStringResource(R.plurals.mine_recap_episodes, stats.episodesFinished, stats.episodesFinished))
             RecapLine(pluralStringResource(R.plurals.mine_recap_anime, stats.animeWatched, stats.animeWatched))
             stats.topGenres.firstOrNull()?.let { RecapLine(stringResource(R.string.mine_recap_favorite, it)) }
         }
-        Text(monthYear, color = RecapMuted, fontSize = 13.sp, fontFamily = PlusJakarta, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart))
+        Text(monthYear, color = RecapMuted, fontSize = 13.sp, fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart))
     }
 }
 
 @Composable
 private fun RecapLine(text: String) {
-    Text(text, color = RecapText, fontSize = 17.sp, fontFamily = PlusJakarta, fontWeight = FontWeight.Bold)
+    Text(text, color = RecapText, fontSize = 17.sp, fontFamily = FontFamily.Default, fontWeight = FontWeight.Bold)
 }

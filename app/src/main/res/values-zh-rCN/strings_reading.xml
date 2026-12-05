@@ -8,4 +8,5 @@
     <string name="reading_schedule_empty">还没有章节更新。</string>
     <string name="reading_library_title">阅读收藏</string>
     <string name="reading_library_subtitle">继续阅读和收藏的作品</string>
+    <string name="reading_tab_light_novel">轻小说</string>
 </resources>

@@ -28,7 +28,7 @@ enum class ContentMode { ANIME, READING }
 enum class VideoResize { FIT, ZOOM }
 
 data class AppSettings(
-    val themeMode: ThemeMode = ThemeMode.DARK,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val amoledBlack: Boolean = false,
     /** Preferred stream height (e.g. 720); the closest available source is picked. */

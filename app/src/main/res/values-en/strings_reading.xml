@@ -8,4 +8,5 @@
     <string name="reading_schedule_empty">No chapter updates yet.</string>
     <string name="reading_library_title">Reading Collection</string>
     <string name="reading_library_subtitle">Continue reading and your favourites</string>
+    <string name="reading_tab_light_novel">Light novel</string>
 </resources>

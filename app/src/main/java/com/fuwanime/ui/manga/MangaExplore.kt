@@ -313,7 +313,6 @@ fun MangaFilterBar(state: MangaExploreState, vm: MangaExploreViewModel) {
         item { TagChip(stringResource(R.string.manga_filter_all), onClick = { vm.setStatus(null) }, selected = state.status == null) }
         item { TagChip(stringResource(R.string.manga_status_ongoing), onClick = { vm.setStatus(MangaStatus.ONGOING) }, selected = state.status == MangaStatus.ONGOING) }
         item { TagChip(stringResource(R.string.manga_status_completed), onClick = { vm.setStatus(MangaStatus.COMPLETED) }, selected = state.status == MangaStatus.COMPLETED) }
-        items(MangaType.entries) { t -> TagChip(t.label, onClick = { vm.setType(if (state.type == t) null else t) }, selected = state.type == t) }
     }
     if (genresOpen) {
         GenreSheet(
