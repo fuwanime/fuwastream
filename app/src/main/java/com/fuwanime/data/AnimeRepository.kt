@@ -18,6 +18,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 enum class SortOrder(val apiValue: String, @StringRes val label: Int) {
@@ -297,6 +298,40 @@ class AnimeRepository(
             EpisodeStream(episode = data.episode?.toEpisode(), sources = sources)
         }
     }
+
+    /**
+     * Finds the same title and episode on another catalogue when the legacy API's storage host is
+     * blocked (storages.animein.net currently answers every media request with a Cloudflare 403).
+     * Matching is exact after normalising case/punctuation, so it never silently plays a different show.
+     */
+    suspend fun alternateStream(title: String, episodeNumber: String): Result<EpisodeStream> = io {
+        val key = titleKey(title)
+        val number = episodeNumber.trim().substringBefore('.').trim()
+        if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
+        val matches: List<Pair<String, List<Anime>>> = listOfNotNull(
+            kuramanime?.let { kr -> "kr" to runCatching { kr.search(title) }.getOrDefault(emptyList()) },
+            animekompi?.let { ak -> "ak" to runCatching { ak.search(title) }.getOrDefault(emptyList()) },
+        )
+        for ((source, candidates) in matches) {
+            for (candidate in candidates.filter { titleKey(it.title) == key }) {
+                val episodes = when (source) {
+                    "kr" -> runCatching { kuramanime?.episodes(candidate.id).orEmpty() }.getOrDefault(emptyList())
+                    else -> runCatching { animekompi?.episodes(candidate.id).orEmpty() }.getOrDefault(emptyList())
+                }
+                val episode = episodes.firstOrNull { episodeKey(it.number) == number } ?: continue
+                val stream = when (source) {
+                    "kr" -> runCatching { kuramanime?.stream(episode.id) }.getOrNull()
+                    else -> runCatching { animekompi?.stream(episode.id) }.getOrNull()
+                }
+                if (stream != null && stream.sources.isNotEmpty()) return@io stream
+            }
+        }
+        throw IOException("No alternate source")
+    }
+
+    private fun titleKey(value: String): String = value.lowercase().filter { it.isLetterOrDigit() }
+
+    private fun episodeKey(value: String): String = value.trim().substringBefore('.').trim()
 
     // --- Kuramanime browse/search (additive source) ---
 

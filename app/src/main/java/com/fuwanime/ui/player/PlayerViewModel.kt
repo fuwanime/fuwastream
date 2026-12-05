@@ -213,9 +213,18 @@ class PlayerViewModel(
         loadJob = viewModelScope.launch {
             val resumeAt = library.savedPosition(episode.id)
             if (playOffline(episode, resumeAt)) return@launch
-            val stream = repo.stream(episode.id).getOrElse { e ->
+            var stream = repo.stream(episode.id).getOrElse { e ->
                 _state.update { it.copy(loading = false, error = e.friendlyText()) }
                 return@launch
+            }
+            // The legacy API's file host now answers with a Cloudflare challenge, so every one of its
+            // sources fails with HTTP 403. Resolve the same title/episode on the other catalogues.
+            if (stream.sources.isNotEmpty() && stream.sources.all { isBlockedStorage(it.url) }) {
+                val title = _state.value.anime?.title.orEmpty()
+                val number = episode.number.ifBlank { _state.value.episode.number }
+                repo.alternateStream(title, number).getOrNull()
+                    ?.takeIf { it.sources.isNotEmpty() }
+                    ?.let { stream = it }
             }
             if (stream.sources.isEmpty()) {
                 _state.update { it.copy(loading = false, error = UiText(R.string.watch_err_no_source)) }
@@ -332,6 +341,12 @@ class PlayerViewModel(
     private fun recordSourceFailure(source: StreamSource) {
         if (_state.value.offline) return
         appScope.launch { runCatching { library.recordSourceOutcome(source.reliabilityKey(), success = false) } }
+    }
+
+    /** Legacy API files are served from a host that now challenges every request with a Cloudflare 403. */
+    private fun isBlockedStorage(url: String): Boolean {
+        val host = runCatching { Uri.parse(url).host.orEmpty().lowercase() }.getOrDefault("")
+        return host == "storages.animein.net" || host.endsWith(".animein.net")
     }
 
     /**
