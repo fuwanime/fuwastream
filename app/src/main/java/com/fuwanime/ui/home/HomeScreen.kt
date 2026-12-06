@@ -1,5 +1,6 @@
 package com.fuwanime.ui.home
 
+import androidx.activity.compose.ReportDrawnWhen
 import com.fuwanime.R
 import com.fuwanime.util.typeLabel
 import androidx.compose.foundation.verticalScroll
@@ -229,6 +230,7 @@ private fun HomeScreen(
 ) {
     val listState = rememberLazyListState()
     val feed = state.feed
+    ReportDrawnWhen { feed.popular.isNotEmpty() }
     var showUpdateSheet by remember { mutableStateOf(false) }
 
     // The bar turns tonal once the hero card has mostly slid underneath it.
