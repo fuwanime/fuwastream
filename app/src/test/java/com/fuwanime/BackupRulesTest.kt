@@ -38,6 +38,16 @@ class BackupRulesTest {
     }
 
     @Test
+    fun webViewCookiesAndFallbackMangaDownloads_areExcludedFromEveryBackupPath() {
+        for ((file, section) in sections) {
+            // Trailer WebView keeps YouTube/Dailymotion cookies under the app data root.
+            assertTrue("app_webview not excluded in $file/$section", excludes(file, section, "root", "app_webview"))
+            // Manga downloads fall back to filesDir/manga without external storage; they would blow the 25 MB quota.
+            assertTrue("manga not excluded in $file/$section", excludes(file, section, "file", "manga"))
+        }
+    }
+
+    @Test
     fun legacyFullBackup_excludesExternalFiles() {
         assertTrue(excludesExternal("backup_rules.xml", "full-backup-content"))
     }
