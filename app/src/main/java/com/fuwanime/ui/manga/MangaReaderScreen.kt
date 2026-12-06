@@ -230,6 +230,7 @@ class MangaReaderViewModel(
     val translation: StateFlow<ChapterTranslationState> = _translation.asStateFlow()
 
     private var translationWorkJob: kotlinx.coroutines.Job? = null
+    private var openJob: kotlinx.coroutines.Job? = null
 
     val translationEnabled: StateFlow<Boolean> = settings.mangaTranslate
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -288,31 +289,48 @@ class MangaReaderViewModel(
             _translation.value = ChapterTranslationState()
         }
         _state.value = _state.value.copy(chapter = null, pages = null, error = null, requestedId = chapterId)
-        viewModelScope.launch {
-            try {
-                val pagesJob = async { runCatching { downloads.localPages(chapterId) ?: repo.pages(chapterId) } }
-                val (manga, chapters) = try {
-                    val manga = _state.value.manga ?: repo.detail(mangaId)
-                    manga to _state.value.chapters.ifEmpty {
+        openJob?.cancel()
+        openJob = viewModelScope.launch {
+            val start = _state.value
+            readerLoad(
+                chapterId = chapterId,
+                knownManga = start.manga,
+                knownChapters = start.chapters,
+                saved = {
+                    library.historyFor(mangaId).first().let { rows ->
+                        val row = rows.firstOrNull { it.chapterId == chapterId }
+                        val any = row ?: rows.firstOrNull()
+                        ReaderSaved(
+                            row?.chapterLabel, row?.page,
+                            any?.let { Manga(mangaId, it.mangaTitle, it.coverUrl, "", emptyList(), MangaStatus.UNKNOWN, null, null) },
+                        )
+                    }
+                },
+                loadPages = { downloads.localPages(chapterId) ?: repo.pages(chapterId) },
+                loadDetails = {
+                    val manga = start.manga ?: repo.detail(mangaId)
+                    manga to start.chapters.ifEmpty {
                         val all = repo.mergedChapters(manga)
                         val merged = readerLanguage(all, chapterId, repo.language())?.let { mergeChapters(all, it) } ?: all
                         all.firstOrNull { it.id == chapterId }?.let { withChapter(merged, it) } ?: merged
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    val row = downloads.row(chapterId)?.takeIf { it.state == MangaDownloadState.DONE.name } ?: throw e
-                    (_state.value.manga ?: Manga(row.mangaId, row.mangaTitle, row.coverUrl, "", emptyList(), MangaStatus.UNKNOWN, null, null)) to
-                        downloads.offline(mangaId)
+                },
+                offline = {
+                    downloads.row(chapterId)?.takeIf { it.state == MangaDownloadState.DONE.name }?.let { row ->
+                        (start.manga ?: Manga(row.mangaId, row.mangaTitle, row.coverUrl, "", emptyList(), MangaStatus.UNKNOWN, null, null)) to
+                            downloads.offline(mangaId)
+                    }
+                },
+            ).collect { load ->
+                if (!_state.value.acceptFor(chapterId)) return@collect
+                when (load) {
+                    is ReaderLoad.PagesReady -> _state.value = ReaderState(
+                        load.manga, load.chapters, load.chapter, load.pages, load.startPage,
+                        requestedId = chapterId, generation = _state.value.generation,
+                    )
+                    is ReaderLoad.DetailsReady -> _state.update { it.copy(manga = load.manga, chapters = load.chapters, chapter = load.chapter) }
+                    is ReaderLoad.Failed -> _state.value = _state.value.copy(error = errorText(load.error))
                 }
-                val saved = library.historyFor(mangaId).first().firstOrNull { it.chapterId == chapterId }
-                val chapter = readerChapter(chapters, chapterId, saved?.chapterLabel)
-                val pages = pagesJob.await().getOrThrow()
-                _state.value = ReaderState(manga, chapters, chapter, pages, readerStartIndex(saved?.page, pages.size), requestedId = chapterId, generation = _state.value.generation)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(error = errorText(e))
             }
         }
     }
@@ -341,8 +359,10 @@ class MangaReaderViewModel(
         }
     }
 
-    fun saveProgress(chapter: MangaChapter, page: Int, pageCount: Int, chapterLabel: String) {
+    fun saveProgress(chapterId: String, page: Int, pageCount: Int, chapterLabel: String) {
+        if (!_state.value.detailsLoaded()) return
         val manga = _state.value.manga ?: return
+        val chapter = _state.value.run { chapter?.takeIf { it.id == chapterId } ?: readerChapter(chapters, chapterId, chapterLabel) }
         appScope.launch {
             library.saveProgress(manga, chapter, chapterLabel, page, pageCount)
             refreshHomeSurfaces()
@@ -597,8 +617,9 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         } else pagerState.currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
                     }.drop(1).collect { lastPage = it }
                 }
+                val latestLabel by rememberUpdatedState(label)
                 LaunchedEffect(chapter.id, readerMode) {
-                    snapshotFlow { currentPage }.distinctUntilChanged().debounce(1_000).collect { vm.saveProgress(chapter, it, pages.size, label) }
+                    snapshotFlow { currentPage }.distinctUntilChanged().debounce(1_000).collect { vm.saveProgress(chapter.id, it, pages.size, latestLabel) }
                 }
                 val readerLoader = remember(ctx) { (ctx.applicationContext as FuwaApp).container.readerImageLoader }
                 val preloader = remember(chapter.id, ctx) {
@@ -621,11 +642,12 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     }
                 }
                 val latestPage by rememberUpdatedState(currentPage)
-                DisposableEffect(Unit) { onDispose { vm.saveProgress(chapter, latestPage, pages.size, label) } }
+                DisposableEffect(Unit) { onDispose { vm.saveProgress(chapter.id, latestPage, pages.size, latestLabel) } }
 
                 // Auto-translate on chapter open when enabled
-                LaunchedEffect(chapter.id, translationAvailable, translationEnabled) {
-                    if (translationAvailable && translationEnabled && !showingTranslated && !translation.running) {
+                val detailsLoaded = state.detailsLoaded()
+                LaunchedEffect(chapter.id, translationAvailable, translationEnabled, detailsLoaded) {
+                    if (detailsLoaded && translationAvailable && translationEnabled && !showingTranslated && !translation.running) {
                         vm.translateCurrentChapter()
                     }
                 }

@@ -16,6 +16,11 @@ class RunSuspendCatchingTest {
         assertTrue(r.exceptionOrNull() is IOException)
     }
 
+    @Test fun catchesErrorsToo() {
+        val r = runSuspendCatching { throw StackOverflowError() }
+        assertTrue(r.exceptionOrNull() is StackOverflowError)
+    }
+
     @Test fun rethrowsCancellation() {
         try { runSuspendCatching { throw CancellationException("c") }; org.junit.Assert.fail() } catch (_: CancellationException) {}
     }

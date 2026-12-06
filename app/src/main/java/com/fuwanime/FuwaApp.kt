@@ -4,6 +4,7 @@ import com.fuwanime.data.manga.KomikuSource
 import com.fuwanime.data.manga.KakaMangaSource
 import com.fuwanime.data.manga.MangaParkSource
 import com.fuwanime.data.manga.RawkumaSource
+import com.fuwanime.data.manga.RoomMangaCacheStore
 import com.fuwanime.data.manga.ShinigamiApi
 import com.fuwanime.data.manga.ShinigamiSource
 import com.fuwanime.data.manga.WebtoonSource
@@ -40,6 +41,7 @@ import com.fuwanime.data.meta.AniSkipApi
 import com.fuwanime.data.meta.AnimeLinkRepository
 import com.fuwanime.data.meta.SkipRepository
 import com.fuwanime.playback.PlaybackHolder
+import java.io.File
 import java.util.concurrent.TimeUnit
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.ForceCache
@@ -71,12 +73,16 @@ class AppContainer(private val app: Application) {
     val networkStatus = NetworkStatus().also { it.start(app) }
 
     /** API-only client with the 50 MB disk cache; images keep [httpClient] and Coil's own cache. */
-    private val apiHttpClient = apiCacheClient(
-        httpClient,
-        runCatching { Cache(app.cacheDir.resolve("api_cache"), 50L * 1024 * 1024) }.getOrNull(),
-        networkStatus,
-    )
+    private val apiCache: Cache? = runCatching { Cache(app.cacheDir.resolve("api_cache"), 50L * 1024 * 1024) }.getOrNull()
+    private val apiHttpClient = apiCacheClient(httpClient, apiCache, networkStatus)
     private val database = FuwaDatabase.create(app)
+
+    /** First step of "Hapus semua data": stops jobs that would write data back. */
+    suspend fun cancelDataJobs() = com.fuwanime.data.cancelDataJobs(app)
+
+    /** Last step of "Hapus semua data": database, credential files, caches, WebView data and folder grants. */
+    suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache)
+
     val settingsStore = SettingsStore(app)
     val libraryRepository = LibraryRepository(database)
     val collectionListRepository = CollectionListRepository(database)
@@ -198,6 +204,7 @@ class AppContainer(private val app: Application) {
             mangaPark = MangaParkSource(mangaHttpClient),
             rawkuma = RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }),
             mature = { !settingsStore.hideMature.first() },
+            store = RoomMangaCacheStore(database.mangaCacheDao()),
         )
     }
 
@@ -223,6 +230,8 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // No download can be alive at process start; this clears an APK left by a crash or kill.
+        container.appScope.launch(Dispatchers.IO) { File(cacheDir, "update").deleteRecursively() }
         EpisodeNotifyWorker.schedule(this)
         ReleaseNotifyWorker.schedule(this)
         AppUpdateWorker.schedule(this)

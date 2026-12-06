@@ -36,24 +36,30 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
+permissions: {}
+
+# One release at a time (never cancel a running one): two runs must not compute the same next tag.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     name: Build & Publish Release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 21
 
-      - uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: "9.3.1"
 
@@ -62,7 +68,7 @@ jobs:
       # re-downloads from Maven Central and the whole test suite fails with
       # IOException/HttpURLConnection whenever the network to Maven is slow or blocked.
       - name: Cache Robolectric android-all jars
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.m2/repository/org/robolectric
           key: ${{ runner.os }}-robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
@@ -89,6 +95,9 @@ jobs:
 
       - name: Hitung versi SemVer
         id: semver
+        env:
+          INPUT_BUMP_TYPE: ${{ inputs.bump_type }}
+          INPUT_CUSTOM_VERSION: ${{ inputs.custom_version }}
         run: |
           set -e
 
@@ -97,9 +106,9 @@ jobs:
             VERSION_NAME="${TAG_NAME#v}"
             echo "Dipicu oleh push tag: $TAG_NAME"
           else
-            BUMP_TYPE="${{ inputs.bump_type }}"
+            BUMP_TYPE="$INPUT_BUMP_TYPE"
             BUMP_TYPE="${BUMP_TYPE:-minor}"
-            CUSTOM_VER="${{ inputs.custom_version }}"
+            CUSTOM_VER="$INPUT_CUSTOM_VERSION"
 
             # Cari tag SemVer terbaru (format vX.Y.Z)
             LATEST_TAG=$(git tag -l 'v*.*.*' | sort -V -r | head -n 1)
@@ -206,7 +215,7 @@ jobs:
           test -n "$APK"
           cp "$APK" "dist/FuwaStream-${VERSION_NAME}.apk"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: FuwaStream-${{ env.VERSION_NAME }}
           path: dist/*
@@ -225,7 +234,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: (!inputs.dry_run)
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: ${{ env.TAG_NAME }}
           name: FuwaStream ${{ env.VERSION_NAME }}
