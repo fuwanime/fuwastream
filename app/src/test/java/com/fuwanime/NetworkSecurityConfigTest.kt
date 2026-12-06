@@ -46,8 +46,7 @@ class NetworkSecurityConfigTest {
     @Test
     fun manifest_usesConfigAndNoLongerSetsUsesCleartextTraffic() {
         val app = parse("src/main/AndroidManifest.xml").getElementsByTagName("application").item(0) as Element
-        val ns = "http://schemas.android.com/apk/res/android"
-        assertEquals("@xml/network_security_config", app.getAttributeNS(ns, "networkSecurityConfig"))
-        assertFalse(app.hasAttributeNS(ns, "usesCleartextTraffic"))
+        assertEquals("@xml/network_security_config", app.getAttribute("android:networkSecurityConfig"))
+        assertFalse(app.hasAttribute("android:usesCleartextTraffic"))
     }
 }
