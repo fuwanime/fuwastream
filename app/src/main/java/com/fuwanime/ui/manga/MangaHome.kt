@@ -73,6 +73,7 @@ class MangaHomeViewModel(private val repo: MangaRepository, library: MangaLibrar
     }
 
     fun refresh() {
+        if (started) repo.clearHttpCache() // user refresh or retry: the first load may use the cache
         started = true
         refreshing.value = true
         viewModelScope.launch {
