@@ -73,7 +73,11 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import com.fuwanime.data.APP_LOCK_GRACE_OPTIONS
+import com.fuwanime.ui.lock.LocalAppLock
+import com.fuwanime.ui.lock.LocalAppLockAuth
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -107,6 +111,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -133,6 +138,7 @@ import com.fuwanime.data.notify.EpisodeNotifier
 import com.fuwanime.data.notify.EpisodeNotifyWorker
 import com.fuwanime.data.notify.NotificationAccess
 import com.fuwanime.data.notify.ReleaseNotifyWorker
+import com.fuwanime.data.notify.MangaUpdateWorker
 import com.fuwanime.data.notify.AppUpdateWorker
 import com.fuwanime.data.notify.notificationAccess
 import com.fuwanime.data.notify.openNotificationSettings
@@ -148,6 +154,7 @@ class SettingsViewModel(
     private val downloads: DownloadRepository,
     private val mangaDownloads: MangaDownloadRepository,
     val backup: BackupRepository,
+    val webDav: com.fuwanime.data.backup.WebDavSync,
     private val refreshHomeSurfaces: () -> Unit = {},
     private val cancelJobs: suspend () -> Unit = {},
     private val wipeLocalState: suspend () -> Unit = {},
@@ -180,7 +187,7 @@ class SettingsViewModel(
 @Composable
 fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfile: () -> Unit, onOpenSourceStatus: () -> Unit = {}, onOpenStorage: () -> Unit = {}, onQrSend: () -> Unit = {}, onQrReceive: () -> Unit = {}) {
     val vm: SettingsViewModel = fuwaViewModel { c, _ ->
-        SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c::refreshHomeSurfaces, c::cancelDataJobs, c::wipeLocalState)
+        SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c.webDavSync, c::refreshHomeSurfaces, c::cancelDataJobs, c::wipeLocalState)
     }
     val s by vm.settings.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -274,6 +281,11 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
         if (!granted) say(res.getString(R.string.mine_backup_folder_unusable))
         else scope.launch { vm.store.setDownloadFolder(uri.toString()) }
     }
+    var showWebDav by remember { mutableStateOf(false) }
+    var webDavCfg by remember { mutableStateOf(com.fuwanime.data.backup.WebDavConfig()) }
+    val reloadWebDav = { scope.launch { webDavCfg = withContext(Dispatchers.IO) { vm.webDav.store.load() } }; Unit }
+    LaunchedEffect(Unit) { reloadWebDav() }
+    if (showWebDav) WebDavDialog(vm.webDav, onDismiss = { showWebDav = false }, onChanged = { reloadWebDav() }, say = say)
     var chooseLocation by remember { mutableStateOf(false) }
     if (chooseLocation) {
         AlertDialog(
@@ -367,6 +379,16 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                     stringResource(R.string.mine_hide_mature_desc),
                     hideMature,
                 ) { vm.update { setHideMature(it) } }
+            }
+
+            item {
+                val incognito by vm.store.incognito.collectAsStateWithLifecycle(false)
+                SwitchRow(
+                    Icons.Rounded.VisibilityOff,
+                    stringResource(R.string.incognito_title),
+                    stringResource(R.string.incognito_desc) + "\n" + stringResource(R.string.incognito_note),
+                    incognito,
+                ) { vm.update { setIncognito(it) } }
             }
 
             item { Group(stringResource(R.string.mine_group_player)) }
@@ -484,7 +506,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                     else vm.update { setNotifyOngoingAnime(false) }
                 }
             }
-            item {
+            if (BuildConfig.UPDATER) item {
                 SwitchRow(
                     Icons.Rounded.SystemUpdateAlt,
                     stringResource(R.string.mine_notify_app_updates),
@@ -519,6 +541,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ) {
                     EpisodeNotifyWorker.runNow(context)
                     ReleaseNotifyWorker.runNow(context)
+                    MangaUpdateWorker.runNow(context)
                     AppUpdateWorker.runNow(context, force = true)
                     say(res.getString(R.string.mine_notify_check_scheduled))
                 }
@@ -576,6 +599,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                     }
                 }
                 item { ActionRow(Icons.Rounded.Restore, stringResource(R.string.mine_restore_file), stringResource(R.string.mine_restore_file_desc), restore) }
+                item { ActionRow(Icons.Rounded.Autorenew, stringResource(R.string.webdav_title), webDavStatusLabel(context, webDavCfg)) { showWebDav = true } }
                 item { ActionRow(Icons.Rounded.QrCode2, stringResource(R.string.mine_qr_send), stringResource(R.string.mine_qr_send_desc), onQrSend) }
                 item { ActionRow(Icons.Rounded.QrCodeScanner, stringResource(R.string.mine_qr_receive), stringResource(R.string.mine_qr_receive_desc), onQrReceive) }
             }
@@ -627,6 +651,38 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
             item { ActionRow(Icons.Rounded.Info, stringResource(R.string.source_status_title), stringResource(R.string.source_status_desc), onOpenSourceStatus) }
 
             item { Group(stringResource(R.string.mine_group_legal)) }
+            item {
+                val appLock = LocalAppLock.current
+                val lockAuth = LocalAppLockAuth.current
+                if (appLock != null && lockAuth != null) {
+                    val lockOn by appLock.enabled.collectAsStateWithLifecycle()
+                    val grace by appLock.graceSeconds.collectAsStateWithLifecycle()
+                    // Re-checked on return, e.g. after enrolling a fingerprint in system settings.
+                    var lockAvailable by remember { mutableStateOf(lockAuth.available()) }
+                    LifecycleResumeEffect(Unit) {
+                        lockAvailable = lockAuth.available()
+                        onPauseOrDispose { }
+                    }
+                    Column {
+                        SwitchRow(
+                            Icons.Rounded.Lock,
+                            stringResource(R.string.applock_title),
+                            stringResource(if (lockAvailable || lockOn) R.string.applock_desc else R.string.applock_unavailable),
+                            lockOn,
+                            enabled = lockAvailable || lockOn,
+                        ) { want ->
+                            // Turning it on needs a successful authentication first, so the user can always get back in.
+                            if (want) lockAuth.request(R.string.applock_enable_title, R.string.applock_prompt_sub) { appLock.setEnabled(true) }
+                            else appLock.setEnabled(false)
+                        }
+                        if (lockOn) {
+                            ChoiceRow(Icons.Rounded.Lock, stringResource(R.string.applock_grace_title), APP_LOCK_GRACE_OPTIONS, grace, {
+                                if (it == 0) res.getString(R.string.applock_grace_now) else res.getString(R.string.applock_grace_seconds, it)
+                            }) { appLock.setGraceSeconds(it) }
+                        }
+                    }
+                }
+            }
             item {
                 ActionRow(Icons.Rounded.PrivacyTip, stringResource(R.string.mine_privacy_policy), stringResource(R.string.mine_privacy_policy_desc)) {
                     onOpenLegal("privacy")
@@ -681,7 +737,7 @@ private fun Group(title: String) {
 }
 
 @Composable
-private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (subtitle != null) {
@@ -689,9 +745,9 @@ private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, check
         } else null,
         leadingContent = { Icon(icon, null) },
         // The row is the one control (TalkBack reads it once); the Switch just shows the state.
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 8.dp),
+        modifier = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(horizontal = 8.dp),
     )
 }
 

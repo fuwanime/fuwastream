@@ -309,4 +309,12 @@
     <string name="anilist_connected_desc">Watch progress is sent automatically. Paused in incognito mode.</string>
     <string name="anilist_disconnect">Disconnect AniList</string>
     <string name="anilist_login_failed">Could not sign in to AniList. Try connecting again.</string>
+    <string name="incognito_title">Incognito mode</string>
+    <string name="incognito_desc">No watch, read or search history, XP or quest progress is kept while this is on</string>
+    <string name="incognito_badge">Incognito</string>
+    <string name="incognito_note">Still saved: favourites, bookmarks and downloads. The player notification still shows the title. Tap the badge to turn it off.</string>
+    <string name="updates_title">Updates</string>
+    <string name="updates_empty">No new episodes or chapters from your collection yet.</string>
+    <string name="updates_mark_seen">Mark all as read</string>
+    <string name="updates_clear">Clear list</string>
 </resources>

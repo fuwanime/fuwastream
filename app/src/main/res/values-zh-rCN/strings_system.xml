@@ -31,4 +31,14 @@
     <string name="system_channel_app_updates_name">应用更新</string>
     <string name="system_channel_app_updates_desc">FuwaStream 有新版本时通知</string>
     <string name="system_app_update_title">有新版本 %1$s</string>
+    <string name="applock_title">应用锁</string>
+    <string name="applock_desc">打开应用时要求指纹、人脸或锁屏验证。最近任务预览会被隐藏，截屏也会被禁止。通知和小组件仍会显示标题。</string>
+    <string name="applock_unavailable">请在系统设置中设置锁屏或录入指纹，以启用应用锁。</string>
+    <string name="applock_unlock">解锁</string>
+    <string name="applock_prompt_title">FuwaStream 已锁定</string>
+    <string name="applock_prompt_sub">验证后继续</string>
+    <string name="applock_enable_title">启用应用锁</string>
+    <string name="applock_grace_title">重新锁定时间</string>
+    <string name="applock_grace_now">每次返回时</string>
+    <string name="applock_grace_seconds">%1$d 秒</string>
 </resources>

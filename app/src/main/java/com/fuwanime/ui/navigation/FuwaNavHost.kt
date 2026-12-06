@@ -124,6 +124,7 @@ import com.fuwanime.ui.detail.DetailRoute
 import com.fuwanime.ui.explore.ExploreRoute
 import com.fuwanime.ui.home.HomeRoute
 import com.fuwanime.ui.library.LibraryRoute
+import com.fuwanime.ui.library.UpdatesRoute
 import com.fuwanime.ui.legal.LegalRoute
 import com.fuwanime.ui.settings.SourceStatusRoute
 import com.fuwanime.ui.settings.StorageRoute
@@ -148,6 +149,7 @@ internal object Routes {
     const val QR_EXPORT = "qr_export"
     const val QR_SCAN = "qr_scan"
     const val STATS = "stats"
+    const val UPDATES = "updates"
     const val PROFILE = "profile"
     const val LEGAL = "legal/{type}"
     const val SOURCE_STATUS = "source_status"
@@ -251,8 +253,12 @@ private fun NavHostController.navigateTab(route: String) = navigate(route) {
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: () -> Unit = {}) {
-    val nav = rememberNavController()
+fun FuwaNavHost(
+    initialTarget: LaunchTarget? = null,
+    onInitialTargetConsumed: () -> Unit = {},
+    // Hoisted by the activity so the back stack survives the host leaving composition while locked.
+    nav: androidx.navigation.NavHostController = rememberNavController(),
+) {
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
     val currentTab = Tab.entries.firstOrNull { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
@@ -487,6 +493,7 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                     onPlayDownload = { d -> nav.navigate(Routes.player(d.animeId, d.episodeId, d.episodeNumber)) },
                                     onStats = { nav.navigate(Routes.STATS) },
                                     onSettings = { nav.navigate(Routes.SETTINGS) },
+                                    onUpdates = { nav.navigate(Routes.UPDATES) },
                                     onMangaClick = openManga,
                                     onQrSend = { nav.navigate(Routes.QR_EXPORT) },
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
@@ -551,6 +558,15 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                 thumbnail = entry.arguments?.getString("thumb").orEmpty(),
                                 onBack = { nav.popBackStack() },
                             )
+                        }
+                        composable(Routes.UPDATES) {
+                            Scoped {
+                                UpdatesRoute(
+                                    onBack = { nav.popBackStack() },
+                                    onAnime = { id -> nav.navigate(Routes.detail(id, "updates")) },
+                                    onChapter = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
+                                )
+                            }
                         }
                         composable(Routes.STATS) { Scoped { StatsRoute(onBack = { nav.popBackStack() }, onExplore = { nav.navigateTab(Routes.explore()) }) } }
                         composable(Routes.SETTINGS) {

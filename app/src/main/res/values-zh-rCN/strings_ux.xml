@@ -31,6 +31,9 @@
     <string name="ux_reader_webtoon">条漫</string>
     <string name="ux_reader_single">单页</string>
     <string name="ux_reader_rtl">从右到左漫画</string>
+    <string name="ux_reader_dual">双页（宽屏）</string>
+    <string name="ux_reader_dual_rtl">双页，从右到左（宽屏）</string>
+    <string name="ux_reader_dual_cover">封面单独显示在第一屏</string>
     <string name="ux_reader_jump">跳转页面</string>
     <string name="ux_source_recommended">推荐</string>
     <string name="ux_source_alternative">备用</string>

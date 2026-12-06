@@ -6,6 +6,9 @@ import com.fuwanime.data.local.MangaHistoryEntity
 import com.fuwanime.data.local.CollectionStatus
 import com.fuwanime.data.local.ContentPreferenceEntity
 import androidx.room.withTransaction
+import com.fuwanime.data.IncognitoGate
+import com.fuwanime.data.NeverIncognito
+import com.fuwanime.data.shouldRecord
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -15,7 +18,7 @@ fun continueReading(history: List<MangaHistoryEntity>): List<MangaHistoryEntity>
     history.groupBy { it.mangaId }.values.map { rows -> rows.maxBy { it.updatedAt } }.sortedByDescending { it.updatedAt }
 
 /** Local manga favourites and reading progress. */
-class MangaLibrary(private val db: FuwaDatabase) {
+class MangaLibrary(private val db: FuwaDatabase, private val incognito: IncognitoGate = NeverIncognito) {
     private val favoriteDao = db.mangaFavoriteDao()
     private val historyDao = db.mangaHistoryDao()
     private val preferences = db.contentPreferenceDao()
@@ -47,6 +50,11 @@ class MangaLibrary(private val db: FuwaDatabase) {
     fun historyFor(mangaId: String): Flow<List<MangaHistoryEntity>> = historyDao.observeFor(mangaId)
 
     suspend fun saveProgress(manga: Manga, chapter: MangaChapter, chapterLabel: String, page: Int, pageCount: Int) {
+        if (shouldRecord(incognito())) writeProgress(manga, chapter, chapterLabel, page, pageCount)
+    }
+
+    // Explicit "mark as read" taps stay saved in incognito; only passive reading progress is dropped.
+    private suspend fun writeProgress(manga: Manga, chapter: MangaChapter, chapterLabel: String, page: Int, pageCount: Int) {
         historyDao.upsert(
             MangaHistoryEntity(chapter.id, manga.id, manga.title, manga.coverUrl, chapterLabel, page, pageCount, System.currentTimeMillis()),
         )
@@ -56,7 +64,7 @@ class MangaLibrary(private val db: FuwaDatabase) {
 
     suspend fun markChapter(manga: Manga, chapter: MangaChapter, label: String, read: Boolean) {
         if (!read) return historyDao.deleteChapter(chapter.id)
-        saveProgress(manga, chapter, label, page = (chapter.pages - 1).coerceAtLeast(0), pageCount = chapter.pages.coerceAtLeast(1))
+        writeProgress(manga, chapter, label, page = (chapter.pages - 1).coerceAtLeast(0), pageCount = chapter.pages.coerceAtLeast(1))
     }
 
     suspend fun markChapters(manga: Manga, chapters: List<MangaChapter>, label: (MangaChapter) -> String, read: Boolean) {

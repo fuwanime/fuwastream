@@ -303,4 +303,12 @@
     <string name="anilist_connected_desc">Kemajuan tontonan dihantar secara automatik. Dijeda dalam mod penyamaran.</string>
     <string name="anilist_disconnect">Putuskan AniList</string>
     <string name="anilist_login_failed">Gagal log masuk ke AniList. Cuba sambung semula.</string>
+    <string name="incognito_title">Mod menyamar</string>
+    <string name="incognito_desc">Sejarah tontonan, bacaan, carian, XP dan misi tidak disimpan semasa mod ini aktif</string>
+    <string name="incognito_badge">Menyamar</string>
+    <string name="incognito_note">Masih disimpan: kegemaran, penanda dan muat turun. Pemberitahuan pemain masih memaparkan tajuk. Ketik lencana untuk mematikan.</string>
+    <string name="updates_title">Kemas kini</string>
+    <string name="updates_empty">Belum ada episod atau bab baharu daripada koleksi anda.</string>
+    <string name="updates_mark_seen">Tandakan semua dibaca</string>
+    <string name="updates_clear">Kosongkan senarai</string>
 </resources>

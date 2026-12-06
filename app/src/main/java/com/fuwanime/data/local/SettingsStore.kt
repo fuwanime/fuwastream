@@ -14,6 +14,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fuwanime.data.OpMark
+import com.fuwanime.data.notify.PinnedAiring
+import com.fuwanime.data.notify.decodePin
+import com.fuwanime.data.notify.encodePin
 import com.fuwanime.data.manga.LastOutcome
 import com.fuwanime.data.manga.decodeLastOutcomes
 import com.fuwanime.data.manga.encodeLastOutcomes
@@ -113,6 +116,8 @@ internal object Keys {
     val videoResize = stringPreferencesKey("video_resize")
     val mangaTranslate = booleanPreferencesKey("manga_translate")
     val hideMature = booleanPreferencesKey("hide_mature")
+    /** Device-local privacy switch; kept out of backups (see isBackedUpSetting). */
+    val incognito = booleanPreferencesKey("incognito")
     val contentMode = stringPreferencesKey("content_mode")
     val searchKind = stringPreferencesKey("search_kind")
     val mangaAutoScroll = booleanPreferencesKey("manga_auto_scroll")
@@ -121,6 +126,7 @@ internal object Keys {
     val mangaFilter = stringPreferencesKey("manga_filter")
     val mangaVolumeKeys = booleanPreferencesKey("manga_volume_keys")
     val mangaBrightness = intPreferencesKey("manga_brightness")
+    val mangaDualCover = booleanPreferencesKey("manga_dual_cover_alone")
     val mangaMature = booleanPreferencesKey("manga_mature")
     val backupTreeUri = stringPreferencesKey("backup_tree_uri")
     val backupAuto = booleanPreferencesKey("backup_auto")
@@ -130,6 +136,8 @@ internal object Keys {
     val backupFolderAdopted = booleanPreferencesKey("backup_folder_adopted")
     /** First-time player bookmark hint; per install, so a new phone shows it again (kept out of backups). */
     val bookmarkHintShown = booleanPreferencesKey("bookmark_hint_shown")
+    /** The pinned airing countdown (see PinnedAiring); device state, kept out of backups. */
+    val pinAiring = stringPreferencesKey("pin_airing")
 }
 
 /** Where and how the backup file is written; all keys start with "backup_" so the backup itself skips them. */
@@ -162,6 +170,12 @@ class SettingsStore(private val context: Context) {
     }
     suspend fun dismissBackupPrompt() = context.dataStore.edit { it[Keys.backupPromptDismissed] = true }
     suspend fun adoptBackupFolder() = context.dataStore.edit { it[Keys.backupFolderAdopted] = true }
+
+    val pinnedAiringRaw: Flow<String?> = context.dataStore.data.map { it[Keys.pinAiring] }
+    val pinnedAiring: Flow<PinnedAiring?> = pinnedAiringRaw.map { decodePin(it) }
+    suspend fun setPinnedAiring(pin: PinnedAiring?) = context.dataStore.edit {
+        if (pin == null) it.remove(Keys.pinAiring) else it[Keys.pinAiring] = encodePin(pin)
+    }
 
     /** False until the player's one-line bookmark hint has been shown (or tapped away) once. */
     val bookmarkHintShown: Flow<Boolean> = context.dataStore.data.map { it[Keys.bookmarkHintShown] ?: false }
@@ -282,6 +296,8 @@ class SettingsStore(private val context: Context) {
     suspend fun setMangaFilter(v: String) = context.dataStore.edit { it[Keys.mangaFilter] = v }
     val mangaVolumeKeys: Flow<Boolean> = context.dataStore.data.map { it[Keys.mangaVolumeKeys] ?: false }
     suspend fun setMangaVolumeKeys(v: Boolean) = context.dataStore.edit { it[Keys.mangaVolumeKeys] = v }
+    val mangaDualCover: Flow<Boolean> = context.dataStore.data.map { it[Keys.mangaDualCover] ?: true }
+    suspend fun setMangaDualCover(v: Boolean) = context.dataStore.edit { it[Keys.mangaDualCover] = v }
     val mangaBrightness: Flow<Int> = context.dataStore.data.map { it[Keys.mangaBrightness] ?: 0 }
     suspend fun setMangaBrightness(v: Int) = context.dataStore.edit { it[Keys.mangaBrightness] = v }
 
@@ -299,6 +315,10 @@ class SettingsStore(private val context: Context) {
     /** Default-on 18+ filter for the browse/search lists; the age facet can still reveal adult titles. */
     val hideMature: Flow<Boolean> = context.dataStore.data.map { it[Keys.hideMature] ?: true }
     suspend fun setHideMature(enabled: Boolean) = context.dataStore.edit { it[Keys.hideMature] = enabled }
+
+    /** While on, no history, progress, search, XP or quest writes (see data/Incognito.kt). */
+    val incognito: Flow<Boolean> = context.dataStore.data.map { it[Keys.incognito] ?: false }
+    suspend fun setIncognito(enabled: Boolean) = context.dataStore.edit { it[Keys.incognito] = enabled }
 
     /** Local browse mode; not persisted in the backup file. */
     val contentMode: Flow<ContentMode> = context.dataStore.data.map {
@@ -357,6 +377,14 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setMangaBaseline(mangaId: String, chapter: Double) {
         context.dataStore.edit { it[doublePreferencesKey("notify_manga_$mangaId")] = chapter }
+    }
+
+    /** When the manga update worker last checked this title (epoch ms); 0 when never. */
+    suspend fun mangaCheckedAt(mangaId: String): Long =
+        context.dataStore.data.map { it[longPreferencesKey("manga_checked_$mangaId")] }.firstOrNull() ?: 0L
+
+    suspend fun setMangaCheckedAt(mangaId: String, at: Long) {
+        context.dataStore.edit { it[longPreferencesKey("manga_checked_$mangaId")] = at }
     }
 
     /** Koleksi → Favorit order; unknown stored names fall back to [FavoriteSort.ADDED]. */

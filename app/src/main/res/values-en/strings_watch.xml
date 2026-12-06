@@ -180,4 +180,11 @@
     <string name="watch_pip">Picture-in-picture</string>
     <string name="watch_speed_chip_cd">Speed %1$s</string>
     <string name="watch_quality_chip_cd">Quality %1$s</string>
+    <string name="pin_airing_action">Pin airing</string>
+    <string name="unpin_airing">Unpin</string>
+    <string name="pin_airing_title">Episode %1$d airs in</string>
+    <string name="pin_airing_aired">Episode %1$d is now airing</string>
+    <string name="pin_airing_channel_name">Pinned airing</string>
+    <string name="pin_airing_channel_desc">Countdown for the episode you pinned</string>
+    <string name="pin_airing_unavailable">The airing time is unknown or already past</string>
 </resources>

@@ -16,6 +16,9 @@ import com.fuwanime.data.manga.SH_API_HOST
 import com.fuwanime.data.remote.RemoteSourcesStore
 import kotlinx.coroutines.flow.first
 import com.fuwanime.data.backup.BackupWorker
+import com.fuwanime.data.backup.WebDavSync
+import com.fuwanime.data.backup.WebDavStore
+import com.fuwanime.data.backup.WebDavSyncWorker
 import com.fuwanime.data.backup.BackupRepository
 import android.app.Application
 import coil3.ImageLoader
@@ -33,6 +36,7 @@ import com.fuwanime.data.CollectionListRepository
 import com.fuwanime.data.ProfileRepository
 import com.fuwanime.data.manga.MangaLibrary
 import com.fuwanime.data.local.FuwaDatabase
+import com.fuwanime.data.IncognitoGate
 import com.fuwanime.data.local.SettingsStore
 import com.fuwanime.data.manga.MangaDownloadRepository
 import com.fuwanime.data.manga.MangaRepository
@@ -61,11 +65,13 @@ import com.fuwanime.data.AppInstaller
 import com.fuwanime.data.UpdateRepository
 import com.fuwanime.data.notify.EpisodeNotifyWorker
 import com.fuwanime.data.notify.ReleaseNotifyWorker
+import com.fuwanime.data.notify.MangaUpdateWorker
 import com.fuwanime.data.notify.AppUpdateWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.fuwanime.widget.HomeSurfaces
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -97,10 +103,12 @@ class AppContainer(private val app: Application) {
     }
 
     val settingsStore = SettingsStore(app)
-    val libraryRepository = LibraryRepository(database).also { it.onEpisodeWatched = { runCatching { aniListSync.requestPush() } } }
+    val appLock by lazy { com.fuwanime.data.AppLock(app.getSharedPreferences("applock", android.content.Context.MODE_PRIVATE)) }
+    private val incognito: IncognitoGate = { settingsStore.incognito.first() }
+    val libraryRepository = LibraryRepository(database, incognito).also { it.onEpisodeWatched = { runCatching { aniListSync.requestPush() } } }
     val collectionListRepository = CollectionListRepository(database)
-    val profileRepository = ProfileRepository(database)
-    val mangaLibrary = MangaLibrary(database)
+    val profileRepository = ProfileRepository(database, incognito)
+    val mangaLibrary = MangaLibrary(database, incognito)
     private val akBase = remoteBase("ak", AnimekompiSource.BASE)
     val animeRepository = AnimeRepository(
         AnimeApiService.create(apiHttpClient),
@@ -161,8 +169,8 @@ class AppContainer(private val app: Application) {
             link = { id -> linkDao.get(id)?.takeIf { it.state == com.fuwanime.data.meta.LinkState.LINKED.name }?.let { r -> r.anilistId?.let { it to r.totalEpisodes } } },
             schedule = { com.fuwanime.data.sync.AniListSyncWorker.enqueue(app) },
             cancel = { com.fuwanime.data.sync.AniListSyncWorker.cancel(app) },
-            // Hook for the incognito setting (R6-9): return true while incognito is on. It does not exist on main yet.
-            incognito = { false },
+            // R6-9: no AniList pushes while incognito is on.
+            incognito = incognito,
         )
     }
     val animeLinkRepository by lazy { AnimeLinkRepository(database.animeLinkDao(), AniListApi.create(metaHttpClient)) }
@@ -255,7 +263,7 @@ class AppContainer(private val app: Application) {
 
     /** Downloaded manga chapters (app-private files), fetched one at a time by MangaDownloadWorker. */
     val mangaDownloads by lazy { MangaDownloadRepository(app, mangaDownloadDao, settingsStore) }
-    val novelRepository by lazy { NovelRepository(httpClient, database.novelProgressDao(), remoteBase("nv", NovelSource.BASE)) { remoteEnabled("nv") } }
+    val novelRepository by lazy { NovelRepository(httpClient, database.novelProgressDao(), remoteBase("nv", NovelSource.BASE), { remoteEnabled("nv") }, incognito) }
 
     /** Manga chapter translator: MangaTranslate only (no fallback source). */
     val mangaTranslator: MangaChapterTranslator by lazy {
@@ -264,6 +272,11 @@ class AppContainer(private val app: Application) {
 
     /** Daily backup file in a folder the user picked; survives an uninstall. */
     val backupRepository by lazy { BackupRepository(app, libraryRepository, settingsStore) }
+    /** Own client: no catalogue headers, generous read timeout for the whole backup file, never follows redirects (the password must not leave the host). */
+    val webDavSync by lazy {
+        val http = metaHttpClient.newBuilder().followRedirects(false).followSslRedirects(false).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
+        WebDavSync(WebDavStore(app.filesDir.resolve("webdav_auth.json")), backupRepository, libraryRepository, http)
+    }
 }
 
 class FuwaApp : Application(), SingletonImageLoader.Factory {
@@ -282,10 +295,12 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
         container.appScope.launch { container.remoteSources }
         EpisodeNotifyWorker.schedule(this)
         ReleaseNotifyWorker.schedule(this)
+        MangaUpdateWorker.schedule(this)
         AppUpdateWorker.schedule(this)
         container.appScope.launch {
             val backup = container.settingsStore.backup.first()
             if (backup.treeUri != null && backup.auto) BackupWorker.schedule(this@FuwaApp)
+            if (withContext(Dispatchers.IO) { container.webDavSync.store.load().periodic }) WebDavSyncWorker.schedule(this@FuwaApp)
         }
     }
 

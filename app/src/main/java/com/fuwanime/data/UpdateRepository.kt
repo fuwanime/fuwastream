@@ -92,7 +92,7 @@ class UpdateRepository(
     )
 
     /** The latest release, hitting GitHub at most once an hour unless [force] (Settings "check now"). */
-    suspend fun latest(force: Boolean = false): GitHubRelease? = throttle.get(force)
+    suspend fun latest(force: Boolean = false): GitHubRelease? = if (BuildConfig.UPDATER) throttle.get(force) else null
 
 
     data class UpdateInfo(
@@ -116,7 +116,7 @@ class UpdateRepository(
     }
 
     /** Returns update info when a newer release exists, null when up to date (or on failure). */
-    suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
+    suspend fun check(): UpdateInfo? = if (!BuildConfig.UPDATER) null else withContext(Dispatchers.IO) {
         val currentTag = currentTag()
         val release = latest() ?: return@withContext null
         if (!isNewerRelease(release.tagName, currentTag)) return@withContext null
