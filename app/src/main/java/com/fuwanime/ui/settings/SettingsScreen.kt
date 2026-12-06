@@ -481,7 +481,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                     else vm.update { setNotifyOngoingAnime(false) }
                 }
             }
-            item {
+            if (BuildConfig.UPDATER) item {
                 SwitchRow(
                     Icons.Rounded.SystemUpdateAlt,
                     stringResource(R.string.mine_notify_app_updates),
