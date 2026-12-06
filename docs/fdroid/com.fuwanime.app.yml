@@ -26,13 +26,18 @@ AutoName: FuwaStream
 RepoType: git
 Repo: https://github.com/fuwanime/fuwastream.git
 Builds:
-  - versionName: 2.1.0
-    versionCode: 3
-    commit: v2.1.0
+  - versionName: 2.17.0
+    versionCode: 42017000
+    commit: v2.17.0
     gradle: yes
+    # No updater and no install permission; the unsigned release build needs ALLOW_UNSIGNED_RELEASE, one universal APK needs -PabiSplits=false.
+    output: app/build/outputs/apk/release/app-release-unsigned.apk
+    prebuild: echo FDROID_BUILD=true >> gradle.properties
+    gradleprops:
+      - abiSplits=false
 UpdateCheckMode: Tags
 UpdateCheckTags: v\d+\.\d+
-CurrentVersion: 2.1.0
-CurrentVersionCode: 3
+CurrentVersion: 2.17.0
+CurrentVersionCode: 42017000
 AntiFeatures:
   - NonFreeNet

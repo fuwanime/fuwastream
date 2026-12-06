@@ -60,6 +60,7 @@ class AppUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWor
         private const val WORK_NAME = "app_update_check"
 
         fun schedule(context: Context) {
+            if (!BuildConfig.UPDATER) return
             val request = PeriodicWorkRequestBuilder<AppUpdateWorker>(6, TimeUnit.HOURS)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
@@ -74,6 +75,7 @@ class AppUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
         /** [force] skips the hourly throttle (Settings "check now") and replaces a queued run. */
         fun runNow(context: Context, force: Boolean = false) {
+            if (!BuildConfig.UPDATER) return
             val request = OneTimeWorkRequestBuilder<AppUpdateWorker>()
                 .setInputData(workDataOf(KEY_FORCE to force))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

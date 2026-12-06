@@ -121,6 +121,13 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle testDebugUnitTest assembleRelease --stacktrace
 
+      - name: F-Droid switch builds
+        # Keeps FDROID_BUILD from rotting without writing a second set of APKs into the release folder.
+        env:
+          FDROID_BUILD: "true"
+          ALLOW_UNSIGNED_RELEASE: "true"
+        run: gradle processReleaseMainManifest compileReleaseKotlin -PabiSplits=false --stacktrace
+
       - name: Room schema drift guard
         # KSP rewrites app/schemas on every build; any change means an entity changed without a committed schema.
         run: test -z "$(git status --porcelain -- app/schemas)" || { git status --short app/schemas; git diff app/schemas | head -60; exit 1; }

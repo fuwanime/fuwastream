@@ -17,6 +17,8 @@ val releasePassword = System.getenv("KEYSTORE_PASSWORD")
 val releaseAlias = System.getenv("KEY_ALIAS") ?: "fuwanime"
 // Only packaging tasks need signing. Match real task names so values like
 // `--tests com.fuwanime.MangaReleaseMappingTest` never trigger the release check.
+// F-Droid recipe switch: no updater code path and no install permission (see docs/fdroid). Default builds are unchanged.
+val fdroidBuild = (System.getenv("FDROID_BUILD") ?: findProperty("FDROID_BUILD") as String?) == "true"
 val buildingRelease = gradle.startParameter.taskNames.any { it.substringAfterLast(':').endsWith("Release") }
 val allowUnsignedRelease = System.getenv("GITHUB_EVENT_NAME") == "pull_request" || System.getenv("ALLOW_UNSIGNED_RELEASE") == "true"
 if (buildingRelease && (releaseKeystore == null || releasePassword.isNullOrBlank()) && !allowUnsignedRelease) {
@@ -53,6 +55,7 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // Where the in-app updater looks for releases. Pinned to the official repo: a fork build or CI run must not
     // point users at another repo (UPDATE_REPO overrides it for a fork that ships its own releases).
+    buildConfigField("boolean", "UPDATER", (!fdroidBuild).toString())
     buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("UPDATE_REPO") ?: "fuwanime/fuwastream"}\"")
   }
 
@@ -86,6 +89,10 @@ android {
   buildFeatures {
     compose = true
     buildConfig = true
+  }
+  // The install permission lives in an overlay manifest that the F-Droid build leaves out (tools:node can't take a placeholder).
+  if (!fdroidBuild) {
+    for (type in listOf("debug", "release")) sourceSets[type].manifest.srcFile("src/updater/AndroidManifest.xml")
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   // Robolectric reads the merged variant assets, not the test source set; debug only, so release APKs stay untouched.
