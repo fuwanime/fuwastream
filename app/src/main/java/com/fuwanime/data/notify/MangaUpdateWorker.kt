@@ -37,6 +37,9 @@ fun newChaptersSince(chapters: List<MangaChapter>, baseline: Double?): List<Mang
         .groupBy { chapterNumber(it) }.values.map { g -> g.minBy { sourceRank(it.id) } }
         .let { newestAbove(it, baseline, Int.MAX_VALUE) { c -> chapterNumber(c)!! } }
 
+/** The stored baseline after a check: never lowered, so a source dropping out cannot re-fire a notification. */
+fun nextBaseline(old: Double?, newest: Double): Double = maxOf(old ?: newest, newest)
+
 /** Auto-downloads always wait for an unmetered network; manual ones follow the global switch. */
 fun autoDownloadNetwork(isAuto: Boolean, globalWifiOnly: Boolean): NetworkType =
     if (isAuto || globalWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
@@ -82,9 +85,9 @@ class MangaUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
                 store.setMangaCheckedAt(id, System.currentTimeMillis())
                 val newest = chapters.mapNotNull(::chapterNumber).maxOrNull() ?: return@runCatching
                 val baseline = store.mangaBaseline(id)
-                store.setMangaBaseline(id, newest)
                 val fresh = newChaptersSince(chapters, baseline)
-                val last = fresh.lastOrNull() ?: return@runCatching
+                val last = fresh.lastOrNull()
+                if (last == null) { store.setMangaBaseline(id, nextBaseline(baseline, newest)); return@runCatching }
                 if (notify) {
                     notifier.notifyNewChapter(id, fav.title, last.id, episodeLabelText(chapterNumber(last)!!))
                     notified += fav.title
@@ -98,6 +101,8 @@ class MangaUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
                         auto = true,
                     )
                 }
+                // Last, so a failed notify or enqueue retries the chapter on the next run.
+                store.setMangaBaseline(id, nextBaseline(baseline, newest))
             }
         }
         if (notified.size >= 2) notifier.postSummary(notified)
