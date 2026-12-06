@@ -45,6 +45,17 @@ object Motion {
     const val Page = 300
     const val Cover = 150
 
+    /** Fade-through (tab switches): the outgoing fade, the incoming delay and its starting scale. */
+    const val FadeThroughOut = 90
+    const val FadeThroughDelay = 90
+    const val FadeThroughScale = 0.94f
+
+    /** Pages slide by 1/[PageShiftDivisor] of their width. */
+    const val PageShiftDivisor = 10
+
+    /** Predictive-back peek: the leaving page shrinks to this scale at full gesture progress. */
+    const val PeekMinScale = 0.9f
+
     val Emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
@@ -52,6 +63,9 @@ object Motion {
 
 /** Opens an anime's detail page; [from] names the row it was tapped in, for the shared poster key. */
 typealias OpenAnime = (anime: com.fuwanime.data.Anime, from: String) -> Unit
+
+/** Opens a manga detail page; [from] names the row it was tapped in (empty for none), for the shared poster key. */
+typealias OpenManga = (mangaId: String, from: String) -> Unit
 
 /** Shared-element keys carry the row a title was opened from, so the same anime in two rows never clashes. */
 fun sharedPosterKey(animeId: String, origin: String) = "poster-$animeId-$origin"
@@ -75,6 +89,9 @@ fun staggerDelay(index: Int): Int = index.coerceIn(0, STAGGER_MAX_STEPS) * STAGG
  */
 fun headerStillShown(firstVisibleIndex: Int, firstVisibleOffsetPx: Int, maxOffsetPx: Int): Boolean =
     firstVisibleIndex == 0 && firstVisibleOffsetPx < maxOffsetPx
+
+/** Scale of the leaving page at predictive-back [progress] (0..1): 1 at rest, [Motion.PeekMinScale] at full. */
+fun predictiveBackScale(progress: Float): Float = 1f - (1f - Motion.PeekMinScale) * progress.coerceIn(0f, 1f)
 
 /** The system "remove animations" setting sets the animator scale to 0. */
 fun isReduceMotion(animatorScale: Float): Boolean = animatorScale == 0f

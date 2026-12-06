@@ -1,8 +1,10 @@
 package com.fuwanime
 
+import com.fuwanime.ui.motion.Motion
 import com.fuwanime.ui.motion.StaggerState
 import com.fuwanime.ui.motion.headerStillShown
 import com.fuwanime.ui.motion.isReduceMotion
+import com.fuwanime.ui.motion.predictiveBackScale
 import com.fuwanime.ui.motion.sharedBackdropKey
 import com.fuwanime.ui.motion.sharedEpisodeKey
 import com.fuwanime.ui.motion.sharedPosterKey
@@ -71,5 +73,29 @@ class MotionTest {
         assertTrue(isReduceMotion(0f))
         assertFalse(isReduceMotion(1f))
         assertFalse(isReduceMotion(0.5f))
+    }
+
+    @Test
+    fun predictiveBackScale_shrinksFromOneToTheTokenFloorAndClamps() {
+        assertEquals(1f, predictiveBackScale(0f), 0f)
+        assertEquals(Motion.PeekMinScale, predictiveBackScale(1f), 0f)
+        assertEquals(1f, predictiveBackScale(-0.5f), 0f)
+        assertEquals(Motion.PeekMinScale, predictiveBackScale(3f), 0f)
+        assertTrue(predictiveBackScale(0.25f) > predictiveBackScale(0.75f))
+    }
+
+    @Test
+    fun motionTokens_keepTheCinematicOrdering() {
+        assertTrue(Motion.Cover < Motion.Page && Motion.Page < Motion.Long)
+        assertTrue(Motion.PeekMinScale in 0.8f..0.95f)
+        assertTrue(Motion.PageShiftDivisor > 1)
+    }
+
+    @Test
+    fun mangaPosterKeys_differPerOriginAndFromAnimeRows() {
+        val explore = sharedPosterKey("m1", "manga-explore")
+        assertNotEquals(explore, sharedPosterKey("m1", "manga-home-popular"))
+        assertNotEquals(explore, sharedPosterKey("m1", "home-popular"))
+        assertEquals("poster-m1-manga-explore", explore)
     }
 }
