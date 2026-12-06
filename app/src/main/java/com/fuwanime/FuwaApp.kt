@@ -42,6 +42,7 @@ import com.fuwanime.data.meta.SkipRepository
 import com.fuwanime.playback.PlaybackHolder
 import java.util.concurrent.TimeUnit
 import com.fuwanime.data.remote.AnimeApiService
+import com.fuwanime.data.manga.mangaCacheClient
 import com.fuwanime.data.remote.ForceCache
 import com.fuwanime.data.remote.AnimekompiSource
 import com.fuwanime.data.remote.KuramanimeSource
@@ -140,7 +141,7 @@ class AppContainer(private val app: Application) {
 
     /** Shinigami's API answers browser-like clients; Comix, Komiku and Webtoon share this client. */
     val mangaHttpClient: OkHttpClient by lazy {
-        metaHttpClient.newBuilder()
+        val base = metaHttpClient.newBuilder()
             .addInterceptor { chain ->
                 val req = chain.request()
                 chain.proceed(
@@ -158,7 +159,10 @@ class AppContainer(private val app: Application) {
                 )
             }
             .build()
+        mangaCacheClient(base, mangaHttpCache)
     }
+    /** 20 MB disk cache for manga API responses; wiped by "Hapus semua data". */
+    val mangaHttpCache: Cache? by lazy { runCatching { Cache(app.cacheDir.resolve("manga_http"), 20L * 1024 * 1024) }.getOrNull() }
     /** Coil's client: same as [httpClient] plus the Referer Webtoon's image CDN demands (else thumbnails and panels get HTTP 403). */
     val imageHttpClient: OkHttpClient by lazy {
         httpClient.newBuilder()

@@ -141,6 +141,7 @@ class SettingsViewModel(
     private val mangaDownloads: MangaDownloadRepository,
     val backup: BackupRepository,
     private val refreshHomeSurfaces: () -> Unit = {},
+    private val mangaHttpCache: okhttp3.Cache? = null,
 ) : ViewModel() {
     val backupPrefs: StateFlow<BackupPrefs?> = store.backup.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -156,6 +157,7 @@ class SettingsViewModel(
         mangaDownloads.clearAll()
         library.clearAll()
         store.clearUserData()
+        runCatching { mangaHttpCache?.evictAll() }
         refreshHomeSurfaces()
         onDone()
     }
@@ -165,7 +167,7 @@ class SettingsViewModel(
 @Composable
 fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfile: () -> Unit, onQrSend: () -> Unit = {}, onQrReceive: () -> Unit = {}) {
     val vm: SettingsViewModel = fuwaViewModel { c, _ ->
-        SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c::refreshHomeSurfaces)
+        SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c::refreshHomeSurfaces, c.mangaHttpCache)
     }
     val s by vm.settings.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
