@@ -54,6 +54,7 @@ import com.fuwanime.data.remote.ForceCache
 import com.fuwanime.data.remote.AnimekompiSource
 import com.fuwanime.data.remote.KuramanimeSource
 import com.fuwanime.data.remote.RajadonghuaSource
+import com.fuwanime.data.remote.refererBaseFor
 import com.fuwanime.data.remote.NetworkStatus
 import com.fuwanime.data.remote.apiCacheClient
 import com.fuwanime.data.AppInstaller
@@ -124,16 +125,9 @@ class AppContainer(private val app: Application) {
         // Animekompi's /api/episodes/stream proxy refuses requests that do not look like they come from its own page.
         addInterceptor { chain ->
             val req = chain.request()
-            val ak = akBase()
+            val ak = refererBaseFor(req.url, AnimekompiSource.BASE, akBase())
             chain.proceed(
-                if (req.url.host.endsWith("animekompi.sbs") || req.url.host == ak.toHttpUrl().host) {
-                    req.newBuilder()
-                        .header("Referer", "$ak/")
-                        .header("Origin", ak)
-                        .build()
-                } else {
-                    req
-                },
+                if (ak != null) req.newBuilder().header("Referer", "$ak/").header("Origin", ak).build() else req,
             )
         }
     }.build()

@@ -51,6 +51,16 @@ class KuramanimeSource(
     /** Cloudflare's player token needs the cookies from the token response; keep them per source. */
     private val cookies = LinkedHashMap<String, String>()
 
+    private var cookieBase: String? = null
+
+    /** Cookies earned on one host must not travel to another: drop them when the base changes. */
+    @Synchronized
+    private fun dropCookiesOnBaseChange() {
+        val now = base()
+        if (cookieBase != null && cookieBase != now) cookies.clear()
+        cookieBase = now
+    }
+
     @Synchronized
     private fun rememberCookies(headers: okhttp3.Headers) {
         for (raw in headers.values("Set-Cookie")) {
@@ -61,10 +71,13 @@ class KuramanimeSource(
     }
 
     @Synchronized
-    private fun cookieHeader(extra: String? = null): String? = (listOfNotNull(extra) + cookies.map { (k, v) -> "$k=$v" })
-        .filter { it.isNotBlank() }
-        .joinToString("; ")
-        .ifBlank { null }
+    private fun cookieHeader(extra: String? = null): String? {
+        dropCookiesOnBaseChange()
+        return (listOfNotNull(extra) + cookies.map { (k, v) -> "$k=$v" })
+            .filter { it.isNotBlank() }
+            .joinToString("; ")
+            .ifBlank { null }
+    }
 
     private fun applyHeaders(builder: Request.Builder, extraHeaders: Map<String, String>, extraCookie: String? = null) {
         cookieHeader(extraCookie)?.let { builder.header("Cookie", it) }

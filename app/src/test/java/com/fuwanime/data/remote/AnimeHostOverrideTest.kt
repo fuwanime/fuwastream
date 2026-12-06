@@ -45,12 +45,15 @@ class AnimeHostOverrideTest {
     @Test fun animekompiRequestsTheOverrideAndSendsItAsReferer() = runBlocking {
         var base = url(old)
         val s = AnimekompiSource(client, base = { base })
+        old.enqueue(MockResponse().setBody("""{"anime":[],"hasMore":false}"""))
         moved.enqueue(MockResponse().setBody("""{"anime":[],"hasMore":false}"""))
+        runCatching { s.browse("popular", 1) }
+        assertEquals("${url(old)}/", old.takeRequest().getHeader("Referer"))
         base = url(moved)
         runCatching { s.browse("popular", 1) }
         val req = moved.takeRequest()
         assertEquals("${url(moved)}/", req.getHeader("Referer"))
-        assertEquals(0, old.requestCount)
+        assertEquals(1, old.requestCount)
         assertEquals(url(moved), s.currentBase)
     }
 
@@ -62,6 +65,21 @@ class AnimeHostOverrideTest {
         moved.enqueue(MockResponse().setBody("{}"))
         runCatching { RajadonghuaSource(client, base = { url(moved) }).browse("popular", 1) }
         assertTrue(moved.requestCount > before && old.requestCount == 0)
+    }
+
+    @Test fun kuramanimeDropsCookiesWhenTheBaseChanges() = runBlocking {
+        var base = url(old)
+        val s = KuramanimeSource(client, base = { base })
+        old.enqueue(MockResponse().setBody("<html></html>").addHeader("Set-Cookie", "cf=old; Path=/"))
+        old.enqueue(MockResponse().setBody("<html></html>"))
+        runCatching { s.browse("popular", 1) }
+        old.takeRequest()
+        runCatching { s.browse("popular", 2) }
+        assertEquals("cf=old", old.takeRequest().getHeader("Cookie"))
+        base = url(moved)
+        moved.enqueue(MockResponse().setBody("<html></html>"))
+        runCatching { s.browse("popular", 1) }
+        assertNull(moved.takeRequest().getHeader("Cookie"))
     }
 
     @Test fun novelRequestsTheOverrideAndFallsBackToTheCompiledHost() = runBlocking {

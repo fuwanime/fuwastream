@@ -140,3 +140,19 @@ class RemoteSourcesStore(
         }
     }
 }
+
+/**
+ * The Referer/Origin base that belongs to [url]'s own host: [compiled] for its host (or a subdomain), [override]
+ * for the remote host (or a subdomain), else null (send no header). Keeps old-host URLs working after a host move.
+ */
+fun refererBaseFor(url: okhttp3.HttpUrl, compiled: String, override: String?): String? {
+    fun owns(base: String): Boolean {
+        val h = base.toHttpUrlOrNull()?.host ?: return false
+        return url.host == h || url.host.endsWith(".$h")
+    }
+    return when {
+        owns(compiled) -> compiled
+        override != null && owns(override) -> override
+        else -> null
+    }
+}
