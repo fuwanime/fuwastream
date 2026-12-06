@@ -647,7 +647,9 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     if (readerMode.isDual()) spreads(pages.size, dualCoverAlone) else List(pages.size) { listOf(it) }
                 }
                 // The end card (pager item >= units.size) counts as the last page, like before.
-                val pageOfUnit = { unit: Int -> if (unit >= units.size) (pages.size - 1).coerceAtLeast(0) else units[unit].first() }
+                val pageOfUnit = { unit: Int -> pageReadAtUnit(unit, units, pages.size) }
+                // Mode switches restore to the first page of the spread instead.
+                val firstPageOfUnit = { unit: Int -> if (unit >= units.size) (pages.size - 1).coerceAtLeast(0) else units[unit].first() }
                 val pagerState = rememberPagerState(initialPage = spreadOfPage(startPage, units)) { units.size + if (next != null) 1 else 0 }
                 var openingNext by remember(chapter.id) { mutableStateOf(false) }
                 val openNext = {
@@ -689,7 +691,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     snapshotFlow {
                         if (readerMode == ReaderMode.WEBTOON) {
                             (listState.firstVisibleItemIndex - 1).coerceIn(0, (pages.size - 1).coerceAtLeast(0))
-                        } else pageOfUnit(pagerState.currentPage)
+                        } else firstPageOfUnit(pagerState.currentPage)
                     }.drop(1).collect { lastPage = it }
                 }
                 val latestLabel by rememberUpdatedState(label)

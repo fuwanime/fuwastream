@@ -4,6 +4,7 @@ import com.fuwanime.data.local.ReaderMode
 import com.fuwanime.ui.manga.dualPageActive
 import com.fuwanime.ui.manga.effectiveReaderMode
 import com.fuwanime.ui.manga.isRtl
+import com.fuwanime.ui.manga.pageReadAtUnit
 import com.fuwanime.ui.manga.spreadOfPage
 import com.fuwanime.ui.manga.spreadOrder
 import com.fuwanime.ui.manga.spreads
@@ -76,5 +77,12 @@ class ReaderSpreadsTest {
         assertEquals(TapAction.NEXT, tapAction(5f, 100f, TapLayout.EDGES, ReaderMode.DUAL_PAGE_RTL))
         assertEquals(TapAction.NEXT, tapAction(95f, 100f, TapLayout.EDGES, ReaderMode.DUAL_PAGE))
         assertEquals(TapAction.NEXT, volumeAction(true, ReaderMode.DUAL_PAGE_RTL))
+    }
+
+    @Test fun lastSpreadReportsTheLastPage() {
+        val units = spreads(7, true) // [0] [1,2] [3,4] [5,6]
+        assertEquals(6, pageReadAtUnit(3, units, 7))
+        assertEquals(2, pageReadAtUnit(1, units, 7))
+        assertEquals(6, pageReadAtUnit(4, units, 7)) // end card
     }
 }
