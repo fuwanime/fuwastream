@@ -122,11 +122,11 @@ jobs:
         run: gradle testDebugUnitTest assembleRelease --stacktrace
 
       - name: F-Droid switch builds
-        # Keeps FDROID_BUILD from rotting: no flavor, same task, unsigned allowed.
+        # Keeps FDROID_BUILD from rotting without writing a second set of APKs into the release folder.
         env:
           FDROID_BUILD: "true"
           ALLOW_UNSIGNED_RELEASE: "true"
-        run: gradle assembleRelease -PabiSplits=false --stacktrace
+        run: gradle processReleaseMainManifest compileReleaseKotlin -PabiSplits=false --stacktrace
 
       - name: Room schema drift guard
         # KSP rewrites app/schemas on every build; any change means an entity changed without a committed schema.
