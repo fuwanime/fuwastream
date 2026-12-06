@@ -65,15 +65,15 @@ class AppInstaller(private val context: Context, private val client: OkHttpClien
     }
 
     private fun signerDigests(info: PackageInfo?): Set<String> {
-        @Suppress("DEPRECATION")
-        val s = if (Build.VERSION.SDK_INT >= 28) info?.signingInfo else null
+        var sigs: Array<Signature>? = null
+        if (Build.VERSION.SDK_INT >= 28) {
+            val s = info?.signingInfo
+            if (s != null) sigs = if (s.hasMultipleSigners()) s.apkContentsSigners else s.signingCertificateHistory
+        }
         // Android 9 can return no signingInfo for archives, so fall back to the legacy signatures.
-        val sigs: Array<Signature> = when {
-            s == null -> info?.signatures
-            s.hasMultipleSigners() -> s.apkContentsSigners
-            else -> s.signingCertificateHistory
-        } ?: return emptySet()
-        return sigs.mapTo(HashSet()) { sha256Hex(it.toByteArray()) }
+        @Suppress("DEPRECATION")
+        if (sigs == null) sigs = info?.signatures
+        return sigs?.mapTo(HashSet()) { sha256Hex(it.toByteArray()) } ?: emptySet()
     }
 
     /**
