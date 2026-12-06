@@ -82,6 +82,9 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.rotate
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -394,7 +397,8 @@ private fun DetailScreen(
                                     colors = colors,
                                     modifier = Modifier.heightIn(min = 52.dp).semantics { contentDescription = moreActions },
                                 ) {
-                                    SplitButtonDefaults.TrailingIcon(checked = menu || qualityMenu)
+                                    val turn by animateFloatAsState(if (menu || qualityMenu) 180f else 0f, label = "chevron")
+                                    Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.rotate(turn))
                                 }
                                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                                     splitMenuItems(
