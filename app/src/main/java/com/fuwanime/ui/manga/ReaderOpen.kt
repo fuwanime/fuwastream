@@ -28,6 +28,9 @@ internal data class ReaderSaved(val label: String?, val page: Int?, val manga: M
 
 internal fun ReaderState.acceptFor(id: String) = requestedId == id
 
+/** False while the chapter is only a stub from [PagesReady]: no progress save and no auto-translate yet. */
+internal fun ReaderState.detailsLoaded() = chapters.isNotEmpty()
+
 /**
  * Emits [ReaderLoad.PagesReady] as soon as [loadPages] returns, then [ReaderLoad.DetailsReady] once the
  * slow detail + source merge ends. Both start at once, so total work is unchanged.
@@ -44,12 +47,12 @@ internal fun readerLoad(
     coroutineScope {
         val details = async {
             try {
-                loadDetails()
+                Result.success(loadDetails())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Failing details never blocks reading; fall back to downloaded chapters if there are any.
-                runCatching { offline() }.getOrNull()
+                // Fall back to downloaded chapters; with none, surface the failure so the user gets Retry.
+                runCatching { offline() }.getOrNull()?.let { Result.success(it) } ?: Result.failure(e)
             }
         }
         val pages = try {
@@ -60,7 +63,14 @@ internal fun readerLoad(
             emit(ReaderLoad.Failed(e))
             return@coroutineScope
         }
-        val s = saved()
+        // A Room failure must not crash the launch; reading just starts without a saved position.
+        val s = try {
+            saved()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
         emit(
             ReaderLoad.PagesReady(
                 manga = knownManga ?: s?.manga,
@@ -70,8 +80,11 @@ internal fun readerLoad(
                 startPage = readerStartIndex(s?.page, pages.size),
             ),
         )
-        details.await()?.let { (manga, chapters) ->
-            emit(ReaderLoad.DetailsReady(manga, chapters, readerChapter(chapters, chapterId, s?.label)))
-        }
+        details.await().fold(
+            onSuccess = { (manga, chapters) ->
+                emit(ReaderLoad.DetailsReady(manga, chapters, readerChapter(chapters, chapterId, s?.label)))
+            },
+            onFailure = { emit(ReaderLoad.Failed(it)) },
+        )
     }
 }
