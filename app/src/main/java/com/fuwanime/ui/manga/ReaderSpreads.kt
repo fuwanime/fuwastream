@@ -17,8 +17,8 @@ fun spreadOfPage(page: Int, spreads: List<List<Int>>): Int =
 /** Right-to-left puts the first page of a pair on the right. */
 fun spreadOrder(rtl: Boolean, pair: List<Int>): List<Int> = if (rtl) pair.asReversed() else pair
 
-/** Two pages side by side only fit wide landscape windows (tablets, unfolded foldables); phones in landscape stay single. */
-fun dualPageActive(widthDp: Int, heightDp: Int): Boolean = widthDp >= 600 && widthDp >= heightDp * 1.2f
+/** Two pages side by side only fit wide landscape windows (tablets, unfolded foldables); phones in landscape (height under 480 dp) stay single. */
+fun dualPageActive(widthDp: Int, heightDp: Int): Boolean = widthDp >= 600 && heightDp >= 480 && widthDp >= heightDp * 1.2f
 
 fun ReaderMode.isDual(): Boolean = this == ReaderMode.DUAL_PAGE || this == ReaderMode.DUAL_PAGE_RTL
 

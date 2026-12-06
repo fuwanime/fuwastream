@@ -60,6 +60,7 @@ class ReaderSpreadsTest {
         assertFalse(dualPageActive(800, 800))
         assertFalse(dualPageActive(700, 1200)) // portrait tablet
         assertFalse(dualPageActive(599, 300))
+        assertTrue(dualPageActive(960, 480))
     }
 
     @Test fun inactiveDualFallsBackToSinglePageModes() {
