@@ -82,9 +82,9 @@ class BackupMergeTest {
     }
 
     @Test fun profileXpMaxNotSumAndLocalWins() {
-        val local = ProfileEntity(1, "Pino", 100, "silver")
+        val local = ProfileEntity(1, "Pino", 100, "ocean")
         val m = mergeProfile(local, ProfileEntity(1, "Other", 250, "gold"))!!
-        assertEquals(Triple("Pino", 250L, "silver"), Triple(m.name, m.xp, m.equippedBorder))
+        assertEquals(Triple("Pino", 250L, "ocean"), Triple(m.name, m.xp, m.equippedBorder))
         assertEquals(100L, mergeProfile(local, ProfileEntity(1, "x", 40, null))!!.xp)
     }
 
@@ -102,6 +102,20 @@ class BackupMergeTest {
 
     @Test fun countedAndBordersAreUnions() {
         assertEquals(listOf(CountedEntity("b")), newCounted(listOf(CountedEntity("a")), listOf(CountedEntity("a"), CountedEntity("b"))))
-        assertEquals(listOf(BorderEntity("y")), newBorders(listOf(BorderEntity("x")), listOf(BorderEntity("x"), BorderEntity("y"))))
+        assertEquals(listOf(BorderEntity("ocean")), newBorders(listOf(BorderEntity("gold")), listOf(BorderEntity("gold"), BorderEntity("ocean"), BorderEntity("bogus"))))
+    }
+
+    @Test fun importedProfileValuesAreCapped() {
+        val huge = ProfileEntity(1, "n".repeat(200), Long.MAX_VALUE, "bogus")
+        val fresh = mergeProfile(null, huge)!!
+        assertEquals(Triple(10_000_000L, 64, null), Triple(fresh.xp, fresh.name.length, fresh.equippedBorder))
+        val merged = mergeProfile(ProfileEntity(1, "", 5, null), huge)!!
+        assertEquals(Triple(10_000_000L, 64, null), Triple(merged.xp, merged.name.length, merged.equippedBorder))
+        assertEquals("gold", mergeProfile(ProfileEntity(1, "a", 5, null), ProfileEntity(1, "b", 1, "gold"))!!.equippedBorder)
+    }
+
+    @Test fun importedQuestProgressIsCappedAtTheTarget() {
+        val out = mergeQuests(emptyList(), listOf(QuestEntity("watch_episodes", Int.MAX_VALUE, 0), QuestEntity("mystery", Int.MAX_VALUE, 0)))
+        assertEquals(listOf(5, 1_000_000), out.map { it.progress })
     }
 }

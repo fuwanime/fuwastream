@@ -6,6 +6,10 @@ import com.fuwanime.data.backup.BackupFile
 import com.fuwanime.data.backup.BackupResult
 import com.fuwanime.data.backup.QrFrames
 import com.fuwanime.data.backup.qrBitmap
+import com.fuwanime.data.local.CountedEntity
+import com.fuwanime.data.local.NovelProgressEntity
+import com.fuwanime.data.local.ProfileEntity
+import com.fuwanime.ui.transfer.qrExportFile
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
@@ -23,6 +27,20 @@ import kotlin.random.Random
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class QrTransferTest {
+    private fun emptyFile() = BackupFile(createdAt = 1, favorites = emptyList(), history = emptyList(), watchDaily = emptyList(), searches = emptyList(), settings = emptyList())
+
+    @Test fun qrExportDropsCountedItemsButKeepsTheRest() {
+        val file = emptyFile().copy(novelProgress = listOf(NovelProgressEntity("n", "N", 1, 1)), countedItems = listOf(CountedEntity("a")))
+        val out = qrExportFile(file)!!
+        assertEquals(emptyList<CountedEntity>(), out.countedItems)
+        assertEquals(file.novelProgress, out.novelProgress)
+    }
+
+    @Test fun qrExportEmptyCheckSeesNewFieldsButNotTheDefaultProfile() {
+        assertNull(qrExportFile(emptyFile().copy(profile = ProfileEntity(1, "", 0, null), countedItems = listOf(CountedEntity("a")))))
+        assertTrue(qrExportFile(emptyFile().copy(profile = ProfileEntity(1, "", 20, null))) != null)
+    }
+
     @Test fun smallPayloadIsOneFrame() {
         val json = """{"format":4,"app":"fuwanime"}"""
         val frames = QrFrames.encode(json)
