@@ -62,6 +62,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -120,6 +121,9 @@ import com.fuwanime.data.ProfileRepository
 import com.fuwanime.data.ProfileRules
 import com.fuwanime.data.local.SettingsStore
 import com.fuwanime.data.manga.ChapterTranslationState
+import com.fuwanime.util.perf
+import com.fuwanime.util.perfSpan
+import com.fuwanime.util.traceSection
 import com.fuwanime.data.manga.MangaChapterTranslator
 import com.fuwanime.data.manga.MangaTranslateWorker
 import com.fuwanime.data.manga.Manga
@@ -282,6 +286,7 @@ class MangaReaderViewModel(
             _translation.value = ChapterTranslationState()
         }
         _state.value = _state.value.copy(chapter = null, pages = null, error = null, requestedId = chapterId)
+        perf.start("reader.firstPage")
         openJob?.cancel()
         openJob = viewModelScope.launch {
             val start = _state.value
@@ -299,12 +304,12 @@ class MangaReaderViewModel(
                         )
                     }
                 },
-                loadPages = { downloads.localPages(chapterId) ?: repo.pages(chapterId) },
+                loadPages = { perfSpan("reader.pages") { downloads.localPages(chapterId) ?: repo.pages(chapterId) } },
                 loadDetails = {
                     val manga = start.manga ?: repo.detail(mangaId)
                     manga to start.chapters.ifEmpty {
                         val all = repo.mergedChapters(manga)
-                        val merged = readerLanguage(all, chapterId, repo.language())?.let { mergeChapters(all, it) } ?: all
+                        val merged = traceSection("reader.mergeChapters") { readerLanguage(all, chapterId, repo.language())?.let { mergeChapters(all, it) } ?: all }
                         all.firstOrNull { it.id == chapterId }?.let { withChapter(merged, it) } ?: merged
                     }
                 },
@@ -549,6 +554,9 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 val showingTranslated = translation.pages != null
                 val pages = translation.pages ?: originalPages
                 val startPage = state.startPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+                var firstPageDrawn by remember { mutableStateOf(false) }
+                ReportDrawnWhen { firstPageDrawn }
+                val onFirstPage = { firstPageDrawn = true; perf.end("reader.firstPage"); Unit }
                 val readable = remember(state.chapters) { state.chapters.filter { it.externalUrl == null && it.pages > 0 } }
                 val next = nextChapter(readable, chapter.id)
                 val previous = previousChapter(readable, chapter.id)
@@ -722,7 +730,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         ) {
                             item(key = "credit-top") { Credit(chapter, Modifier.statusBarsPadding().padding(top = 56.dp, bottom = 8.dp)) }
                             itemsIndexed(pages, key = { i, _ -> "${chapter.id}-$i" }) { i, url ->
-                                Page(url = url, index = i, generation = state.generation, onFailed = vm::refreshPages)
+                                Page(url = url, index = i, generation = state.generation, onDrawn = { if (i == startPage) onFirstPage() }, onFailed = vm::refreshPages)
                             }
                             item(key = "end") { EndCard(label, chapter, next, onNext = openNext) }
                         }
@@ -739,7 +747,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                                 }
                             } else {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    ReaderPage(url = pages[page], index = page, generation = state.generation, onFailed = vm::refreshPages)
+                                    ReaderPage(url = pages[page], index = page, generation = state.generation, onDrawn = { if (page == startPage) onFirstPage() }, onFailed = vm::refreshPages)
                                 }
                             }
                         }
@@ -947,7 +955,7 @@ private fun Credit(chapter: MangaChapter, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Page(url: String, index: Int, generation: Int, onFailed: () -> Unit) {
+private fun Page(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit) {
     val candidates = remember(url) { mangaPageCandidates(url).ifEmpty { listOf(url) } }
     var candidateIndex by remember(url, generation) { mutableIntStateOf(0) }
     val requestIndex = candidateIndex
@@ -963,6 +971,7 @@ private fun Page(url: String, index: Int, generation: Int, onFailed: () -> Unit)
                 onState = { next ->
                     if (next is AsyncImagePainter.State.Error && requestIndex < candidates.lastIndex) { status = null; candidateIndex = requestIndex + 1 }
                     else status = next
+                    if (next is AsyncImagePainter.State.Success) onDrawn()
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -979,7 +988,7 @@ private fun Page(url: String, index: Int, generation: Int, onFailed: () -> Unit)
 }
 
 @Composable
-private fun ReaderPage(url: String, index: Int, generation: Int, onFailed: () -> Unit) {
+private fun ReaderPage(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit) {
     val candidates = remember(url) { mangaPageCandidates(url).ifEmpty { listOf(url) } }
     var candidateIndex by remember(url, generation) { mutableIntStateOf(0) }
     val requestIndex = candidateIndex
@@ -992,6 +1001,7 @@ private fun ReaderPage(url: String, index: Int, generation: Int, onFailed: () ->
                 onState = { next ->
                     if (next is AsyncImagePainter.State.Error && requestIndex < candidates.lastIndex) { status = null; candidateIndex = requestIndex + 1 }
                     else status = next
+                    if (next is AsyncImagePainter.State.Success) onDrawn()
                 },
                 modifier = Modifier.fillMaxSize(),
             )

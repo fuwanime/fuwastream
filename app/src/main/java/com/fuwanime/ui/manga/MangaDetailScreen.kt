@@ -1,5 +1,7 @@
 package com.fuwanime.ui.manga
 
+import androidx.activity.compose.ReportDrawnWhen
+import com.fuwanime.util.perfSpan
 import com.fuwanime.ui.components.rememberDownloadGate
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
@@ -213,7 +215,7 @@ class MangaDetailViewModel(
         remote.value = Remote()
         if (fresh) repo.clearMerged(id)
         loadJob = viewModelScope.launch {
-            val manga = try { repo.detail(id) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            val manga = try { perfSpan("detail.load") { repo.detail(id) } } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 val saved = runCatching { downloadRepo.offlineManga(id) }.getOrNull()
                 remote.value = if (saved != null) Remote(manga = saved, chapters = runCatching { downloadRepo.offline(id) }.getOrDefault(emptyList()))
                 else {
@@ -226,8 +228,10 @@ class MangaDetailViewModel(
             if (remote.value.chapters != null) return@launch
             try {
                 // Every source's chapters, every language; chapters appear as each source answers.
-                repo.mergedChaptersFlow(manga).collect { p ->
-                    if (p.chapters.isNotEmpty() || p.complete) remote.value = remote.value.copy(chapters = p.chapters)
+                perfSpan("detail.mergeComplete") {
+                    repo.mergedChaptersFlow(manga).collect { p ->
+                        if (p.chapters.isNotEmpty() || p.complete) remote.value = remote.value.copy(chapters = p.chapters)
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -306,6 +310,7 @@ class MangaDetailViewModel(
 fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: String, chapterId: String) -> Unit, onGenre: (String) -> Unit) {
     val vm: MangaDetailViewModel = fuwaViewModel(key = "manga-$mangaId") { c, _ -> MangaDetailViewModel(mangaId, c.mangaRepository, c.mangaLibrary, c.mangaDownloads, c.collectionListRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
+    ReportDrawnWhen { state.chapters != null }
     val downloads by vm.downloads.collectAsStateWithLifecycle()
     val lists by vm.lists.collectAsStateWithLifecycle()
     val listMemberships by vm.listMemberships.collectAsStateWithLifecycle()

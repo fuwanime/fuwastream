@@ -4,6 +4,7 @@ import com.fuwanime.util.runSuspendCatching
 import com.fuwanime.R
 import com.fuwanime.data.isMatureAnimeGenre
 import com.fuwanime.util.UiText
+import com.fuwanime.util.perfSpan
 import com.fuwanime.util.UiTextException
 import com.fuwanime.util.BoundedCache
 import kotlinx.coroutines.CancellationException
@@ -50,6 +51,8 @@ class MangaRepository(
     private val rawkuma: RawkumaSource? = null,
     /** "Konten dewasa" setting: explicit genres stay out of the genre sheet while it is off. */
     private val mature: suspend () -> Boolean = { false },
+    /** The manga HTTP cache; emptied by user refresh and retry so they reach the network. */
+    private val httpCache: okhttp3.Cache? = null,
     /** Owns shared in-flight requests, so a caller that leaves does not cancel them for the others. */
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
@@ -245,7 +248,7 @@ class MangaRepository(
                     ?: throw java.io.IOException("Chapters unavailable")).also { if (it.isNotEmpty()) ownChapterCache[manga.id] = it }
             }
             var last: MergeProgress? = null
-            emitAll(progressiveMerge(primary, others).onEach { last = it })
+            perfSpan("manga.merge") { emitAll(progressiveMerge(primary, others).onEach { last = it }) }
             val done = checkNotNull(last)
             if (done.chapters.isNotEmpty()) { if (!threw.get()) mergedCache[manga.id] = done.chapters; return@flow }
             // Nothing yet: actively discover alternatives by title.
@@ -267,7 +270,10 @@ class MangaRepository(
         }
     }
 
+    fun clearHttpCache() { runCatching { httpCache?.evictAll() } }
+
     fun clearMerged(mangaId: String) {
+        clearHttpCache()
         mergedCache.remove(mangaId)
         ownChapterCache.remove(mangaId)
     }
