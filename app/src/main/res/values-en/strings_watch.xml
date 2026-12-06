@@ -177,4 +177,7 @@
     <string name="watch_bookmark_delete_title">Delete moment?</string>
     <string name="watch_bookmark_delete_msg">The moment “%1$s” will be deleted.</string>
     <string name="watch_bookmark_deleted">Moment deleted</string>
+    <string name="watch_pip">Picture-in-picture</string>
+    <string name="watch_speed_chip_cd">Speed %1$s</string>
+    <string name="watch_quality_chip_cd">Quality %1$s</string>
 </resources>
