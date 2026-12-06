@@ -6,7 +6,12 @@ import com.fuwanime.data.local.MangaHistoryEntity
 import com.fuwanime.data.local.SearchHistoryEntity
 import com.fuwanime.data.local.WatchDailyEntity
 import com.fuwanime.data.local.WatchHistoryEntity
+import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.ContentPreferenceEntity
+import com.fuwanime.data.local.CountedEntity
+import com.fuwanime.data.local.NovelProgressEntity
+import com.fuwanime.data.local.ProfileEntity
+import com.fuwanime.data.local.QuestEntity
 
 // Restoring merges into what is on the phone: each function returns only the backup rows to upsert.
 
@@ -48,4 +53,42 @@ fun newMangaFavorites(local: List<MangaFavoriteEntity>, backup: List<MangaFavori
 fun mergePreferences(local: List<ContentPreferenceEntity>, backup: List<ContentPreferenceEntity>): List<ContentPreferenceEntity> {
     val mine = local.associateBy { it.key }
     return backup.filter { b -> mine[b.key].let { it == null || b.updatedAt > it.updatedAt } }
+}
+
+/** Per novel, the more recent progress wins. */
+fun mergeNovelProgress(local: List<NovelProgressEntity>, backup: List<NovelProgressEntity>): List<NovelProgressEntity> {
+    val mine = local.associateBy { it.slug }
+    return backup.filter { b -> mine[b.slug].let { it == null || b.updatedAt > it.updatedAt } }
+        .map { it.copy(chapterNumber = it.chapterNumber.coerceAtLeast(0)) }
+}
+
+/** XP is the max (not the sum, so restoring twice is harmless); name and border stay local unless empty. Negative XP is clamped. */
+fun mergeProfile(local: ProfileEntity?, backup: ProfileEntity?): ProfileEntity? {
+    if (backup == null) return local
+    if (local == null) return backup.copy(id = 1, xp = backup.xp.coerceAtLeast(0))
+    return local.copy(
+        xp = maxOf(local.xp, backup.xp.coerceAtLeast(0)),
+        name = local.name.ifBlank { backup.name },
+        equippedBorder = local.equippedBorder ?: backup.equippedBorder,
+    )
+}
+
+/** Per quest, progress is the max and a claim is never undone. Returns the rows to upsert. */
+fun mergeQuests(local: List<QuestEntity>, backup: List<QuestEntity>): List<QuestEntity> {
+    val mine = local.associateBy { it.id }
+    return backup.map { b ->
+        val l = mine[b.id]
+        QuestEntity(b.id, maxOf(l?.progress ?: 0, b.progress.coerceAtLeast(0)), if (l?.claimed == 1 || b.claimed == 1) 1 else 0)
+    }.filter { it != mine[it.id] }
+}
+
+/** Counted items and unlocked borders only ever grow: returns the backup rows the phone lacks. */
+fun newCounted(local: List<CountedEntity>, backup: List<CountedEntity>): List<CountedEntity> {
+    val mine = local.mapTo(HashSet()) { it.key }
+    return backup.filter { it.key !in mine }
+}
+
+fun newBorders(local: List<BorderEntity>, backup: List<BorderEntity>): List<BorderEntity> {
+    val mine = local.mapTo(HashSet()) { it.id }
+    return backup.filter { it.id !in mine }
 }
