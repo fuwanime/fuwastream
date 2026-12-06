@@ -60,9 +60,9 @@ private val TOKEN_PLAIN = Regex("""(?<![\w.$-])(?=[a-z_-]*[A-Z])(?=[A-Z_-]*[a-z]
 /** Removes personal data before a report is stored, shown or shared. Idempotent. */
 fun redact(text: String): String = text.lines().joinToString("\n") { line ->
     var s = CREDENTIAL_HEADER.replace(line) { "${it.groupValues[1]}: <removed>" }
-    s = CREDENTIAL_PAIR.replace(s) { "${it.groupValues[1]}=<removed>" }
-    s = BEARER.replace(s, "Bearer <removed>")
     s = URL.replace(s) { "${it.groupValues[1]}://${it.groupValues[2]}" }
+    s = BEARER.replace(s, "Bearer <removed>")
+    s = CREDENTIAL_PAIR.replace(s) { "${it.groupValues[1]}=<removed>" }
     s = CONTENT.replace(s, "<path>")
     s = STORAGE.replace(s, "<path>")
     s = EMAIL.replace(s, "<email>")
