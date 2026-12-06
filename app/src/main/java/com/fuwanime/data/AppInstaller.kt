@@ -66,12 +66,13 @@ class AppInstaller(private val context: Context, private val client: OkHttpClien
 
     private fun signerDigests(info: PackageInfo?): Set<String> {
         @Suppress("DEPRECATION")
-        val sigs: Array<Signature> = if (Build.VERSION.SDK_INT >= 28) {
-            val s = info?.signingInfo ?: return emptySet()
-            if (s.hasMultipleSigners()) s.apkContentsSigners else s.signingCertificateHistory
-        } else {
-            info?.signatures ?: return emptySet()
-        }
+        val s = if (Build.VERSION.SDK_INT >= 28) info?.signingInfo else null
+        // Android 9 can return no signingInfo for archives, so fall back to the legacy signatures.
+        val sigs: Array<Signature> = when {
+            s == null -> info?.signatures
+            s.hasMultipleSigners() -> s.apkContentsSigners
+            else -> s.signingCertificateHistory
+        } ?: return emptySet()
         return sigs.mapTo(HashSet()) { sha256Hex(it.toByteArray()) }
     }
 
@@ -82,7 +83,7 @@ class AppInstaller(private val context: Context, private val client: OkHttpClien
     @Suppress("DEPRECATION")
     private fun verifySigner(apk: File) {
         val pm = context.packageManager
-        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES else PackageManager.GET_SIGNATURES
         val archive = pm.getPackageArchiveInfo(apk.path, flags)
         if (archive?.packageName != context.packageName) throw UpdateVerificationException(signer = true)
         val archiveSigners = signerDigests(archive)
