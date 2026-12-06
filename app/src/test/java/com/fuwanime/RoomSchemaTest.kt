@@ -41,6 +41,24 @@ class RoomSchemaTest {
         context.deleteDatabase(name)
     }
 
+    /** Same for v17 (the Updates feed): the committed JSON must carry Room's real identity hash. */
+    @Test fun committedV17SchemaOpensThroughRoom() {
+        val name = "schema17.db"
+        context.deleteDatabase(name)
+        helper.createDatabase(name, 17).apply {
+            execSQL("INSERT INTO library_update VALUES ('MANGA:c1', 'MANGA', 'm1', 'T', '', '1', 1.0, 1, 0)")
+            close()
+        }
+        val db = Room.databaseBuilder(context, FuwaDatabase::class.java, name)
+            .allowMainThreadQueries().addMigrations(*FuwaDatabase.ALL_MIGRATIONS.toTypedArray()).build()
+        db.openHelper.writableDatabase.query("SELECT label FROM library_update").use { c ->
+            assertEquals(true, c.moveToFirst())
+            assertEquals("1", c.getString(0))
+        }
+        db.close()
+        context.deleteDatabase(name)
+    }
+
     /** Bumping `version` without committing the new schema JSON fails here. */
     @Test fun schemaFileExistsForTheCurrentVersion() {
         val db = Room.inMemoryDatabaseBuilder(context, FuwaDatabase::class.java).build()

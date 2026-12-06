@@ -23,6 +23,7 @@ import com.fuwanime.data.local.MangaDownloadDao
 import com.fuwanime.data.local.MangaDownloadEntity
 import com.fuwanime.data.local.MangaDownloadState
 import com.fuwanime.data.local.SettingsStore
+import com.fuwanime.data.notify.autoDownloadNetwork
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -154,16 +155,16 @@ class MangaDownloadRepository(private val context: Context, private val dao: Man
     suspend fun row(chapterId: String): MangaDownloadEntity? = dao.get(chapterId)
 
     /** Queues the chapters not already queued or downloaded; returns how many were queued. */
-    suspend fun enqueue(manga: Manga, chapters: List<MangaChapter>, label: (MangaChapter) -> String): Int {
+    suspend fun enqueue(manga: Manga, chapters: List<MangaChapter>, label: (MangaChapter) -> String, auto: Boolean = false): Int {
         val rows = dao.allFor(manga.id).associateBy { it.chapterId }
         val todo = chaptersToQueue(chapters, rows)
         if (todo.isEmpty()) return 0
         val now = System.currentTimeMillis()
-        val network = if (settings.settings.first().downloadWifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+        val network = autoDownloadNetwork(auto, settings.settings.first().downloadWifiOnly)
         val requests = todo.mapIndexed { i, c ->
             dao.upsert(MangaDownloadEntity(c.id, manga.id, manga.title, manga.coverUrl, c.number, label(c), c.language, 0, 0, 0, MangaDownloadState.QUEUED.name, now + i))
             OneTimeWorkRequestBuilder<MangaDownloadWorker>()
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(network).setRequiresStorageNotLow(auto).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .setInputData(workDataOf(MangaDownloadWorker.KEY_CHAPTER to c.id))
                 .build()

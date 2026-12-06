@@ -148,6 +148,7 @@ dependencies {
   implementation(libs.androidx.camera.camera2)
   implementation(libs.androidx.camera.lifecycle)
   implementation(libs.androidx.camera.view)
+  implementation(libs.androidx.biometric)
   ksp(libs.androidx.room.compiler)
   ksp(libs.moshi.kotlin.codegen)
   testImplementation(libs.junit)
