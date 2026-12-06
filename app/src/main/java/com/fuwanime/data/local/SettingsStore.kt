@@ -123,6 +123,7 @@ internal object Keys {
     val mangaFilter = stringPreferencesKey("manga_filter")
     val mangaVolumeKeys = booleanPreferencesKey("manga_volume_keys")
     val mangaBrightness = intPreferencesKey("manga_brightness")
+    val mangaDualCover = booleanPreferencesKey("manga_dual_cover_alone")
     val mangaMature = booleanPreferencesKey("manga_mature")
     val backupTreeUri = stringPreferencesKey("backup_tree_uri")
     val backupAuto = booleanPreferencesKey("backup_auto")
@@ -284,6 +285,8 @@ class SettingsStore(private val context: Context) {
     suspend fun setMangaFilter(v: String) = context.dataStore.edit { it[Keys.mangaFilter] = v }
     val mangaVolumeKeys: Flow<Boolean> = context.dataStore.data.map { it[Keys.mangaVolumeKeys] ?: false }
     suspend fun setMangaVolumeKeys(v: Boolean) = context.dataStore.edit { it[Keys.mangaVolumeKeys] = v }
+    val mangaDualCover: Flow<Boolean> = context.dataStore.data.map { it[Keys.mangaDualCover] ?: true }
+    suspend fun setMangaDualCover(v: Boolean) = context.dataStore.edit { it[Keys.mangaDualCover] = v }
     val mangaBrightness: Flow<Int> = context.dataStore.data.map { it[Keys.mangaBrightness] ?: 0 }
     suspend fun setMangaBrightness(v: Int) = context.dataStore.edit { it[Keys.mangaBrightness] = v }
 
@@ -363,6 +366,14 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setMangaBaseline(mangaId: String, chapter: Double) {
         context.dataStore.edit { it[doublePreferencesKey("notify_manga_$mangaId")] = chapter }
+    }
+
+    /** When the manga update worker last checked this title (epoch ms); 0 when never. */
+    suspend fun mangaCheckedAt(mangaId: String): Long =
+        context.dataStore.data.map { it[longPreferencesKey("manga_checked_$mangaId")] }.firstOrNull() ?: 0L
+
+    suspend fun setMangaCheckedAt(mangaId: String, at: Long) {
+        context.dataStore.edit { it[longPreferencesKey("manga_checked_$mangaId")] = at }
     }
 
     /** Koleksi → Favorit order; unknown stored names fall back to [FavoriteSort.ADDED]. */

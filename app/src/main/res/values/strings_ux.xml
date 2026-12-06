@@ -31,6 +31,9 @@
     <string name="ux_reader_webtoon">Webtoon</string>
     <string name="ux_reader_single">Satu halaman</string>
     <string name="ux_reader_rtl">Manga kanan-ke-kiri</string>
+    <string name="ux_reader_dual">Dua halaman (layar lebar)</string>
+    <string name="ux_reader_dual_rtl">Dua halaman, kanan-ke-kiri (layar lebar)</string>
+    <string name="ux_reader_dual_cover">Sampul sendiri di halaman pertama</string>
     <string name="ux_reader_jump">Lompat halaman</string>
     <string name="ux_source_recommended">Direkomendasikan</string>
     <string name="ux_source_alternative">Alternatif</string>

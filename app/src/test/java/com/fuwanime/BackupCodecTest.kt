@@ -116,6 +116,7 @@ class BackupCodecTest {
         assertFalse(isBackedUpSetting("notify_baseline_9"))
         assertFalse(isBackedUpSetting("notify_release_9"))
         assertFalse(isBackedUpSetting("notify_manga_9"))
+        assertFalse(isBackedUpSetting("manga_checked_9"))
         assertFalse(isBackedUpSetting("download_baseline_9"))
         assertFalse(isBackedUpSetting("backup_tree_uri"))
         assertFalse(isBackedUpSetting("bookmark_hint_shown"))

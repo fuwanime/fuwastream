@@ -62,6 +62,7 @@ import com.fuwanime.data.AppInstaller
 import com.fuwanime.data.UpdateRepository
 import com.fuwanime.data.notify.EpisodeNotifyWorker
 import com.fuwanime.data.notify.ReleaseNotifyWorker
+import com.fuwanime.data.notify.MangaUpdateWorker
 import com.fuwanime.data.notify.AppUpdateWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -266,6 +267,7 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
         container.appScope.launch { container.remoteSources }
         EpisodeNotifyWorker.schedule(this)
         ReleaseNotifyWorker.schedule(this)
+        MangaUpdateWorker.schedule(this)
         AppUpdateWorker.schedule(this)
         container.appScope.launch {
             val backup = container.settingsStore.backup.first()

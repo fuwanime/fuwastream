@@ -301,4 +301,8 @@
     <string name="incognito_desc">开启期间不会保存观看、阅读和搜索记录，也不累计经验值和任务进度</string>
     <string name="incognito_badge">隐身</string>
     <string name="incognito_note">仍会保存：收藏、书签和下载。播放器通知仍会显示标题。点按徽章即可关闭。</string>
+    <string name="updates_title">更新</string>
+    <string name="updates_empty">你的收藏暂时没有新剧集或新章节。</string>
+    <string name="updates_mark_seen">全部标为已读</string>
+    <string name="updates_clear">清空列表</string>
 </resources>

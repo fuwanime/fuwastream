@@ -31,6 +31,9 @@
     <string name="ux_reader_webtoon">Webtoon</string>
     <string name="ux_reader_single">Single page</string>
     <string name="ux_reader_rtl">Right-to-left manga</string>
+    <string name="ux_reader_dual">Two pages (wide screens)</string>
+    <string name="ux_reader_dual_rtl">Two pages, right-to-left (wide screens)</string>
+    <string name="ux_reader_dual_cover">Cover alone on the first screen</string>
     <string name="ux_reader_jump">Jump to page</string>
     <string name="ux_source_recommended">Recommended</string>
     <string name="ux_source_alternative">Alternative</string>
