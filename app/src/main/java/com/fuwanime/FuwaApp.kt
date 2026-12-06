@@ -69,7 +69,7 @@ import okhttp3.OkHttpClient
 /** Manual DI: one instance of each dependency for the whole process. */
 class AppContainer(private val app: Application) {
     // MangaDns only changes blocked Indonesian manga hosts; everything derived from this client inherits it.
-    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(MangaDns { mangaSources.dohDomains }).build()
+    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(MangaDns(domains = { mangaSources.dohDomains })).build()
 
     /** Connectivity plus "showing cached data since"; drives the offline indicators. */
     val networkStatus = NetworkStatus().also { it.start(app) }
