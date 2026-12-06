@@ -151,7 +151,7 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
     fun toggleTag(id: String) = _state.update { it.copy(tagIds = if (id in it.tagIds) it.tagIds - id else it.tagIds + id) }
     fun clearFilters() = _state.update { it.copy(query = "", status = null, tagIds = emptySet(), type = null) }
     fun setType(t: MangaType?) = _state.update { it.copy(type = t) }
-    fun reload() { retry.update { it + 1 } }
+    fun reload() { repo.clearHttpCache(); retry.update { it + 1 } }
 
     /** Shows one genre: try tag filter if known, else as a text search. */
     fun applyGenre(name: String) {

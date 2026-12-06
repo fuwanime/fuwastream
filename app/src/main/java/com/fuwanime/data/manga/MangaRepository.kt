@@ -54,6 +54,8 @@ class MangaRepository(
     private val rawkuma: RawkumaSource? = null,
     /** "Konten dewasa" setting: explicit genres stay out of the genre sheet while it is off. */
     private val mature: suspend () -> Boolean = { false },
+    /** The manga HTTP cache; emptied by user refresh and retry so they reach the network. */
+    private val httpCache: okhttp3.Cache? = null,
     /** Owns shared in-flight requests, so a caller that leaves does not cancel them for the others. */
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     /** Room-backed source links and chapter lists that survive a restart; null keeps everything in memory. */
@@ -307,8 +309,11 @@ class MangaRepository(
         } }.getOrNull()?.takeIf { it.isNotEmpty() }
     }
 
+    fun clearHttpCache() { runCatching { httpCache?.evictAll() } }
+
     /** Forgets what is known about [mangaId]; returns once the stored copy is gone, so a retry cannot read it back. */
     suspend fun clearMerged(mangaId: String) {
+        clearHttpCache()
         store?.let { runSuspendCatching { it.forget(mangaId) } }
         mergedCache.remove(mangaId)
         ownChapterCache.remove(mangaId)
