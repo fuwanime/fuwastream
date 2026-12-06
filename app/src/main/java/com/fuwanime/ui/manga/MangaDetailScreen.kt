@@ -134,6 +134,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Chapter numbers read so far, whichever source the read copy came from. */
@@ -204,13 +205,16 @@ class MangaDetailViewModel(
             MangaDetailState(r.manga, r.chapters, r.error, r.chaptersError, h, f, status, pref)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MangaDetailState())
 
+    private var loadJob: Job? = null
+
     init { load(fresh = false) }
 
     /** [fresh] (retry) forgets what was found before; opening the page reuses it. */
     fun load(fresh: Boolean = true) {
+        loadJob?.cancel() // a retry must not race the previous merge's late emissions
         remote.value = Remote()
         if (fresh) repo.clearMerged(id)
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             val manga = try { perfSpan("detail.load") { repo.detail(id) } } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 val saved = runCatching { downloadRepo.offlineManga(id) }.getOrNull()
                 remote.value = if (saved != null) Remote(manga = saved, chapters = runCatching { downloadRepo.offline(id) }.getOrDefault(emptyList()))
@@ -222,21 +226,17 @@ class MangaDetailViewModel(
             }
             remote.value = Remote(manga = manga, chapters = repo.cachedMerged(id))
             if (remote.value.chapters != null) return@launch
-            // Searching the other sources can take seconds; show this source's chapters meanwhile.
-            val early = launch {
-                val own = runCatching { perfSpan("detail.firstChapters") { repo.ownChapters(id) } }.getOrDefault(emptyList())
-                if (own.isNotEmpty() && remote.value.chapters == null) remote.value = remote.value.copy(chapters = own)
-            }
             try {
-                // Every source's chapters, every language; the screen picks one language and the best source per chapter.
-                val merged = perfSpan("detail.mergeComplete") { repo.mergedChapters(manga) }
-                early.cancel()
-                remote.value = remote.value.copy(chapters = merged)
+                // Every source's chapters, every language; chapters appear as each source answers.
+                perfSpan("detail.mergeComplete") {
+                    repo.mergedChaptersFlow(manga).collect { p ->
+                        if (p.chapters.isNotEmpty() || p.complete) remote.value = remote.value.copy(chapters = p.chapters)
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // The merge failed, but this source's own chapters may already be on screen; keep them.
-                early.join()
+                // The merge failed, but some chapters may already be on screen; keep them.
                 if (!remote.value.chapters.isNullOrEmpty()) return@launch
                 val offline = downloadRepo.offline(id)
                 remote.value = if (offline.isNotEmpty()) remote.value.copy(chapters = offline) else remote.value.copy(chaptersError = e.friendlyText())
