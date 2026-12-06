@@ -92,7 +92,8 @@ class NovelSource(private val client: OkHttpClient, private val base: String = B
             val slug = m.groupValues[1]
             if (!seen.add(slug)) continue
             // The title and cover sit before the link inside the card, so read the whole card when there is one.
-            val card = html.lastIndexOf(CARD, m.range.first)
+            // A link with another novel link between it and the card start is a stray one, not this card's.
+            val card = html.lastIndexOf(CARD, m.range.first).takeIf { SLUG.find(html.substring(it, m.range.first)) == null } ?: -1
             val window = if (card < 0) html.substring(m.range.first, minOf(html.length, m.range.first + 900))
             else html.substring(card, html.indexOf(CARD, card + 1).takeIf { it > 0 } ?: minOf(html.length, card + 4000))
             out += Novel(

@@ -40,6 +40,9 @@ class NovelSourceTest {
                 val path = request.path.orEmpty()
                 seen += path
                 return when {
+                    path.contains("stray") -> MockResponse().setBody(
+                        res("list.html").replace("</body>", "<a href=\"/novel/loose-link\">x</a></body>"),
+                    )
                     path.startsWith("/novels") || path.startsWith("/search") -> MockResponse().setBody(res("list.html"))
                     path == "/novel/$slug" -> MockResponse().setBody(res("detail.html"))
                     path == "/novel/$slug/chapters?from=1&to=25" -> MockResponse().setBody(res("chapters-1-25.json"))
@@ -75,6 +78,12 @@ class NovelSourceTest {
         assertEquals("/search?q=civil", seen.single())
         assertEquals(0, source.search("x").size) // too short: no request
         assertEquals(1, seen.size)
+    }
+
+    @Test fun aStrayLinkAfterTheLastCardDoesNotInheritItsFields() = runBlocking {
+        val loose = source.search("stray").single { it.slug == "loose-link" }
+        assertEquals("loose link", loose.title)
+        assertEquals("", loose.cover)
     }
 
     @Test fun detailMapsTitleCoverSynopsisGenresAndStatus() = runBlocking {
