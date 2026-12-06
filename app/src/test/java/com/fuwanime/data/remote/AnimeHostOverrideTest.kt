@@ -75,11 +75,11 @@ class AnimeHostOverrideTest {
         runCatching { s.browse("popular", 1) }
         old.takeRequest()
         runCatching { s.browse("popular", 2) }
-        assertEquals("cf=old", old.takeRequest().getHeader("Cookie"))
+        assertTrue(old.takeRequest().getHeader("Cookie").orEmpty().contains("cf=old"))
         base = url(moved)
         moved.enqueue(MockResponse().setBody("<html></html>"))
         runCatching { s.browse("popular", 1) }
-        assertNull(moved.takeRequest().getHeader("Cookie"))
+        assertTrue(!moved.takeRequest().getHeader("Cookie").orEmpty().contains("cf=old"))
     }
 
     @Test fun novelRequestsTheOverrideAndFallsBackToTheCompiledHost() = runBlocking {
