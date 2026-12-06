@@ -1,0 +1,119 @@
+{
+ "data": [
+  {
+   "id": 4068,
+   "slug": "ore-dake-level-up-na-ken-season-2-arise-from-the-shadow",
+   "title": "Ore dake Level Up na Ken Season 2: Arise from the Shadow",
+   "cover": "/api/img/covers/ore-dake-level-up-na-ken-season-2-arise-from-the-shadow.jpg",
+   "banner": null,
+   "synopsis": "Musim kedua dari Ore dake Level Up na Ken.",
+   "rating": 8.91,
+   "type": "TV",
+   "status": "completed",
+   "year": 2025,
+   "studio": "A-1 Pictures",
+   "views": 319885,
+   "genres": [
+    {
+     "slug": "fantasy",
+     "name": "Fantasy"
+    },
+    {
+     "slug": "action",
+     "name": "Action"
+    },
+    {
+     "slug": "adventure",
+     "name": "Adventure"
+    },
+    {
+     "slug": "adult-cast",
+     "name": "Adult Cast"
+    },
+    {
+     "slug": "urban-fantasy",
+     "name": "Urban Fantasy"
+    }
+   ]
+  },
+  {
+   "id": 4314,
+   "slug": "tensei-shitara-slime-datta-ken-4th-season",
+   "title": "Tensei shitara Slime Datta Ken 4th Season",
+   "cover": "/api/img/covers/tensei-shitara-slime-datta-ken-4th-season.jpg",
+   "banner": null,
+   "synopsis": "Impian Raja Iblis Rimuru untuk menciptakan aliansi antara manusia dan monster semakin mendekati kenyataan. Seiring Tempest terus berkembang, Granville Rozzo dan cucunya, Maribel Rozzo, berkonflik dengan Raja Iblis Rimuru atas rencana mereka untuk melindungi umat manusia dengan cara memerintah mereka. Sementara itu, di El Dorado, Raja Iblis Leon bergerak menuju tujuannya sendiri. Kebangkitan seorang Pahlawan baru semakin dekat!",
+   "rating": 8.26,
+   "type": "TV",
+   "status": "completed",
+   "year": 2026,
+   "studio": "8bit",
+   "views": 307325,
+   "genres": [
+    {
+     "slug": "fantasy",
+     "name": "Fantasy"
+    },
+    {
+     "slug": "action",
+     "name": "Action"
+    },
+    {
+     "slug": "comedy",
+     "name": "Comedy"
+    },
+    {
+     "slug": "shounen",
+     "name": "Shounen"
+    },
+    {
+     "slug": "isekai",
+     "name": "Isekai"
+    },
+    {
+     "slug": "reincarnation",
+     "name": "Reincarnation"
+    }
+   ]
+  },
+  {
+   "id": 4151,
+   "slug": "mizu-zokusei-no-mahoutsukai",
+   "title": "Mizu Zokusei no Mahoutsukai",
+   "cover": "/api/img/covers/mizu-zokusei-no-mahoutsukai.jpg",
+   "banner": null,
+   "synopsis": "Ryou sangat senang bereinkarnasi ke dunia Phi yang fantastis, di mana ia pikir ia akan menjalani kehidupan yang tenang sambil belajar menggunakan sihir air barunya. Namun, mengikuti arus di sini berarti sesuatu yang sangat berbeda. Ryou langsung berhadapan dengan tanah liar tempat ia berakhir dan gerombolan monster mematikan yang menjadikan anak benua terpencil itu sebagai rumah. Anda mungkin berpikir ia akan lupa untuk bersantai saat ia terjebak dalam pertempuran untuk hidupnya, tetapi beruntung bagi Ryou, ia secara alami optimis, pintar, dan diberkahi dengan sifat “Awet Muda” yang tersembunyi. Dua puluh tahun berlalu dalam sekejap mata, dan setiap pertemuan di sepanjang jalan mendorongnya selangkah lebih dekat ke puncak sihir manusia. Tanpa disadarinya, itu hanyalah bab pembuka dari kisahnya. Sebuah pertemuan yang menentukan segera mendorong Ryou ke garis depan sejarah, selamanya mengubah jalan hidupnya… Maka dimulailah petualangan penyihir air terkuat yang pernah ada di dunia—yang juga suka melakukan segala sesuatu dengan kecepatannya sendiri!",
+   "rating": 7.1,
+   "type": "TV",
+   "status": "completed",
+   "year": 2025,
+   "studio": "Typhoon Graphics",
+   "views": 171003,
+   "genres": [
+    {
+     "slug": "reinkarnasi",
+     "name": "Reinkarnasi"
+    },
+    {
+     "slug": "fantasy",
+     "name": "Fantasy"
+    },
+    {
+     "slug": "action",
+     "name": "Action"
+    },
+    {
+     "slug": "isekai",
+     "name": "Isekai"
+    },
+    {
+     "slug": "reincarnation",
+     "name": "Reincarnation"
+    }
+   ]
+  }
+ ],
+ "page": 1,
+ "totalPages": 202,
+ "total": 4832
+}
