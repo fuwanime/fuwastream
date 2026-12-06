@@ -7,6 +7,11 @@ import com.fuwanime.data.backup.SettingEntry
 import com.fuwanime.data.backup.isBackedUpSetting
 import com.fuwanime.data.backup.settingTypeAccepted
 import com.fuwanime.data.backup.shouldWriteBackup
+import com.fuwanime.data.local.BorderEntity
+import com.fuwanime.data.local.CountedEntity
+import com.fuwanime.data.local.NovelProgressEntity
+import com.fuwanime.data.local.ProfileEntity
+import com.fuwanime.data.local.QuestEntity
 import com.fuwanime.data.local.ContentPreferenceEntity
 import com.fuwanime.data.local.CollectionItemEntity
 import com.fuwanime.data.local.CollectionListEntity
@@ -38,6 +43,11 @@ class BackupCodecTest {
         collectionItems = listOf(CollectionItemEntity(listId = 7, mediaType = "ANIME", contentId = "a", title = "Frieren", poster = "p", addedAt = 12)),
         savedSearchFilters = listOf(SavedSearchFilterEntity(id = 3, name = "Isekai", query = "isekai", filterJson = "{}", createdAt = 13)),
         playbackBookmarks = listOf(PlaybackBookmarkEntity(id = 5, mediaType = "ANIME", contentId = "a", episodeId = "a-1", positionMs = 900, label = "Momen 00:00", coverUrl = "t", createdAt = 14)),
+        novelProgress = listOf(NovelProgressEntity("n1", "Novel", "c", 4, "Ch 4", 15)),
+        profile = ProfileEntity(1, "Pino", 900, "gold"),
+        quests = listOf(QuestEntity("q1", 3, 1)),
+        countedItems = listOf(CountedEntity("ep-1")),
+        borders = listOf(BorderEntity("gold")),
     )
 
     @Test fun roundTripKeepsEverything() = assertEquals(BackupResult.Ok(file), BackupCodec.decode(BackupCodec.encode(file)))
@@ -137,4 +147,17 @@ class BackupCodecTest {
         assertTrue(settingTypeAccepted("some_future_key", "string"))
         assertFalse(settingTypeAccepted("theme_mode", "blob"))
     }
+
+    @Test fun formatFourFileRestoresWithDefaults() {
+        val v4 = """{"format":4,"app":"fuwanime","createdAt":1,"favorites":[],"history":[],"watchDaily":[],"searches":[],"settings":[],"mangaFavorites":[],"mangaHistory":[]}"""
+        val f = (BackupCodec.decode(v4) as BackupResult.Ok).file
+        assertEquals(emptyList<NovelProgressEntity>(), f.novelProgress)
+        assertEquals(null, f.profile)
+        assertEquals(emptyList<QuestEntity>(), f.quests)
+        assertEquals(emptyList<CountedEntity>(), f.countedItems)
+        assertEquals(emptyList<BorderEntity>(), f.borders)
+    }
+
+    @Test fun formatSixIsTooNew() =
+        assertEquals(BackupResult.TooNew, BackupCodec.decode(BackupCodec.encode(file).replace("\"format\":5", "\"format\":6")))
 }

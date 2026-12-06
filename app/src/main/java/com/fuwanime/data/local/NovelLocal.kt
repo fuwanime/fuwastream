@@ -5,10 +5,12 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
+import com.squareup.moshi.JsonClass
 import kotlinx.coroutines.flow.Flow
 
 /** Last-read chapter of one light novel, so "Lanjut baca" can jump straight back in. */
 @Entity(tableName = "novel_progress")
+@JsonClass(generateAdapter = true)
 data class NovelProgressEntity(
     @PrimaryKey val slug: String,
     val title: String,
@@ -31,6 +33,9 @@ interface NovelProgressDao {
 
     @Query("DELETE FROM novel_progress WHERE slug = :slug")
     suspend fun delete(slug: String)
+
+    @Upsert
+    suspend fun upsertAll(entities: List<NovelProgressEntity>)
 
     @Query("SELECT * FROM novel_progress")
     suspend fun all(): List<NovelProgressEntity>

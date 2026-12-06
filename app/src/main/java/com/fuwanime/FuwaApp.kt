@@ -222,6 +222,11 @@ class AppContainer(private val app: Application) {
             mature = { !settingsStore.hideMature.first() },
             store = RoomMangaCacheStore(database.mangaCacheDao()),
             httpCache = mangaHttpCache,
+            onOutcome = { id, ok ->
+                libraryRepository.recordSourceOutcome("manga:$id", ok)
+                settingsStore.recordSourceLast(id, ok, System.currentTimeMillis())
+            },
+            isOnline = { networkStatus.state.value.online },
         )
     }
 

@@ -122,6 +122,19 @@ private const val FRAME_MS = 400L
 /** Rendered QR size in pixels; scaled up on screen with nearest-neighbour so modules stay crisp. */
 private const val QR_PX = 640
 
+/**
+ * The file to put in QR frames, or null when there is nothing worth sending. Counted items are left out (the table only
+ * grows and would blow the frame budget); the folder backup keeps them. The default profile and untouched quests are not content.
+ */
+fun qrExportFile(file: BackupFile): BackupFile? {
+    val empty = file.favorites.isEmpty() && file.history.isEmpty() && file.mangaFavorites.isEmpty() &&
+        file.mangaHistory.isEmpty() && file.collectionLists.isEmpty() && file.savedSearchFilters.isEmpty() &&
+        file.playbackBookmarks.isEmpty() && file.contentPreferences.isEmpty() && file.novelProgress.isEmpty() &&
+        file.borders.isEmpty() && file.quests.none { it.progress > 0 || it.claimed != 0 } &&
+        file.profile.let { it == null || (it.xp == 0L && it.name.isBlank() && it.equippedBorder == null) }
+    return if (empty) null else file.copy(countedItems = emptyList())
+}
+
 sealed interface QrExportState {
     data object Loading : QrExportState
     data object Empty : QrExportState
@@ -152,11 +165,9 @@ class QrTransferViewModel(private val backup: BackupRepository) : ViewModel() {
         viewModelScope.launch {
             _export.value = runCatching {
                 val file = backup.currentBackup()
-                val empty = file.favorites.isEmpty() && file.history.isEmpty() && file.mangaFavorites.isEmpty() &&
-                    file.mangaHistory.isEmpty() && file.collectionLists.isEmpty() && file.savedSearchFilters.isEmpty() &&
-                    file.playbackBookmarks.isEmpty() && file.contentPreferences.isEmpty()
-                if (empty) QrExportState.Empty
-                else QrExportState.Ready(QrFrames.encode(BackupCodec.encode(file)), file)
+                val toSend = qrExportFile(file)
+                if (toSend == null) QrExportState.Empty
+                else QrExportState.Ready(QrFrames.encode(BackupCodec.encode(toSend)), toSend)
             }.getOrElse { QrExportState.Failed(UiText(R.string.mine_backup_err_other, listOf(it.message ?: ""))) }
         }
     }

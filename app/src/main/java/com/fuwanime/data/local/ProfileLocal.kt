@@ -6,21 +6,27 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import androidx.room.Upsert
+import com.squareup.moshi.JsonClass
 import kotlinx.coroutines.flow.Flow
 
 /** The single local profile row (id is always 1). An empty [name] means "show the default name". */
 @Entity(tableName = "user_profile")
+@JsonClass(generateAdapter = true)
 data class ProfileEntity(@PrimaryKey val id: Int = 1, val name: String, val xp: Long, val equippedBorder: String?)
 
 /** Progress of one quest. Progress itself lives here only; the profile row keeps no quest counters. */
 @Entity(tableName = "quest_progress")
+@JsonClass(generateAdapter = true)
 data class QuestEntity(@PrimaryKey val id: String, val progress: Int, val claimed: Int)
 
 /** Items (episode or chapter ids) that already counted towards a quest, so each counts once. */
 @Entity(tableName = "counted_items")
+@JsonClass(generateAdapter = true)
 data class CountedEntity(@PrimaryKey val key: String)
 
 @Entity(tableName = "unlocked_borders")
+@JsonClass(generateAdapter = true)
 data class BorderEntity(@PrimaryKey val id: String)
 
 @Dao
@@ -69,6 +75,30 @@ interface ProfileDao {
 
     @Query("SELECT COUNT(*) FROM unlocked_borders WHERE id = :id")
     suspend fun hasBorder(id: String): Int
+
+    @Query("SELECT * FROM user_profile WHERE id = 1")
+    suspend fun profile(): ProfileEntity?
+
+    @Query("SELECT * FROM quest_progress")
+    suspend fun quests(): List<QuestEntity>
+
+    @Query("SELECT * FROM counted_items")
+    suspend fun allCounted(): List<CountedEntity>
+
+    @Query("SELECT * FROM unlocked_borders")
+    suspend fun allBorders(): List<BorderEntity>
+
+    @Upsert
+    suspend fun upsertProfile(entity: ProfileEntity)
+
+    @Upsert
+    suspend fun upsertQuests(entities: List<QuestEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertCounted(items: List<CountedEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertBorders(items: List<BorderEntity>)
 
     @Query("DELETE FROM user_profile")
     suspend fun clearProfile()
