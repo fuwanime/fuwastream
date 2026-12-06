@@ -18,6 +18,9 @@ const val SH_PREFIX = "sh:"
 
 private const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
 
+/** Compiled API host; [ShinigamiSource] requests are rewritten to the remote override when there is one. */
+const val SH_API_HOST = "api.shinigami.io"
+
 fun isShinigamiId(id: String): Boolean = id.startsWith(SH_PREFIX)
 private fun String.raw() = removePrefix(SH_PREFIX)
 
@@ -154,7 +157,7 @@ interface ShinigamiApi {
 
     companion object {
         // The old api.shngm.io host answers 502 since early December 2026.
-        const val BASE_URL = "https://api.shinigami.io/"
+        const val BASE_URL = "https://$SH_API_HOST/"
 
         fun create(client: OkHttpClient, baseUrl: String = BASE_URL): ShinigamiApi = Retrofit.Builder()
             .baseUrl(baseUrl)
@@ -166,14 +169,15 @@ interface ShinigamiApi {
 }
 
 /** Shinigami calls for [MangaRepository]: browse, detail, chapters, pages, and finding a title there. */
-class ShinigamiSource(private val api: ShinigamiApi) : MangaSource {
+/** [remoteHost]: validated replacement API host from the remote sources file; the HTTP client rewrites requests to it. */
+class ShinigamiSource(private val api: ShinigamiApi, private val remoteHost: () -> String? = { null }) : MangaSource {
     override val id = "sh"
     override val hosts = listOf("shinigami.io", "shngm.io", "shngm.id", "shinigami.gg")
-    override val dohHosts get() = hosts
+    override val dohHosts get() = hosts + listOfNotNull(remoteHost())
 
     // The API answers browser-like clients only.
     override fun requestHeaders(url: HttpUrl): Map<String, String> =
-        if (url.host == "api.shinigami.io") mapOf("User-Agent" to BROWSER_UA, "Accept" to "application/json") else emptyMap()
+        if (url.host == (remoteHost() ?: SH_API_HOST)) mapOf("User-Agent" to BROWSER_UA, "Accept" to "application/json") else emptyMap()
     suspend fun browse(sort: String?, query: String?, page: Int = 1, format: String? = null): MangaPage {
         val offset = (page - 1) * PAGE_SIZE
         val dto = api.list(offset, PAGE_SIZE, sort, query?.trim()?.ifEmpty { null }, format)

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "sources": {
+    "sh": { "enabled": true },
+    "km": { "enabled": true },
+    "wt": { "enabled": true },
+    "kk": { "enabled": true },
+    "mp": { "enabled": true },
+    "rk": { "enabled": true }
+  }
+}

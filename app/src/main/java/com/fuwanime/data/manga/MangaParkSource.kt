@@ -16,10 +16,11 @@ const val MP_PREFIX = "mp:"
 
 fun isMangaParkId(id: String): Boolean = id.startsWith(MP_PREFIX)
 
-class MangaParkSource(private val client: OkHttpClient) : MangaSource {
+/** [remoteHost]: validated replacement host from the remote sources file, or null for the compiled one. */
+class MangaParkSource(private val client: OkHttpClient, private val remoteHost: () -> String? = { null }) : MangaSource {
     override val id = "mp"
     override val hosts = listOf("mangapark.cc")
-    private val base = "https://mangapark.cc"
+    private val base get() = "https://${remoteHost() ?: "mangapark.cc"}"
 
     private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
         runSuspendCatching {
@@ -92,7 +93,7 @@ class MangaParkSource(private val client: OkHttpClient) : MangaSource {
     internal fun parseSearch(html: String): List<Manga> {
         val out = LinkedHashMap<String, Manga>()
         // Primary: JSON-LD ItemList (SearchResultsPage) gives reliable slug+name.
-        val itemRe = Regex("""\{"@type":"ListItem","position":\d+,"url":"https://mangapark\.cc/manga/([^"]+)","name":"([^"]+)"\}""")
+        val itemRe = Regex("""\{"@type":"ListItem","position":\d+,"url":"${Regex.escape(base)}/manga/([^"]+)","name":"([^"]+)"\}""")
         for (m in itemRe.findAll(html)) {
             val slug = m.groupValues[1].substringBefore('?').substringBefore('/')
             val title = unescapeJson(m.groupValues[2])

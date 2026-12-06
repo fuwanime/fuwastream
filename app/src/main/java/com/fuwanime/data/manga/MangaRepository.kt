@@ -1,5 +1,8 @@
 package com.fuwanime.data.manga
 
+import com.fuwanime.R
+import com.fuwanime.util.UiText
+import com.fuwanime.util.UiTextException
 import com.fuwanime.util.runSuspendCatching
 import com.fuwanime.data.local.MangaChapterCacheEntity
 import com.fuwanime.data.local.MangaSourceLinkEntity
@@ -42,17 +45,17 @@ class MangaRepository(
     private val appLanguage: () -> String,
     private val now: () -> Long = System::currentTimeMillis,
     /** Indonesian source; ids starting with "sh:" are routed there. */
-    private val shinigami: ShinigamiSource? = null,
+    shinigami: ShinigamiSource? = null,
     /** Indonesian source (large archive of older titles); ids starting with "km:". */
-    private val komiku: KomikuSource? = null,
+    komiku: KomikuSource? = null,
     /** Official source (originals + canvas in id/en); ids starting with "wt:". */
-    private val webtoon: WebtoonSource? = null,
+    webtoon: WebtoonSource? = null,
     /** English source (MangaKakalot/KakaManga network); ids start with "kk:". */
-    private val kakaManga: KakaMangaSource? = null,
+    kakaManga: KakaMangaSource? = null,
     /** English source (MangaPark); ids start with "mp:". */
-    private val mangaPark: MangaParkSource? = null,
+    mangaPark: MangaParkSource? = null,
     /** Raw Japanese manga source; ids start with "rk:". */
-    private val rawkuma: RawkumaSource? = null,
+    rawkuma: RawkumaSource? = null,
     /** Routing and merge registry; defaults to the typed sources above in rank order. */
     private val sources: MangaSources = MangaSources(listOfNotNull(shinigami, komiku, webtoon, kakaManga, mangaPark, rawkuma)),
     /** "Konten dewasa" setting: explicit genres stay out of the genre sheet while it is off. */
@@ -68,6 +71,23 @@ class MangaRepository(
     /** While false, failures say nothing about the source and are not recorded. */
     private val isOnline: () -> Boolean = { true },
 ) {
+    // The typed sources below read as null while the maintainers' kill switch has a source off, so browse and search skip it.
+    private val shinigamiSrc = shinigami
+    private val komikuSrc = komiku
+    private val webtoonSrc = webtoon
+    private val kakaMangaSrc = kakaManga
+    private val mangaParkSrc = mangaPark
+    private val rawkumaSrc = rawkuma
+    private fun <T : MangaSource> T?.ifOn(): T? = this?.takeIf { sources.isEnabled(it.id) }
+    private val shinigami: ShinigamiSource? get() = shinigamiSrc.ifOn()
+    private val komiku: KomikuSource? get() = komikuSrc.ifOn()
+    private val webtoon: WebtoonSource? get() = webtoonSrc.ifOn()
+    private val kakaManga: KakaMangaSource? get() = kakaMangaSrc.ifOn()
+    private val mangaPark: MangaParkSource? get() = mangaParkSrc.ifOn()
+    private val rawkuma: RawkumaSource? get() = rawkumaSrc.ifOn()
+
+    /** False when the maintainers switched the source owning [anyId] off; stored chapters of it still open from disk. */
+    fun isSourceEnabled(anyId: String): Boolean = sources.forId(anyId)?.let { sources.isEnabled(it.id) } ?: true
     private val findFlight = Coalescer<String, Manga?>(scope)
     private val mergedFlight = Coalescer<String, List<MangaChapter>>(scope)
     private val detailFlight = Coalescer<String, Manga>(scope)
@@ -328,10 +348,17 @@ class MangaRepository(
             .awaitAll().filterNotNull().distinctBy { it.id }
     }
 
+    /** The source owning [anyId]; a killed one is never contacted (downloaded pages open before this is reached). */
+    private fun liveSource(anyId: String): MangaSource {
+        val s = sources.forId(anyId) ?: throw mangaNotFound()
+        if (!sources.isEnabled(s.id)) throw UiTextException(UiText(R.string.manga_source_disabled))
+        return s
+    }
+
     suspend fun detail(id: String): Manga = detailFlight.get(id) { loadDetail(id) }
 
     private suspend fun loadDetail(id: String): Manga {
-        return (sources.forId(id) ?: throw mangaNotFound()).detail(id)
+        return liveSource(id).detail(id)
     }
 
     /** [fresh] skips the "stored list is recent" shortcut, for callers that look for a chapter that may be new. */
@@ -350,7 +377,7 @@ class MangaRepository(
     }
 
     private suspend fun loadChapters(id: String): List<MangaChapter> {
-        return sources.forId(id)?.let { s -> tracked(s.id, PRIMARY_CHAPTERS_TIMEOUT_MS) { s.chapters(id) } }.orEmpty()
+        return sources.forId(id)?.let { liveSource(id).let { s -> tracked(s.id, PRIMARY_CHAPTERS_TIMEOUT_MS) { s.chapters(id) } } }.orEmpty()
     }
 
     /** Release feed (best-effort). Comix removed; returns cached/empty if unavailable. */
@@ -367,7 +394,7 @@ class MangaRepository(
         if (forceRefresh) loadPages(chapterId) else pagesFlight.get(chapterId) { loadPages(chapterId) }
 
     private suspend fun loadPages(chapterId: String): List<String> {
-        return sources.forId(chapterId)?.let { s -> tracked(s.id) { s.pages(chapterId) } }.orEmpty()
+        return sources.forId(chapterId)?.let { liveSource(chapterId).let { s -> tracked(s.id) { s.pages(chapterId) } } }.orEmpty()
     }
 
     /** Aggregated genre list from all anime/manga sources used by FuwaStream (deduped, cleaned). */
