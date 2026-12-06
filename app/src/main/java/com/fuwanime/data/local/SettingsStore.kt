@@ -113,6 +113,8 @@ internal object Keys {
     val videoResize = stringPreferencesKey("video_resize")
     val mangaTranslate = booleanPreferencesKey("manga_translate")
     val hideMature = booleanPreferencesKey("hide_mature")
+    /** Device-local privacy switch; kept out of backups (see isBackedUpSetting). */
+    val incognito = booleanPreferencesKey("incognito")
     val contentMode = stringPreferencesKey("content_mode")
     val searchKind = stringPreferencesKey("search_kind")
     val mangaAutoScroll = booleanPreferencesKey("manga_auto_scroll")
@@ -299,6 +301,10 @@ class SettingsStore(private val context: Context) {
     /** Default-on 18+ filter for the browse/search lists; the age facet can still reveal adult titles. */
     val hideMature: Flow<Boolean> = context.dataStore.data.map { it[Keys.hideMature] ?: true }
     suspend fun setHideMature(enabled: Boolean) = context.dataStore.edit { it[Keys.hideMature] = enabled }
+
+    /** While on, no history, progress, search, XP or quest writes (see data/Incognito.kt). */
+    val incognito: Flow<Boolean> = context.dataStore.data.map { it[Keys.incognito] ?: false }
+    suspend fun setIncognito(enabled: Boolean) = context.dataStore.edit { it[Keys.incognito] = enabled }
 
     /** Local browse mode; not persisted in the backup file. */
     val contentMode: Flow<ContentMode> = context.dataStore.data.map {

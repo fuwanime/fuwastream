@@ -39,7 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Everything the user owns locally: favourites, watch progress and recent searches. */
-class LibraryRepository(private val db: FuwaDatabase) {
+class LibraryRepository(private val db: FuwaDatabase, private val incognito: IncognitoGate = NeverIncognito) {
     private val favorites = db.favoriteDao()
     private val history = db.watchHistoryDao()
     private val searches = db.searchHistoryDao()
@@ -109,6 +109,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
     }
 
     suspend fun saveProgress(anime: Anime, episode: Episode, positionMs: Long, durationMs: Long) {
+        if (!shouldRecord(incognito())) return
         history.upsert(
             WatchHistoryEntity(
                 episodeId = episode.id,
@@ -193,7 +194,9 @@ class LibraryRepository(private val db: FuwaDatabase) {
     val watchDaily: Flow<List<WatchDailyEntity>> = daily.observeAll()
 
     /** Adds [ms] of real playing time to today's total. */
-    suspend fun addWatchTime(ms: Long) = daily.addWatchTime(epochDay(System.currentTimeMillis()), ms)
+    suspend fun addWatchTime(ms: Long) {
+        if (shouldRecord(incognito())) daily.addWatchTime(epochDay(System.currentTimeMillis()), ms)
+    }
 
     suspend fun removeFromHistory(animeId: String) = history.deleteAnime(animeId)
     suspend fun clearHistory() = history.clear()
@@ -202,7 +205,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
 
     suspend fun addSearch(query: String) {
         val q = query.trim()
-        if (q.length >= 2) searches.upsert(SearchHistoryEntity(q, System.currentTimeMillis()))
+        if (q.length >= 2 && shouldRecord(incognito())) searches.upsert(SearchHistoryEntity(q, System.currentTimeMillis()))
     }
 
     suspend fun removeSearch(query: String) = searches.delete(query)

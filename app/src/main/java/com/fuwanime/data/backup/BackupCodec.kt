@@ -100,7 +100,7 @@ object BackupCodec {
 
 /** Bookkeeping keys that describe this install, not the user's choices, stay out of the backup. */
 fun isBackedUpSetting(key: String): Boolean =
-    key != "update_last_check_ms" && key != "update_dismissed_tag" && key != "home_last_open_ms" &&
+    key != "incognito" && !key.startsWith("app_lock_") && key != "update_last_check_ms" && key != "update_dismissed_tag" && key != "home_last_open_ms" &&
         key != "bookmark_hint_shown" && key != "first_run_done" && key != "last_seen_version_code" && key != "source_last_outcomes" &&
         !key.startsWith("notify_baseline_") && !key.startsWith("notify_release_") &&
         !key.startsWith("notify_manga_") && !key.startsWith("download_baseline_") && !key.startsWith("backup_")
