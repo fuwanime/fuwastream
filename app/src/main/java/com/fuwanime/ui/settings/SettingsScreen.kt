@@ -367,6 +367,16 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ) { vm.update { setHideMature(it) } }
             }
 
+            item {
+                val incognito by vm.store.incognito.collectAsStateWithLifecycle(false)
+                SwitchRow(
+                    Icons.Rounded.VisibilityOff,
+                    stringResource(R.string.incognito_title),
+                    stringResource(R.string.incognito_desc) + "\n" + stringResource(R.string.incognito_note),
+                    incognito,
+                ) { vm.update { setIncognito(it) } }
+            }
+
             item { Group(stringResource(R.string.mine_group_player)) }
             item {
                 val qualityLabels = mapOf(
