@@ -12,6 +12,7 @@ import com.fuwanime.data.UpdateRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import com.fuwanime.data.AppInstaller
+import com.fuwanime.data.UpdateVerificationException
 import com.fuwanime.data.local.SettingsStore
 import com.fuwanime.data.remote.NetworkStatus
 import com.fuwanime.data.local.ContentPreferenceEntity
@@ -144,6 +145,9 @@ class HomeViewModel(
         data class Downloading(val progress: Float) : Install
         data object NeedsPermission : Install
         data object Failed : Install
+        /** The APK did not match the release digest, or was signed by another key; it was deleted. */
+        data object DigestMismatch : Install
+        data object SignerMismatch : Install
     }
 
     private val _install = MutableStateFlow<Install>(Install.Idle)
@@ -162,11 +166,13 @@ class HomeViewModel(
         installJob = viewModelScope.launch {
             _install.value = Install.Downloading(0f)
             _install.value = try {
-                val apk = installer.download(url) { p -> _install.value = Install.Downloading(p) }
+                val apk = installer.download(url, _update.value?.apkSha256) { p -> _install.value = Install.Downloading(p) }
                 installer.install(apk)
                 Install.Idle
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: UpdateVerificationException) {
+                if (e.signer) Install.SignerMismatch else Install.DigestMismatch
             } catch (e: Exception) {
                 Install.Failed
             }

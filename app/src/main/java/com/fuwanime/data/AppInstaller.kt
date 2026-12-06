@@ -4,7 +4,10 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.os.Build
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -13,7 +16,13 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
+
+/** The downloaded APK failed a check and was deleted; [signer] tells which one. */
+class UpdateVerificationException(val signer: Boolean) : IOException(if (signer) "signer mismatch" else "sha256 mismatch")
+
+private fun sha256Hex(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
 /**
  * Downloads a release APK and hands it to the system installer, so an update is one tap inside the app.
@@ -21,9 +30,13 @@ import kotlin.coroutines.coroutineContext
  */
 class AppInstaller(private val context: Context, private val client: OkHttpClient) {
 
-    /** Streams [url] to the cache, reporting 0..1 through [onProgress] (-1 when the size is unknown). */
-    suspend fun download(url: String, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
+    /**
+     * Streams [url] to the cache, reporting 0..1 through [onProgress] (-1 when the size is unknown).
+     * Throws [UpdateVerificationException] (and deletes the file) when [expectedSha256] is given and differs.
+     */
+    suspend fun download(url: String, expectedSha256: String?, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val target = File(context.cacheDir, "update/fuwastream-update.apk").apply { parentFile?.mkdirs(); delete() }
+        val digest = MessageDigest.getInstance("SHA-256")
         client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             val body = response.body ?: throw IOException("empty body")
@@ -37,13 +50,46 @@ class AppInstaller(private val context: Context, private val client: OkHttpClien
                         val read = input.read(buffer)
                         if (read < 0) break
                         output.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
                         done += read
                         onProgress(if (total > 0) done.toFloat() / total else -1f)
                     }
                 }
             }
         }
+        if (!digestMatches(digest.digest().joinToString("") { "%02x".format(it) }, expectedSha256)) {
+            target.delete()
+            throw UpdateVerificationException(signer = false)
+        }
         target
+    }
+
+    private fun signerDigests(info: PackageInfo?): Set<String> {
+        @Suppress("DEPRECATION")
+        val sigs: Array<Signature> = if (Build.VERSION.SDK_INT >= 28) {
+            val s = info?.signingInfo ?: return emptySet()
+            if (s.hasMultipleSigners()) s.apkContentsSigners else s.signingCertificateHistory
+        } else {
+            info?.signatures ?: return emptySet()
+        }
+        return sigs.mapTo(HashSet()) { sha256Hex(it.toByteArray()) }
+    }
+
+    /**
+     * Refuses an APK for another package or signed by another key than the installed app (the OS would
+     * reject it silently). On API 24-27 an unreadable archive signature is skipped: the OS still enforces it.
+     */
+    @Suppress("DEPRECATION")
+    private fun verifySigner(apk: File) {
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
+        val archive = pm.getPackageArchiveInfo(apk.path, flags)
+        if (archive?.packageName != context.packageName) throw UpdateVerificationException(signer = true)
+        val archiveSigners = signerDigests(archive)
+        if (archiveSigners.isEmpty() && Build.VERSION.SDK_INT < 28) return
+        if (archiveSigners.none { it in signerDigests(pm.getPackageInfo(context.packageName, flags)) }) {
+            throw UpdateVerificationException(signer = true)
+        }
     }
 
     /** Whether the user has allowed this app to install packages (Android 8+ asks once per app). */
@@ -56,6 +102,16 @@ class AppInstaller(private val context: Context, private val client: OkHttpClien
 
     /** Starts a system install session for [apk]; the system takes over with its confirmation dialog. */
     suspend fun install(apk: File) = withContext(Dispatchers.IO) {
+        try {
+            verifySigner(apk)
+            commit(apk)
+        } finally {
+            // The session already holds its own copy of the bytes.
+            apk.delete()
+        }
+    }
+
+    private fun commit(apk: File) {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)

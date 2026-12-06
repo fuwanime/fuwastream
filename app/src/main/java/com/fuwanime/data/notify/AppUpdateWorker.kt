@@ -13,13 +13,13 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import androidx.work.workDataOf
 import androidx.work.WorkerParameters
 import com.fuwanime.BuildConfig
 import com.fuwanime.FuwaApp
 import com.fuwanime.MainActivity
 import com.fuwanime.R
 import com.fuwanime.data.isNewerRelease
-import com.fuwanime.data.remote.GitHubApi
 import com.fuwanime.util.localizedContext
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
@@ -39,7 +39,7 @@ class AppUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val settings = container.settingsStore.settings.first()
         if (!settings.notifyAppUpdates) return Result.success()
 
-        val release = GitHubApi.latest() ?: return Result.success()
+        val release = container.updateRepository.latest(force = inputData.getBoolean(KEY_FORCE, false)) ?: return Result.success()
         val currentTag = currentTag()
         if (!isNewerRelease(release.tagName, currentTag)) return Result.success()
 
@@ -70,13 +70,17 @@ class AppUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWor
             )
         }
 
-        fun runNow(context: Context) {
+        private const val KEY_FORCE = "force"
+
+        /** [force] skips the hourly throttle (Settings "check now") and replaces a queued run. */
+        fun runNow(context: Context, force: Boolean = false) {
             val request = OneTimeWorkRequestBuilder<AppUpdateWorker>()
+                .setInputData(workDataOf(KEY_FORCE to force))
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 "${WORK_NAME}_now",
-                ExistingWorkPolicy.KEEP,
+                if (force) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP,
                 request,
             )
         }

@@ -18,6 +18,8 @@
     <string name="browse_update_install">Kemas kini sekarang</string>
     <string name="browse_update_downloading">Memuat turun kemas kini…</string>
     <string name="browse_update_failed">Muat turun gagal. Semak sambungan dan cuba lagi.</string>
+    <string name="browse_update_verify_failed">Fail kemas kini tidak sepadan dengan keluaran rasmi, jadi tidak dipasang. Cuba lagi nanti.</string>
+    <string name="browse_update_signer_failed">Fail kemas kini tidak ditandatangani dengan kunci yang sama seperti aplikasi ini, jadi tidak dipasang.</string>
     <string name="browse_update_install_hint">Android akan meminta pengesahan pemasangan. Data dan sejarah kekal selamat.</string>
     <string name="browse_search">Cari</string>
     <string name="browse_settings">Tetapan</string>

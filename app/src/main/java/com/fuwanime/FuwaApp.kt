@@ -40,6 +40,7 @@ import com.fuwanime.data.meta.AniSkipApi
 import com.fuwanime.data.meta.AnimeLinkRepository
 import com.fuwanime.data.meta.SkipRepository
 import com.fuwanime.playback.PlaybackHolder
+import java.io.File
 import java.util.concurrent.TimeUnit
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.ForceCache
@@ -205,6 +206,8 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        // No download can be alive at process start; this clears an APK left by a crash or kill.
+        container.appScope.launch(Dispatchers.IO) { File(cacheDir, "update").deleteRecursively() }
         EpisodeNotifyWorker.schedule(this)
         ReleaseNotifyWorker.schedule(this)
         AppUpdateWorker.schedule(this)
