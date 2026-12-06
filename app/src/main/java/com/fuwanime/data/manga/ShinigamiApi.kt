@@ -182,12 +182,9 @@ class ShinigamiSource(private val api: ShinigamiApi) {
 
     /** The Shinigami entry for a title (tries each name in order), or null. */
     suspend fun find(names: List<String>): Manga? {
-        for (name in names.filter { it.isNotBlank() }.distinct().take(3)) {
-            val hit = runSuspendCatching { api.list(0, 10, null, name).data }.getOrNull()
-                ?.firstOrNull { sameTitle(name, it.title, it.alternatives()) }
-            if (hit != null) return hit.toManga()
-        }
-        return null
+        return firstHit(names, 3) { name ->
+            api.list(0, 10, null, name).data?.firstOrNull { sameTitle(name, it.title, it.alternatives()) }
+        }?.toManga()
     }
 
     private companion object {

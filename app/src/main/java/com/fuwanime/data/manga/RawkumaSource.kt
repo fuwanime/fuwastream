@@ -83,11 +83,7 @@ class RawkumaSource(
     }
 
     suspend fun find(names: List<String>): Manga? {
-        for (name in names.filter { it.isNotBlank() }.distinct().take(4)) {
-            val hit = runSuspendCatching { search(name) }.getOrNull()
-                ?.firstOrNull { sameTitle(name, it.title, it.altTitles) }
-            if (hit != null) return hit
-        }
+        firstHit(names, 4) { name -> search(name).firstOrNull { sameTitle(name, it.title, it.altTitles) } }?.let { return it }
         for (name in names.filter { it.isNotBlank() }.distinct().take(2)) {
             val slug = slugify(name)
             if (slug.isBlank()) continue
