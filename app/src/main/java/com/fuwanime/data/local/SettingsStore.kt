@@ -353,6 +353,13 @@ class SettingsStore(private val context: Context) {
         it[Keys.updateCheckedAtMs] = atMs
         it[Keys.updateCachedRelease] = releaseJson
     }
+
+    suspend fun sourceLastOutcomes(): Map<String, LastOutcome> = decodeLastOutcomes(context.dataStore.data.firstOrNull()?.get(Keys.sourceLastOutcomes))
+
+    /** One edit transaction, so two sources reporting at once keep both entries. */
+    suspend fun recordSourceLast(id: String, ok: Boolean, at: Long) = context.dataStore.edit {
+        it[Keys.sourceLastOutcomes] = encodeLastOutcomes(decodeLastOutcomes(it[Keys.sourceLastOutcomes]) + (id to LastOutcome(ok, at)))
+    }
 }
 
 internal fun Preferences.toSettings(): AppSettings {
@@ -381,11 +388,4 @@ internal fun Preferences.toSettings(): AppSettings {
         videoResize = this[Keys.videoResize]?.let { runCatching { VideoResize.valueOf(it) }.getOrNull() } ?: d.videoResize,
         hideMature = this[Keys.hideMature] ?: d.hideMature,
     )
-
-    suspend fun sourceLastOutcomes(): Map<String, LastOutcome> = decodeLastOutcomes(context.dataStore.data.firstOrNull()?.get(Keys.sourceLastOutcomes))
-
-    /** One edit transaction, so two sources reporting at once keep both entries. */
-    suspend fun recordSourceLast(id: String, ok: Boolean, at: Long) = context.dataStore.edit {
-        it[Keys.sourceLastOutcomes] = encodeLastOutcomes(decodeLastOutcomes(it[Keys.sourceLastOutcomes]) + (id to LastOutcome(ok, at)))
-    }
 }
