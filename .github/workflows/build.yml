@@ -121,6 +121,12 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle testDebugUnitTest assembleRelease --stacktrace
 
+      - name: TEMP print schema
+        if: always()
+        run: |
+          ls -R app/schemas
+          base64 -w0 app/schemas/com.fuwanime.data.local.FuwaDatabase/16.json; echo
+
       - name: Verify release signing certificate
         # Forks sign with their own keystore; the pin guards the upstream key only.
         if: env.HAS_SIGNING == 'true' && github.repository == 'fuwanime/fuwastream'

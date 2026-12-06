@@ -1,3 +1,8 @@
+import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.process.CommandLineArgumentProvider
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -20,6 +25,15 @@ if (buildingRelease && (releaseKeystore == null || releasePassword.isNullOrBlank
       "to the permanent FuwaStream keystore before building a release.",
   )
 }
+
+// Room writes the schema JSON here at compile time; passed as a tracked input (Android docs pattern).
+class RoomSchemaArgProvider(
+  @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) val schemaDir: File,
+) : CommandLineArgumentProvider {
+  override fun asArguments() = listOf("room.schemaLocation=${schemaDir.path}")
+}
+
+ksp { arg(RoomSchemaArgProvider(file("schemas").apply { mkdirs() })) }
 
 android {
   namespace = "com.fuwanime"
@@ -74,6 +88,7 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
+  sourceSets["test"].assets.srcDir("$projectDir/schemas")
   dependenciesInfo {
     includeInApk = false
   }
@@ -137,6 +152,7 @@ dependencies {
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.okhttp.mockwebserver)
+  testImplementation(libs.androidx.room.testing)
   testImplementation(libs.robolectric)
   testImplementation(libs.androidx.test.core)
   androidTestImplementation(libs.androidx.junit)
