@@ -19,7 +19,7 @@ class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         }
 
     companion object {
-        private const val DAILY = "backup-daily"
+        const val DAILY = "backup-daily"
 
         /** Safe on every app start (KEEP policy). */
         fun schedule(context: Context) {

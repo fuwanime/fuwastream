@@ -16,10 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fuwanime.FuwaApp
+import com.fuwanime.R
 import com.fuwanime.data.novel.Novel
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -34,11 +36,12 @@ fun NovelRoute(onNovel: (String) -> Unit, onBack: () -> Unit) {
     val novels = remember { mutableStateListOf<Novel>() }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
+    val loadFailed = stringResource(R.string.novel_load_failed)
 
     LaunchedEffect(Unit) {
         runCatching { repo.browse() }
             .onSuccess { novels.apply { clear(); addAll(it) }; error = null }
-            .onFailure { error = it.message ?: "Gagal memuat" }
+            .onFailure { error = it.message ?: loadFailed }
         loading = false
     }
 
@@ -47,7 +50,7 @@ fun NovelRoute(onNovel: (String) -> Unit, onBack: () -> Unit) {
         scope.launch {
             runCatching { if (q.isBlank()) repo.browse() else repo.search(q) }
                 .onSuccess { novels.apply { clear(); addAll(it) }; error = null }
-                .onFailure { error = it.message ?: "Gagal memuat" }
+                .onFailure { error = it.message ?: loadFailed }
             loading = false
         }
     }
@@ -58,11 +61,11 @@ fun NovelRoute(onNovel: (String) -> Unit, onBack: () -> Unit) {
                 Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 12.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Kembali") }
+                IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, stringResource(R.string.novel_back)) }
                 OutlinedTextField(
                     query,
                     { query = it },
-                    placeholder = { Text("Cari light novel") },
+                    placeholder = { Text(stringResource(R.string.novel_search_hint)) },
                     singleLine = true,
                     shape = RoundedCornerShape(28.dp),
                     leadingIcon = { Icon(Icons.Rounded.Search, null) },
@@ -80,7 +83,7 @@ fun NovelRoute(onNovel: (String) -> Unit, onBack: () -> Unit) {
         when {
             loading -> Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) { CircularProgressIndicator() }
             novels.isEmpty() -> Box(Modifier.fillMaxSize().padding(pad).padding(24.dp), Alignment.Center) {
-                Text(error ?: "Tidak ada light novel.", style = MaterialTheme.typography.bodyLarge)
+                Text(error ?: stringResource(R.string.novel_empty), style = MaterialTheme.typography.bodyLarge)
             }
             else -> LazyColumn(
                 Modifier.fillMaxSize().padding(pad),

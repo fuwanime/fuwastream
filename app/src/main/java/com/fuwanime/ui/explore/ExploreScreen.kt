@@ -295,7 +295,7 @@ private fun RecentSearches(items: List<String>, topPad: Dp, onPick: (String) -> 
                         label = { Text(q, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingIcon = { Icon(Icons.Rounded.History, null, Modifier.size(18.dp)) },
                         trailingIcon = {
-                            IconButton(onClick = { onRemove(q) }, modifier = Modifier.size(24.dp)) {
+                            IconButton(onClick = { onRemove(q) }) {
                                 Icon(Icons.Rounded.Close, stringResource(R.string.browse_clear), Modifier.size(16.dp))
                             }
                         },
