@@ -62,6 +62,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -120,6 +121,9 @@ import com.fuwanime.data.ProfileRepository
 import com.fuwanime.data.ProfileRules
 import com.fuwanime.data.local.SettingsStore
 import com.fuwanime.data.manga.ChapterTranslationState
+import com.fuwanime.util.perf
+import com.fuwanime.util.perfSpan
+import com.fuwanime.util.traceSection
 import com.fuwanime.data.manga.MangaChapterTranslator
 import com.fuwanime.data.manga.MangaTranslateWorker
 import com.fuwanime.data.manga.Manga
@@ -223,6 +227,7 @@ class MangaReaderViewModel(
     val translation: StateFlow<ChapterTranslationState> = _translation.asStateFlow()
 
     private var translationWorkJob: kotlinx.coroutines.Job? = null
+    private var openJob: kotlinx.coroutines.Job? = null
 
     val translationEnabled: StateFlow<Boolean> = settings.mangaTranslate
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
@@ -281,31 +286,49 @@ class MangaReaderViewModel(
             _translation.value = ChapterTranslationState()
         }
         _state.value = _state.value.copy(chapter = null, pages = null, error = null, requestedId = chapterId)
-        viewModelScope.launch {
-            try {
-                val pagesJob = async { runCatching { downloads.localPages(chapterId) ?: repo.pages(chapterId) } }
-                val (manga, chapters) = try {
-                    val manga = _state.value.manga ?: repo.detail(mangaId)
-                    manga to _state.value.chapters.ifEmpty {
+        perf.start("reader.firstPage")
+        openJob?.cancel()
+        openJob = viewModelScope.launch {
+            val start = _state.value
+            readerLoad(
+                chapterId = chapterId,
+                knownManga = start.manga,
+                knownChapters = start.chapters,
+                saved = {
+                    library.historyFor(mangaId).first().let { rows ->
+                        val row = rows.firstOrNull { it.chapterId == chapterId }
+                        val any = row ?: rows.firstOrNull()
+                        ReaderSaved(
+                            row?.chapterLabel, row?.page,
+                            any?.let { Manga(mangaId, it.mangaTitle, it.coverUrl, "", emptyList(), MangaStatus.UNKNOWN, null, null) },
+                        )
+                    }
+                },
+                loadPages = { perfSpan("reader.pages") { downloads.localPages(chapterId) ?: repo.pages(chapterId) } },
+                loadDetails = {
+                    val manga = start.manga ?: repo.detail(mangaId)
+                    manga to start.chapters.ifEmpty {
                         val all = repo.mergedChapters(manga)
-                        val merged = readerLanguage(all, chapterId, repo.language())?.let { mergeChapters(all, it) } ?: all
+                        val merged = traceSection("reader.mergeChapters") { readerLanguage(all, chapterId, repo.language())?.let { mergeChapters(all, it) } ?: all }
                         all.firstOrNull { it.id == chapterId }?.let { withChapter(merged, it) } ?: merged
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    val row = downloads.row(chapterId)?.takeIf { it.state == MangaDownloadState.DONE.name } ?: throw e
-                    (_state.value.manga ?: Manga(row.mangaId, row.mangaTitle, row.coverUrl, "", emptyList(), MangaStatus.UNKNOWN, null, null)) to
-                        downloads.offline(mangaId)
+                },
+                offline = {
+                    downloads.row(chapterId)?.takeIf { it.state == MangaDownloadState.DONE.name }?.let { row ->
+                        (start.manga ?: Manga(row.mangaId, row.mangaTitle, row.coverUrl, "", emptyList(), MangaStatus.UNKNOWN, null, null)) to
+                            downloads.offline(mangaId)
+                    }
+                },
+            ).collect { load ->
+                if (!_state.value.acceptFor(chapterId)) return@collect
+                when (load) {
+                    is ReaderLoad.PagesReady -> _state.value = ReaderState(
+                        load.manga, load.chapters, load.chapter, load.pages, load.startPage,
+                        requestedId = chapterId, generation = _state.value.generation,
+                    )
+                    is ReaderLoad.DetailsReady -> _state.update { it.copy(manga = load.manga, chapters = load.chapters, chapter = load.chapter) }
+                    is ReaderLoad.Failed -> _state.value = _state.value.copy(error = errorText(load.error))
                 }
-                val saved = library.historyFor(mangaId).first().firstOrNull { it.chapterId == chapterId }
-                val chapter = readerChapter(chapters, chapterId, saved?.chapterLabel)
-                val pages = pagesJob.await().getOrThrow()
-                _state.value = ReaderState(manga, chapters, chapter, pages, readerStartIndex(saved?.page, pages.size), requestedId = chapterId, generation = _state.value.generation)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.value = _state.value.copy(error = errorText(e))
             }
         }
     }
@@ -325,8 +348,10 @@ class MangaReaderViewModel(
         }
     }
 
-    fun saveProgress(chapter: MangaChapter, page: Int, pageCount: Int, chapterLabel: String) {
+    fun saveProgress(chapterId: String, page: Int, pageCount: Int, chapterLabel: String) {
+        if (!_state.value.detailsLoaded()) return
         val manga = _state.value.manga ?: return
+        val chapter = _state.value.run { chapter?.takeIf { it.id == chapterId } ?: readerChapter(chapters, chapterId, chapterLabel) }
         appScope.launch {
             library.saveProgress(manga, chapter, chapterLabel, page, pageCount)
             refreshHomeSurfaces()
@@ -529,6 +554,9 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 val showingTranslated = translation.pages != null
                 val pages = translation.pages ?: originalPages
                 val startPage = state.startPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+                var firstPageDrawn by remember { mutableStateOf(false) }
+                ReportDrawnWhen { firstPageDrawn }
+                val onFirstPage = { firstPageDrawn = true; perf.end("reader.firstPage"); Unit }
                 val readable = remember(state.chapters) { state.chapters.filter { it.externalUrl == null && it.pages > 0 } }
                 val next = nextChapter(readable, chapter.id)
                 val previous = previousChapter(readable, chapter.id)
@@ -577,15 +605,17 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         } else pagerState.currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
                     }.drop(1).collect { lastPage = it }
                 }
+                val latestLabel by rememberUpdatedState(label)
                 LaunchedEffect(chapter.id, readerMode) {
-                    snapshotFlow { currentPage }.distinctUntilChanged().debounce(1_000).collect { vm.saveProgress(chapter, it, pages.size, label) }
+                    snapshotFlow { currentPage }.distinctUntilChanged().debounce(1_000).collect { vm.saveProgress(chapter.id, it, pages.size, latestLabel) }
                 }
                 val latestPage by rememberUpdatedState(currentPage)
-                DisposableEffect(Unit) { onDispose { vm.saveProgress(chapter, latestPage, pages.size, label) } }
+                DisposableEffect(Unit) { onDispose { vm.saveProgress(chapter.id, latestPage, pages.size, latestLabel) } }
 
                 // Auto-translate on chapter open when enabled
-                LaunchedEffect(chapter.id, translationAvailable, translationEnabled) {
-                    if (translationAvailable && translationEnabled && !showingTranslated && !translation.running) {
+                val detailsLoaded = state.detailsLoaded()
+                LaunchedEffect(chapter.id, translationAvailable, translationEnabled, detailsLoaded) {
+                    if (detailsLoaded && translationAvailable && translationEnabled && !showingTranslated && !translation.running) {
                         vm.translateCurrentChapter()
                     }
                 }
@@ -700,7 +730,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         ) {
                             item(key = "credit-top") { Credit(chapter, Modifier.statusBarsPadding().padding(top = 56.dp, bottom = 8.dp)) }
                             itemsIndexed(pages, key = { i, _ -> "${chapter.id}-$i" }) { i, url ->
-                                Page(url = url, index = i, generation = state.generation, onFailed = vm::refreshPages)
+                                Page(url = url, index = i, generation = state.generation, onDrawn = { if (i == startPage) onFirstPage() }, onFailed = vm::refreshPages)
                             }
                             item(key = "end") { EndCard(label, chapter, next, onNext = openNext) }
                         }
@@ -717,7 +747,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                                 }
                             } else {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    ReaderPage(url = pages[page], index = page, generation = state.generation, onFailed = vm::refreshPages)
+                                    ReaderPage(url = pages[page], index = page, generation = state.generation, onDrawn = { if (page == startPage) onFirstPage() }, onFailed = vm::refreshPages)
                                 }
                             }
                         }
@@ -925,7 +955,7 @@ private fun Credit(chapter: MangaChapter, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Page(url: String, index: Int, generation: Int, onFailed: () -> Unit) {
+private fun Page(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit) {
     val candidates = remember(url) { mangaPageCandidates(url).ifEmpty { listOf(url) } }
     var candidateIndex by remember(url, generation) { mutableIntStateOf(0) }
     val requestIndex = candidateIndex
@@ -941,6 +971,7 @@ private fun Page(url: String, index: Int, generation: Int, onFailed: () -> Unit)
                 onState = { next ->
                     if (next is AsyncImagePainter.State.Error && requestIndex < candidates.lastIndex) { status = null; candidateIndex = requestIndex + 1 }
                     else status = next
+                    if (next is AsyncImagePainter.State.Success) onDrawn()
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -957,7 +988,7 @@ private fun Page(url: String, index: Int, generation: Int, onFailed: () -> Unit)
 }
 
 @Composable
-private fun ReaderPage(url: String, index: Int, generation: Int, onFailed: () -> Unit) {
+private fun ReaderPage(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit) {
     val candidates = remember(url) { mangaPageCandidates(url).ifEmpty { listOf(url) } }
     var candidateIndex by remember(url, generation) { mutableIntStateOf(0) }
     val requestIndex = candidateIndex
@@ -970,6 +1001,7 @@ private fun ReaderPage(url: String, index: Int, generation: Int, onFailed: () ->
                 onState = { next ->
                     if (next is AsyncImagePainter.State.Error && requestIndex < candidates.lastIndex) { status = null; candidateIndex = requestIndex + 1 }
                     else status = next
+                    if (next is AsyncImagePainter.State.Success) onDrawn()
                 },
                 modifier = Modifier.fillMaxSize(),
             )
