@@ -208,6 +208,7 @@ class AppContainer(private val app: Application) {
             mature = { !settingsStore.hideMature.first() },
             store = RoomMangaCacheStore(database.mangaCacheDao()),
             httpCache = mangaHttpCache,
+            onOutcome = { id, ok -> libraryRepository.recordSourceOutcome("manga:$id", ok) },
         )
     }
 

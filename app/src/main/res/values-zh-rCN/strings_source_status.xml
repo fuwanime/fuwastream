@@ -1,0 +1,11 @@
+<resources>
+    <string name="source_status_title">来源状态</string>
+    <string name="source_status_desc">每个漫画来源的运行情况，仅保存在本机</string>
+    <string name="source_status_ok">正常</string>
+    <string name="source_status_failed">失败</string>
+    <string name="source_status_disabled">开发者已停用</string>
+    <string name="source_status_unused">尚未使用</string>
+    <string name="source_status_counts">%1$d 成功 · %2$d 失败</string>
+    <string name="source_status_last">上次尝试 %1$s</string>
+    <string name="source_status_note">仅保存在本机，不会发送任何数据。</string>
+</resources>

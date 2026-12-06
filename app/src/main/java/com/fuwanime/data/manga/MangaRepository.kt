@@ -59,6 +59,8 @@ class MangaRepository(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     /** Room-backed source links and chapter lists that survive a restart; null keeps everything in memory. */
     private val store: MangaCacheStore? = null,
+    /** Called once per source call (lookup, chapters, pages) with the source id; feeds the local "Status sumber" screen. */
+    private val onOutcome: suspend (sourceId: String, success: Boolean) -> Unit = { _, _ -> },
 ) {
     private val findFlight = Coalescer<String, Manga?>(scope)
     private val mergedFlight = Coalescer<String, List<MangaChapter>>(scope)
@@ -243,7 +245,7 @@ class MangaRepository(
                     LinkDecision.Search -> {
                         // Shared per source+title, so Detail and Reader do not each send their own lookup burst.
                         // null = timed out, Result failure = threw: neither is stored as "no match".
-                        val r = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { runSuspendCatching { findFlight.get("$prefix${manga.id}") { source.find(names) } } }
+                        val r = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { runSuspendCatching { findFlight.get("$prefix${manga.id}") { tracked(source.id) { source.find(names) } } } }
                         if (r == null || r.isFailure) threw.set(true)
                         val m = r?.getOrNull()
                         if (r != null && r.isSuccess) {
@@ -342,7 +344,7 @@ class MangaRepository(
     }
 
     private suspend fun loadChapters(id: String): List<MangaChapter> {
-        return sources.forId(id)?.chapters(id).orEmpty()
+        return sources.forId(id)?.let { s -> tracked(s.id) { s.chapters(id) } }.orEmpty()
     }
 
     /** Release feed (best-effort). Comix removed; returns cached/empty if unavailable. */
@@ -359,13 +361,20 @@ class MangaRepository(
         if (forceRefresh) loadPages(chapterId) else pagesFlight.get(chapterId) { loadPages(chapterId) }
 
     private suspend fun loadPages(chapterId: String): List<String> {
-        return sources.forId(chapterId)?.pages(chapterId).orEmpty()
+        return sources.forId(chapterId)?.let { s -> tracked(s.id) { s.pages(chapterId) } }.orEmpty()
     }
 
     /** Aggregated genre list from all anime/manga sources used by FuwaStream (deduped, cleaned). */
     suspend fun tags(): List<MangaTag> = mangaGenresFromAllSources()
         .filter { mature() || !isMatureAnimeGenre(it) }
         .map { name -> MangaTag(id = name, name = name, group = "genre") }
+
+    /** Runs a source call and reports success or failure; cancellation is rethrown and not reported. */
+    private suspend fun <T> tracked(sourceId: String, block: suspend () -> T): T {
+        val r = runSuspendCatching { block() }
+        runSuspendCatching { onOutcome(sourceId, r.isSuccess) }
+        return r.getOrThrow()
+    }
 
     private companion object {
         const val PAGE_SIZE = 30
