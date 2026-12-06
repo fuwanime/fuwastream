@@ -119,6 +119,8 @@ class BackupCodecTest {
         assertFalse(isBackedUpSetting("download_baseline_9"))
         assertFalse(isBackedUpSetting("backup_tree_uri"))
         assertFalse(isBackedUpSetting("bookmark_hint_shown"))
+        assertFalse(isBackedUpSetting("first_run_done"))
+        assertFalse(isBackedUpSetting("last_seen_version_code"))
     }
 
     @Test fun existingBackupIsOnlyOverwrittenAfterThisInstallAdoptedTheFolder() {

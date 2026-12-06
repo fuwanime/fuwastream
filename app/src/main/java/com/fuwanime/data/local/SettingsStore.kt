@@ -17,6 +17,8 @@ import com.fuwanime.data.OpMark
 import com.fuwanime.data.manga.LastOutcome
 import com.fuwanime.data.manga.decodeLastOutcomes
 import com.fuwanime.data.manga.encodeLastOutcomes
+import com.fuwanime.ui.legal.Onboarding
+import com.fuwanime.ui.legal.isExistingInstall
 import com.fuwanime.ui.library.FavoriteSort
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -101,6 +103,9 @@ internal object Keys {
     val homeLastOpenMs = longPreferencesKey("home_last_open_ms")
     /** Age confirmation is a consent record, kept when user data is wiped. */
     val ageConfirmed = booleanPreferencesKey("age_confirmed")
+    /** Install bookkeeping for onboarding; kept on wipe and never backed up (see isBackedUpSetting). */
+    val firstRunDone = booleanPreferencesKey("first_run_done")
+    val lastSeenVersionCode = intPreferencesKey("last_seen_version_code")
     val backgroundAudio = booleanPreferencesKey("background_audio")
     val videoResize = stringPreferencesKey("video_resize")
     val mangaTranslate = booleanPreferencesKey("manga_translate")
@@ -198,14 +203,33 @@ class SettingsStore(private val context: Context) {
 
     suspend fun confirmAge() = context.dataStore.edit { it[Keys.ageConfirmed] = true }
 
+    /** Null while a flag was never written. */
+    val onboarding: Flow<Onboarding> = context.dataStore.data.map { Onboarding(it[Keys.firstRunDone], it[Keys.lastSeenVersionCode]) }
+
+    /** An install that confirmed its age before this feature existed skips the first run. Run before the UI reads [onboarding]. */
+    suspend fun migrateExistingInstall() = context.dataStore.edit {
+        if (isExistingInstall(it[Keys.ageConfirmed] == true, it[Keys.firstRunDone], it[Keys.lastSeenVersionCode])) it[Keys.firstRunDone] = true
+    }
+
+    suspend fun completeFirstRun(versionCode: Int) = context.dataStore.edit {
+        it[Keys.firstRunDone] = true
+        it[Keys.lastSeenVersionCode] = versionCode
+    }
+
+    suspend fun setLastSeenVersionCode(code: Int) = context.dataStore.edit { it[Keys.lastSeenVersionCode] = code }
+
     /**
      * Deletes every user-created preference (theme, qualities, OP marks, update bookkeeping).
-     * The age confirmation is kept so the gate does not reappear after a data wipe.
+     * The age confirmation and the onboarding flags are kept so neither the gate nor the first run reappears after a wipe.
      */
     suspend fun clearUserData() = context.dataStore.edit { prefs ->
         val age = prefs[Keys.ageConfirmed]
+        val firstRun = prefs[Keys.firstRunDone]
+        val lastSeen = prefs[Keys.lastSeenVersionCode]
         prefs.clear()
         if (age != null) prefs[Keys.ageConfirmed] = age
+        if (firstRun != null) prefs[Keys.firstRunDone] = firstRun
+        if (lastSeen != null) prefs[Keys.lastSeenVersionCode] = lastSeen
     }
 
 

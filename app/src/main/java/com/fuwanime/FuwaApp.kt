@@ -87,6 +87,9 @@ class AppContainer(private val app: Application) {
     /** First step of "Hapus semua data": stops jobs that would write data back. */
     suspend fun cancelDataJobs() = com.fuwanime.data.cancelDataJobs(app)
 
+    fun apiCacheBytes(): Long = runCatching { (apiCache?.size() ?: 0L) + (mangaHttpCache?.size() ?: 0L) }.getOrDefault(0L)
+    fun clearApiCaches() { runCatching { apiCache?.evictAll() }; runCatching { mangaHttpCache?.evictAll() } }
+
     /** Last step of "Hapus semua data": database, credential files, caches, WebView data and folder grants. */
     suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache, mangaHttpCache, readerImageLoader)
 

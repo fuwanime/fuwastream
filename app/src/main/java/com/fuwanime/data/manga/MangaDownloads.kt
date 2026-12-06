@@ -2,6 +2,7 @@ package com.fuwanime.data.manga
 
 import android.content.Context
 import com.fuwanime.data.cleanFileName
+import com.fuwanime.data.isUserPickedDocument
 import com.fuwanime.data.subFolder
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -198,6 +199,15 @@ class MangaDownloadRepository(private val context: Context, private val dao: Man
         withContext(Dispatchers.IO) {
             File(root(), "manga").deleteRecursively()
             rows.mapNotNull { it.fileUri }.forEach(::deleteDocument)
+        }
+    }
+
+    /** Like [clearAll] but keeps CBZ files in the user's picked folder (storage screen). */
+    suspend fun clearAppFolder() = withContext(Dispatchers.IO) {
+        dao.all().filterNot { isUserPickedDocument(it.fileUri) }.forEach { r ->
+            dao.delete(r.chapterId)
+            chapterDir(root(), r.mangaId, r.chapterId).deleteRecursively()
+            r.fileUri?.let(::deleteDocument)
         }
     }
 
