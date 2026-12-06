@@ -56,6 +56,7 @@ class SourceHealthLiveTest {
                         code = r.code, bodyLength = body.length,
                         challenge = "Just a moment" in body || r.header("cf-mitigated") != null,
                         crossHostRedirect = r.request.url.host != req.url.host,
+                        json = r.header("Content-Type")?.contains("json") == true,
                     )
                 }
             } catch (e: java.io.IOException) {
@@ -71,7 +72,7 @@ class SourceHealthLiveTest {
         var failure: Exception? = null
         val list = try { runBlocking { block() } } catch (e: Exception) { failure = e; emptyList() }
         val health = classifyHealth(last, failure, emptyResult = list.isEmpty())
-        out += Triple(name, health, failure?.let { "${it::class.simpleName}: ${it.message}" } ?: "${list.size} items, http ${last?.code}")
+        out += Triple(name, health, sanitizeDetail(failure?.let { "${it::class.simpleName}: ${it.message}" } ?: "${list.size} items, http ${last?.code}"))
         return list.takeIf { health == Health.OK }
     }
 
@@ -82,7 +83,7 @@ class SourceHealthLiveTest {
         chapterIds?.let { step("pages", log) { pages(it.first()) } }
         val bad = log.last()
         return JSONObject().put("id", id).put("status", bad.second.name.lowercase())
-            .put("step", bad.first).put("detail", bad.third.take(300))
+            .put("step", bad.first).put("detail", bad.third)
     }
 
     @Test fun liveSources() {

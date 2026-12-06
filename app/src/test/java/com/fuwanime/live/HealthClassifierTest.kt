@@ -26,6 +26,16 @@ class HealthClassifierTest {
     @Test fun shortOkBodyIsBlocked() =
         assertEquals(Health.BLOCKED, classifyHealth(HttpProbe(200, 100), null, emptyResult = true))
 
+    @Test fun emptyJsonAnswerIsBrokenNotBlocked() =
+        assertEquals(Health.BROKEN, classifyHealth(HttpProbe(200, 25, json = true), null, emptyResult = true))
+
+    @Test fun detailIsOneShortInertLine() {
+        val out = sanitizeDetail("bad\r\n@alice `x` a|b " + "z".repeat(500))
+        assertEquals(false, out.any { it in "\r\n@`|" })
+        assertEquals(true, out.length <= 200)
+        assertEquals("", sanitizeDetail(null))
+    }
+
     @Test fun crossHostRedirectWithEmptyBodyIsBlocked() =
         assertEquals(Health.BLOCKED, classifyHealth(HttpProbe(200, 0, crossHostRedirect = true), null, emptyResult = true))
 

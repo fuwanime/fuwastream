@@ -10,7 +10,13 @@ data class HttpProbe(
     val challenge: Boolean = false,
     /** Final URL is on another host than the request. */
     val crossHostRedirect: Boolean = false,
+    /** Content-Type is JSON: a tiny body is then a real (empty) answer, not a bot wall. */
+    val json: Boolean = false,
 )
+
+/** One short plain line for result.json, issue bodies and the step summary (site-controlled text). */
+fun sanitizeDetail(raw: String?): String =
+    (raw ?: "").replace(Regex("[\\r\\n`@|]"), " ").replace(Regex("\\s+"), " ").trim().take(200)
 
 /**
  * Pure verdict for one source step. blocked = a bot wall we cannot judge from CI (never an issue);
@@ -20,7 +26,7 @@ fun classifyHealth(probe: HttpProbe?, failure: Throwable?, emptyResult: Boolean)
     if (failure == null && !emptyResult) return Health.OK
     if (probe == null) return if (failure != null) Health.ERROR else Health.BROKEN
     val blocked = probe.challenge || probe.code in setOf(403, 429, 503) ||
-        (probe.code == 200 && probe.bodyLength < 300) ||
+        (probe.code == 200 && !probe.json && probe.bodyLength < 300) ||
         (probe.crossHostRedirect && probe.bodyLength == 0)
     return when {
         blocked -> Health.BLOCKED
