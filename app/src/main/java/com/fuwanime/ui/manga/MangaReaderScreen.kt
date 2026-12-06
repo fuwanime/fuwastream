@@ -776,9 +776,10 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 val stepState = rememberUpdatedState(step)
                 val tapLayoutState = rememberUpdatedState(tapLayout)
                 val modeState = rememberUpdatedState(readerMode)
-                val volumeState = rememberUpdatedState(volumeKeys && !settingsOpen && !pickerOpen)
-                DisposableEffect(Unit) {
-                    ReaderKeys.handler = { up -> if (volumeState.value) stepState.value(volumeAction(up, modeState.value)) }
+                // Registered only while the option is on and no sheet is open: a non-null handler swallows the volume keys.
+                val volumeActive = volumeKeys && !settingsOpen && !pickerOpen
+                DisposableEffect(volumeActive) {
+                    if (volumeActive) ReaderKeys.handler = { up -> stepState.value(volumeAction(up, modeState.value)) }
                     onDispose { ReaderKeys.handler = null }
                 }
 
