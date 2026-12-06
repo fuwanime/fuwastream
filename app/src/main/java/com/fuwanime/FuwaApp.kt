@@ -124,8 +124,8 @@ class AppContainer(private val app: Application) {
         // Animekompi's /api/episodes/stream proxy refuses requests that do not look like they come from its own page.
         addInterceptor { chain ->
             val req = chain.request()
+            val ak = akBase()
             chain.proceed(
-                val ak = akBase()
                 if (req.url.host.endsWith("animekompi.sbs") || req.url.host == ak.toHttpUrl().host) {
                     req.newBuilder()
                         .header("Referer", "$ak/")
