@@ -30,7 +30,7 @@ class QrTransferTest {
     private fun emptyFile() = BackupFile(createdAt = 1, favorites = emptyList(), history = emptyList(), watchDaily = emptyList(), searches = emptyList(), settings = emptyList())
 
     @Test fun qrExportDropsCountedItemsButKeepsTheRest() {
-        val file = emptyFile().copy(novelProgress = listOf(NovelProgressEntity("n", "N", 1, 1)), countedItems = listOf(CountedEntity("a")))
+        val file = emptyFile().copy(novelProgress = listOf(NovelProgressEntity("n", "N", chapterNumber = 1, updatedAt = 1)), countedItems = listOf(CountedEntity("a")))
         val out = qrExportFile(file)!!
         assertEquals(emptyList<CountedEntity>(), out.countedItems)
         assertEquals(file.novelProgress, out.novelProgress)
