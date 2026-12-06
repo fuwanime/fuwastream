@@ -141,7 +141,7 @@ class SettingsViewModel(
     private val mangaDownloads: MangaDownloadRepository,
     val backup: BackupRepository,
     private val refreshHomeSurfaces: () -> Unit = {},
-    private val cancelJobs: () -> Unit = {},
+    private val cancelJobs: suspend () -> Unit = {},
     private val wipeLocalState: suspend () -> Unit = {},
 ) : ViewModel() {
     val backupPrefs: StateFlow<BackupPrefs?> = store.backup.stateIn(viewModelScope, SharingStarted.Eagerly, null)

@@ -76,7 +76,7 @@ class AppContainer(private val app: Application) {
     private val database = FuwaDatabase.create(app)
 
     /** First step of "Hapus semua data": stops jobs that would write data back. */
-    fun cancelDataJobs() = com.fuwanime.data.cancelDataJobs(app)
+    suspend fun cancelDataJobs() = com.fuwanime.data.cancelDataJobs(app)
 
     /** Last step of "Hapus semua data": database, credential files, caches, WebView data and folder grants. */
     suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache)

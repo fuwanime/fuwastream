@@ -51,7 +51,7 @@ menggagalkan build jika kode menyebut domain yang tidak ada di tabel itu.
 | `akunlama.com` | OkHttp (kotak masuk email sekali pakai untuk akun otomatis) | Nama kotak masuk, isi email verifikasi |
 | Proxy HTTP publik (daftar IP:port di kode) | OkHttp (pembuatan akun dan panggilan MangaTranslate) | IP, host tujuan, waktu (bukan isi HTTPS) |
 | `github.com`, `api.github.com`, `githubusercontent.com` | UpdateRepository, AppInstaller | IP, User-Agent, path repositori |
-| `youtube.com`, `youtube-nocookie.com`, `google.com`, `gstatic.com`, `googlevideo.com`, `ytimg.com`, `dailymotion.com`, `dm.com` | Pemutar trailer (WebView dan resolver stream) | IP, User-Agent, cookie/local storage WebView |
+| `youtube.com`, `youtube-nocookie.com`, `google.com`, `gstatic.com`, `googlevideo.com`, `ytimg.com`, `dailymotion.com`, `dmcdn.net`, `youtu.be` | Pemutar trailer (WebView dan resolver stream) | IP, User-Agent, cookie/local storage WebView |
 | Host video pihak ketiga | ExoPlayer / DownloadManager | IP, User-Agent, permintaan byte-range |
 
 Tidak ada endpoint milik pengembang. Tidak ada telemetri. `usesCleartextTraffic` aktif (hop proxy HTTP
