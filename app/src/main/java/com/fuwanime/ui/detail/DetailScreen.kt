@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.Manifest
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.fuwanime.R
@@ -496,7 +500,16 @@ private fun DetailScreen(
                     }
                 }
                 state.meta?.let { meta ->
-                    item(key = "meta") { MetaRow(meta, Modifier.navEnter(170).padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
+                    item(key = "meta") {
+                        val pinned by vm.pinned.collectAsStateWithLifecycle()
+                        val context = LocalContext.current
+                        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.togglePin(context) }
+                        MetaRow(meta, pinned, {
+                            if (!pinned && notificationAccess(context) == NotificationAccess.PERMISSION_MISSING && Build.VERSION.SDK_INT >= 33) {
+                                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else vm.togglePin(context)
+                        }, Modifier.navEnter(170).padding(start = 20.dp, end = 20.dp, top = 12.dp))
+                    }
                 }
                 item(key = "synopsis") { Box(Modifier.navEnter(180)) { Synopsis(anime.synopsis) } }
                 item(key = "info") { Box(Modifier.navEnter(200)) { InfoGrid(anime, state.meta) } }
@@ -772,7 +785,7 @@ private fun Header(anime: Anime?, origin: String?, entryKey: String, linkBackdro
 
 /** Score, next-episode countdown and AniList tags; nothing here is interactive. */
 @Composable
-private fun MetaRow(meta: AnimeMeta, modifier: Modifier) {
+private fun MetaRow(meta: AnimeMeta, pinned: Boolean, onTogglePin: () -> Unit, modifier: Modifier) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(60_000)
@@ -783,8 +796,23 @@ private fun MetaRow(meta: AnimeMeta, modifier: Modifier) {
         scoreLabel(meta.score),
         meta.nextAiringAt?.takeIf { it > now }?.let { at -> meta.nextEpisode?.let { airingLabel(LocalContext.current.resources, it, at, now) } },
     ) + meta.tags
-    if (chips.isEmpty()) return
+    val canPin = meta.nextEpisode != null && meta.nextAiringAt?.let { it > now } == true
+    if (chips.isEmpty() && !canPin) return
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (canPin) {
+            Surface(
+                onClick = onTogglePin,
+                shape = RoundedCornerShape(50),
+                color = if (pinned) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = if (pinned) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                Text(
+                    stringResource(if (pinned) R.string.unpin_airing else R.string.pin_airing_action),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
         chips.forEach { text ->
             Surface(
                 shape = RoundedCornerShape(50),

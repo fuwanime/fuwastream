@@ -113,6 +113,7 @@ class BackupCodecTest {
         assertFalse(isBackedUpSetting("update_last_check_ms"))
         assertFalse(isBackedUpSetting("update_dismissed_tag"))
         assertFalse(isBackedUpSetting("home_last_open_ms"))
+        assertFalse(isBackedUpSetting("pin_airing"))
         assertFalse(isBackedUpSetting("notify_baseline_9"))
         assertFalse(isBackedUpSetting("notify_release_9"))
         assertFalse(isBackedUpSetting("notify_manga_9"))
