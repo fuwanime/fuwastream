@@ -51,6 +51,17 @@ class NextPrefetchTest {
         assertFalse(loserFinished)
     }
 
+    @Test fun aLoserStuckInBlockingIoDoesNotHoldTheWinner() = runTest {
+        val start = System.nanoTime()
+        val r = firstSuccess<String>(
+            12_000,
+            { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Thread.sleep(2_000) }; "slow" },
+            { "fast" },
+        )
+        assertEquals("fast", r)
+        assertTrue((System.nanoTime() - start) / 1_000_000 < 1_000)
+    }
+
     @Test fun tieGoesToEarlierBranch() = runTest {
         assertEquals("kr", firstSuccess<String>(12_000, { delay(10); "kr" }, { delay(10); "ak" }))
     }

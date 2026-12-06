@@ -1,13 +1,15 @@
 package com.fuwanime.ui.player
 
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelChildren
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.selects.select
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
-import kotlin.coroutines.coroutineContext
 
 const val PRERESOLVE_REMAINING_MS = 90_000L
 const val PRERESOLVE_MIN_PROGRESS = 0.85f
@@ -31,19 +33,17 @@ class PreResolved<T>(val key: String, val value: T, val atMs: Long) {
  * Runs all [branches] at once and returns the first non-null result (ties go to the earlier branch),
  * cancelling the rest. Branches that throw or return null are ignored; null after [timeoutMs] or when none succeed.
  */
-suspend fun <T : Any> firstSuccess(timeoutMs: Long, vararg branches: suspend () -> T?): T? = withTimeoutOrNull(timeoutMs) {
-    coroutineScope {
-        val pending: MutableList<Deferred<T?>> = branches.map { b ->
-            async { try { b() } catch (e: CancellationException) { throw e } catch (e: Exception) { null } }
-        }.toMutableList()
-        while (pending.isNotEmpty()) {
-            val (done, value) = select<Pair<Deferred<T?>, T?>> { pending.forEach { d -> d.onAwait { d to it } } }
-            if (value != null) {
-                coroutineContext.cancelChildren()
-                return@coroutineScope value
-            }
-            pending.remove(done)
+suspend fun <T : Any> firstSuccess(timeoutMs: Long, vararg branches: suspend () -> T?): T? {
+    if (branches.isEmpty()) return null
+    val result = CompletableDeferred<T?>()
+    val left = AtomicInteger(branches.size)
+    // Detached scope: a loser stuck in a blocking execute() ignores cancellation, and joining it would break the cap.
+    val scope = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
+    branches.forEach { b ->
+        scope.launch {
+            val v = try { b() } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
+            if (v != null) result.complete(v) else if (left.decrementAndGet() == 0) result.complete(null)
         }
-        null
     }
+    return try { withTimeoutOrNull(timeoutMs) { result.await() } } finally { scope.cancel() }
 }
