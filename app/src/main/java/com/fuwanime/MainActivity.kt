@@ -70,7 +70,10 @@ class MainActivity : ComponentActivity() {
         val onboardingFlow = store.onboarding
         // Existing installs are marked before the first frame reads the flags, so they never see the first run.
         val migrated = mutableStateOf(false)
-        lifecycleScope.launch { store.migrateExistingInstall(); migrated.value = true }
+        lifecycleScope.launch {
+            runCatching { store.migrateExistingInstall() } // a failed write must not leave the screen blank
+            migrated.value = true
+        }
 
         setContent {
             val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = null)

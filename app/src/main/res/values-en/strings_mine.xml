@@ -285,7 +285,7 @@
     <string name="firstrun_next">Next</string>
     <string name="firstrun_done">Done</string>
     <string name="whats_new_title">What is new in %1$s</string>
-    <string name="whats_new_body_2_16">• A three-step welcome the first time you open the app\n• A Storage screen to see and clear downloads and caches\n• This What is new screen, also in Settings</string>
+    <string name="whats_new_body_2_16">• A three-step welcome the first time you open the app\n• A Storage screen to see and clear downloads and caches\n• This What is new screen, also in Settings\n• New, easier-to-read player controls\n• A floating toolbar in the manga reader\n• A Watch button with a quick menu on anime details\n• Smoother back animations and a Reduce transparency option</string>
     <string name="mine_whats_new">What is new</string>
     <string name="mine_whats_new_desc">Changes in this version</string>
     <string name="storage_title">Storage</string>

@@ -31,13 +31,21 @@ class OnboardingStoreTest {
         assertEquals(com.fuwanime.data.local.ThemeMode.SYSTEM, s.settings.first().themeMode)
     }
 
-    @Test fun existingInstallIsMigratedButFreshInstallIsNot() = runBlocking {
+    @Test fun anInstallThatConfirmedAgeBeforeTheUpdateIsMigrated() = runBlocking {
+        val upgrader = store()
+        upgrader.confirmAge()
+        upgrader.migrateExistingInstall()
+        assertEquals(Onboarding(true, null), upgrader.onboarding.first())
+    }
+
+    @Test fun aFreshInstallStaysInFirstRunEvenAfterAProcessDeath() = runBlocking {
         val fresh = store()
         fresh.migrateExistingInstall()
-        assertEquals(Onboarding(null, null), fresh.onboarding.first())
+        assertEquals(Onboarding(false, null), fresh.onboarding.first())
 
+        // Age confirmed, then the process dies mid first run; the next launch migrates again.
         fresh.confirmAge()
         fresh.migrateExistingInstall()
-        assertEquals(Onboarding(true, null), fresh.onboarding.first())
+        assertEquals(Onboarding(false, null), fresh.onboarding.first())
     }
 }

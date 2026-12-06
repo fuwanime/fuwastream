@@ -279,7 +279,7 @@
     <string name="firstrun_next">下一步</string>
     <string name="firstrun_done">完成</string>
     <string name="whats_new_title">%1$s 新内容</string>
-    <string name="whats_new_body_2_16">• 首次打开应用时的三步引导\n• 可查看并清除下载和缓存的存储页面\n• 本「新内容」页面，设置中也可查看</string>
+    <string name="whats_new_body_2_16">• 首次打开应用时的三步引导\n• 可查看并清除下载和缓存的存储页面\n• 本「新内容」页面，设置中也可查看\n• 更易阅读的全新播放器控件\n• 漫画阅读器中的悬浮工具栏\n• 动画详情页带快捷菜单的观看按钮\n• 更流畅的返回动画和「降低透明度」选项</string>
     <string name="mine_whats_new">新内容</string>
     <string name="mine_whats_new_desc">此版本的更新</string>
     <string name="storage_title">存储</string>

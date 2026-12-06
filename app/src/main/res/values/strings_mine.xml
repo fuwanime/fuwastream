@@ -279,7 +279,7 @@
     <string name="firstrun_next">Lanjut</string>
     <string name="firstrun_done">Selesai</string>
     <string name="whats_new_title">Yang baru di %1$s</string>
-    <string name="whats_new_body_2_16">• Pengenalan tiga langkah saat pertama kali membuka aplikasi\n• Layar Penyimpanan untuk melihat dan menghapus unduhan serta cache\n• Layar Yang baru ini, juga ada di Pengaturan</string>
+    <string name="whats_new_body_2_16">• Pengenalan tiga langkah saat pertama kali membuka aplikasi\n• Layar Penyimpanan untuk melihat dan menghapus unduhan serta cache\n• Layar Yang baru ini, juga ada di Pengaturan\n• Kontrol player baru yang lebih mudah dibaca\n• Toolbar mengambang di pembaca manga\n• Tombol Tonton dengan menu cepat di detail anime\n• Animasi kembali yang lebih halus dan pilihan Kurangi transparansi</string>
     <string name="mine_whats_new">Yang baru</string>
     <string name="mine_whats_new_desc">Perubahan di versi ini</string>
     <string name="storage_title">Penyimpanan</string>

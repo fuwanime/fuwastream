@@ -206,9 +206,14 @@ class SettingsStore(private val context: Context) {
     /** Null while a flag was never written. */
     val onboarding: Flow<Onboarding> = context.dataStore.data.map { Onboarding(it[Keys.firstRunDone], it[Keys.lastSeenVersionCode]) }
 
-    /** An install that confirmed its age before this feature existed skips the first run. Run before the UI reads [onboarding]. */
+    /**
+     * An install that confirmed its age before this feature existed skips the first run. Run before the UI reads [onboarding].
+     * Any other install gets an explicit false, so a process death mid first run is not mistaken for an upgrade next launch.
+     */
     suspend fun migrateExistingInstall() = context.dataStore.edit {
-        if (isExistingInstall(it[Keys.ageConfirmed] == true, it[Keys.firstRunDone], it[Keys.lastSeenVersionCode])) it[Keys.firstRunDone] = true
+        if (it[Keys.firstRunDone] == null) {
+            it[Keys.firstRunDone] = isExistingInstall(it[Keys.ageConfirmed] == true, null, it[Keys.lastSeenVersionCode])
+        }
     }
 
     suspend fun completeFirstRun(versionCode: Int) = context.dataStore.edit {
