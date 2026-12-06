@@ -56,7 +56,7 @@ class DataWipeTest {
         db.close()
     }
 
-    @Test fun wipeLocalStateClearsTheReaderPageCaches() = runBlocking {
+    @Test fun wipeLocalStateClearsTheReaderPageCaches() = runBlocking<Unit> {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(ctx, FuwaDatabase::class.java).allowMainThreadQueries().build()
         val dir = createTempDirectory("reader").toFile()
