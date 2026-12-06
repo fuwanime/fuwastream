@@ -42,6 +42,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.fuwanime.R
 
+// The slider runs 0..1 (the SliderState default range); steps keep it on whole pages.
+private fun fraction(page: Int, pageCount: Int): Float =
+    if (pageCount <= 1) 0f else sliderValueForPage(page, pageCount) / (pageCount - 1)
+
 /** Bottom floating toolbar: previous chapter, page slider, next chapter, settings. */
 @Composable
 fun ReaderToolbar(
@@ -59,21 +63,20 @@ fun ReaderToolbar(
 ) {
     val sliderState = remember(pageCount) {
         SliderState(
-            value = sliderValueForPage(page, pageCount),
+            value = fraction(page, pageCount),
             steps = (pageCount - 2).coerceAtLeast(0),
-            valueRange = 0f..(pageCount - 1).coerceAtLeast(1).toFloat(),
         )
     }
     val interaction = remember { MutableInteractionSource() }
     val dragged by interaction.collectIsDraggedAsState()
-    sliderState.onValueChange = {
-        sliderState.value = it
+    val onChange = { v: Float ->
+        sliderState.value = v
         onInteract()
-        onPage(pageFromSlider(it, pageCount))
+        onPage(pageFromSlider(v * (pageCount - 1), pageCount))
     }
     // Follow the pager/list unless the finger is on the thumb.
     LaunchedEffect(page, pageCount, dragged) {
-        if (!dragged) sliderState.value = sliderValueForPage(page, pageCount)
+        if (!dragged) sliderState.value = fraction(page, pageCount)
     }
     val pageCd = stringResource(R.string.manga_reader_slider_cd)
     HorizontalFloatingToolbar(expanded = true, modifier = modifier.widthIn(max = 480.dp)) {
@@ -84,6 +87,7 @@ fun ReaderToolbar(
             CompositionLocalProvider(LocalLayoutDirection provides if (reversed) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 Slider(
                     state = sliderState,
+                    onValueChange = onChange,
                     interactionSource = interaction,
                     modifier = Modifier.width(140.dp).semantics { contentDescription = pageCd },
                 )
