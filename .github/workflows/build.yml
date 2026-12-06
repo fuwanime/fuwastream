@@ -121,6 +121,10 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle testDebugUnitTest assembleRelease --stacktrace
 
+      - name: Room schema drift guard
+        # KSP rewrites app/schemas on every build; any change means an entity changed without a committed schema.
+        run: test -z "$(git status --porcelain -- app/schemas)" || { git status --short app/schemas; git diff app/schemas | head -60; exit 1; }
+
       - name: Verify release signing certificate
         # Forks sign with their own keystore; the pin guards the upstream key only.
         if: env.HAS_SIGNING == 'true' && github.repository == 'fuwanime/fuwastream'

@@ -131,6 +131,7 @@ The application does not use Dagger or Hilt. All dependencies live as singletons
 - **Language Policy**:
   - Conversational replies: Match user's language (Indonesian or English).
   - Code, identifiers, comments, tests, and commit messages: **English only**.
+- **Room**: bump `version` and commit the new `app/schemas/com.fuwanime.data.local.FuwaDatabase/N.json` with every migration.
 - **Compose Rules**:
   - Use Material 3 (`androidx.compose.material3`).
   - Mark immutable data classes with `@Immutable`.

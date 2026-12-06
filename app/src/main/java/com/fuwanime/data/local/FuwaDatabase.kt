@@ -189,7 +189,7 @@ interface DownloadDao {
 @Database(
     entities = [FavoriteEntity::class, WatchHistoryEntity::class, SearchHistoryEntity::class, DownloadEntity::class, WatchDailyEntity::class, AnimeLinkEntity::class, MangaFavoriteEntity::class, MangaHistoryEntity::class, MangaDownloadEntity::class, ContentPreferenceEntity::class, SourceStatEntity::class, ProfileEntity::class, QuestEntity::class, CountedEntity::class, BorderEntity::class, CollectionListEntity::class, CollectionItemEntity::class, SavedSearchFilterEntity::class, PlaybackBookmarkEntity::class, NovelProgressEntity::class, MangaSourceLinkEntity::class, MangaChapterCacheEntity::class],
     version = 16,
-    exportSchema = false,
+    exportSchema = true,
 )
 abstract class FuwaDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDao
@@ -283,7 +283,7 @@ abstract class FuwaDatabase : RoomDatabase() {
         }
 
         /** v2 adds offline downloads; existing favourites and history are kept. */
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `downloads` (`episodeId` TEXT NOT NULL, `animeId` TEXT NOT NULL, " +
@@ -297,7 +297,7 @@ abstract class FuwaDatabase : RoomDatabase() {
         }
 
         /** v3 adds daily watch time for statistics; nothing existing changes. */
-        private val MIGRATION_2_3 = object : Migration(2, 3) {
+        internal val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `watch_daily` (`day` INTEGER NOT NULL, `watchedMs` INTEGER NOT NULL, PRIMARY KEY(`day`))",
@@ -428,7 +428,7 @@ abstract class FuwaDatabase : RoomDatabase() {
             }
 
         /** v5 adds manga favourites and reading history; nothing existing changes. */
-        private val MIGRATION_4_5 = object : Migration(4, 5) {
+        internal val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS `manga_favorite` (`mangaId` TEXT NOT NULL, `title` TEXT NOT NULL, `coverUrl` TEXT, `addedAt` INTEGER NOT NULL, PRIMARY KEY(`mangaId`))")
                 db.execSQL(
