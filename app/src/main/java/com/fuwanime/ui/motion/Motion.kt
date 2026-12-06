@@ -16,6 +16,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import com.fuwanime.ui.components.LocalBlurEnabled
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -157,6 +158,7 @@ fun rememberSharedKey(key: String?): SharedTransitionScope.SharedContentState? {
 fun Modifier.revealWhenLanded(state: SharedTransitionScope.SharedContentState?): Modifier = composed {
     val shared = LocalSharedScope.current
     if (state == null || shared == null) return@composed Modifier
+    val blur = LocalBlurEnabled.current
     val flying = shared.isTransitionActive && state.isMatchFound
     val shown = animateFloatAsState(
         if (flying) 0f else 1f,
@@ -165,7 +167,7 @@ fun Modifier.revealWhenLanded(state: SharedTransitionScope.SharedContentState?):
     )
     Modifier.graphicsLayer {
         alpha = shown.value
-        val radius = (1f - shown.value) * 6.dp.toPx()
+        val radius = if (blur) (1f - shown.value) * 6.dp.toPx() else 0f
         // Blur only shows on API 31+; older devices get the plain fade.
         renderEffect = if (radius > 0f) BlurEffect(radius, radius, TileMode.Decal) else null
     }

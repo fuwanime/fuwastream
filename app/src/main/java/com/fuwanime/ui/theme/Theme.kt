@@ -18,6 +18,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.remember
+import android.app.ActivityManager
+import android.content.Context
+import com.fuwanime.ui.components.LocalBlurEnabled
+import com.fuwanime.ui.components.blurEnabled
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -178,7 +183,10 @@ fun FuwaTheme(settings: AppSettings = AppSettings(), content: @Composable () -> 
     }
     val scheme = if (dark && settings.amoledBlack) base.toAmoled() else base
 
-    CompositionLocalProvider(LocalFuwaDark provides dark) {
+    val lowRam = remember(context) { (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice }
+    val blur = blurEnabled(settings.reduceTransparency, lowRam, Build.VERSION.SDK_INT)
+
+    CompositionLocalProvider(LocalFuwaDark provides dark, LocalBlurEnabled provides blur) {
         // MaterialExpressiveTheme defaults to MotionScheme.expressive(), which gives every
         // component the expressive spring, emphasized type and expressive component metrics.
         MaterialExpressiveTheme(

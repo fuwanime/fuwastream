@@ -84,6 +84,8 @@
     <string name="mine_dynamic_color_desc">Follow the wallpaper colors (Material You)</string>
     <string name="mine_amoled">True black (AMOLED)</string>
     <string name="mine_amoled_desc">Pure black background in dark mode, saves battery</string>
+    <string name="mine_reduce_transparency">Reduce transparency</string>
+    <string name="mine_reduce_transparency_desc">Turn off the frosted-glass blur on top bars. Applied automatically on low-memory phones.</string>
     <string name="mine_default_quality">Default quality</string>
     <string name="mine_quality_mode">Quality mode</string>
     <string name="mine_quality_auto">Auto</string>

@@ -84,6 +84,8 @@
     <string name="mine_dynamic_color_desc">Ikuti warna wallpaper (Material You)</string>
     <string name="mine_amoled">Hitam pekat (AMOLED)</string>
     <string name="mine_amoled_desc">Latar hitam murni saat mode gelap, hemat baterai</string>
+    <string name="mine_reduce_transparency">Kurangi transparansi</string>
+    <string name="mine_reduce_transparency_desc">Matikan efek kaca buram pada bilah atas. Otomatis aktif di HP dengan RAM kecil.</string>
     <string name="mine_default_quality">Kualitas default</string>
     <string name="mine_quality_mode">Mode kualitas</string>
     <string name="mine_quality_auto">Otomatis</string>

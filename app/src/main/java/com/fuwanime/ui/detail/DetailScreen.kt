@@ -32,7 +32,7 @@ import com.fuwanime.util.loadBitmap
 import com.fuwanime.ui.components.readableWidth
 import com.fuwanime.ui.components.frostedStyle
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.hazeEffect
+import com.fuwanime.ui.components.frosted
 import dev.chrisbanes.haze.HazeState
 import androidx.palette.graphics.Palette
 import androidx.compose.animation.AnimatedVisibility
@@ -1116,7 +1116,7 @@ private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, haze
         Modifier
             .fillMaxWidth()
             // Frosted once the header has scrolled away; the content stays faintly visible behind it.
-            .then(if (solid) Modifier.hazeEffect(hazeState, frostedStyle()) else Modifier)
+            .then(if (solid) Modifier.frosted(hazeState) else Modifier)
             .statusBarsPadding()
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

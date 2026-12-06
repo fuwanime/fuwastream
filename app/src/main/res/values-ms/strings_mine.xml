@@ -84,6 +84,8 @@
     <string name="mine_dynamic_color_desc">Ikut warna kertas dinding (Material You)</string>
     <string name="mine_amoled">Hitam pekat (AMOLED)</string>
     <string name="mine_amoled_desc">Latar hitam tulen dalam mod gelap, jimat bateri</string>
+    <string name="mine_reduce_transparency">Kurangkan ketelusan</string>
+    <string name="mine_reduce_transparency_desc">Matikan kesan kaca kabur pada bar atas. Aktif automatik pada telefon RAM rendah.</string>
     <string name="mine_default_quality">Kualiti lalai</string>
     <string name="mine_quality_mode">Mod kualiti</string>
     <string name="mine_quality_auto">Auto</string>

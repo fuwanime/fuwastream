@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import com.fuwanime.ui.components.readableWidth
 import com.fuwanime.ui.components.frostedStyle
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.hazeEffect
+import com.fuwanime.ui.components.frosted
 import dev.chrisbanes.haze.HazeState
 import android.content.Context
 import android.content.Intent
@@ -159,7 +159,7 @@ fun StatsRoute(onBack: () -> Unit, onExplore: () -> Unit) {
                 scrollBehavior = scrollBehavior,
                 // Transparent so the frosted layer shows the list scrolling underneath.
                 colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-                modifier = Modifier.hazeEffect(hazeState, frostedStyle()),
+                modifier = Modifier.frosted(hazeState),
             )
         },
         snackbarHost = { FuwaSnackbarHost(snackbar) },
