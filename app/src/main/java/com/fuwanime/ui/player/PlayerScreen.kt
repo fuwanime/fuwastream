@@ -93,7 +93,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -1743,7 +1742,7 @@ private fun PlayerSettingsSheet(
                 SheetTitle(stringResource(R.string.watch_speed))
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(Speeds) { sp ->
-                        FilledTonalToggleButton(checked = sp == speed, onCheckedChange = { onSpeed(sp) }, shapes = ToggleButtonDefaults.shapes()) { Text(speedLabel(sp)) }
+                        FilledTonalToggleButton(checked = sp == speed, onCheckedChange = { onSpeed(sp) }) { Text(speedLabel(sp)) }
                     }
                 }
             }
