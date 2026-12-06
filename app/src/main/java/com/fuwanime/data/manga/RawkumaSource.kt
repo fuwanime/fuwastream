@@ -1,5 +1,6 @@
 package com.fuwanime.data.manga
 
+import com.fuwanime.util.runSuspendCatching
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -30,7 +31,7 @@ class RawkumaSource(
     @Volatile private var searchNonceAt = 0L
 
     private suspend fun get(url: String, referer: String = "$base/"): String? = withContext(Dispatchers.IO) {
-        runCatching {
+        runSuspendCatching {
             val req = Request.Builder().url(url)
                 .header("User-Agent", UA)
                 .header("Referer", referer)
@@ -45,7 +46,7 @@ class RawkumaSource(
     }
 
     private suspend fun post(url: String, form: Map<String, String>): String? = withContext(Dispatchers.IO) {
-        runCatching {
+        runSuspendCatching {
             val body = FormBody.Builder().apply { form.forEach { (k, v) -> add(k, v) } }.build()
             val req = Request.Builder().url(url)
                 .post(body)
@@ -83,14 +84,14 @@ class RawkumaSource(
 
     suspend fun find(names: List<String>): Manga? {
         for (name in names.filter { it.isNotBlank() }.distinct().take(4)) {
-            val hit = runCatching { search(name) }.getOrNull()
+            val hit = runSuspendCatching { search(name) }.getOrNull()
                 ?.firstOrNull { sameTitle(name, it.title, it.altTitles) }
             if (hit != null) return hit
         }
         for (name in names.filter { it.isNotBlank() }.distinct().take(2)) {
             val slug = slugify(name)
             if (slug.isBlank()) continue
-            val m = runCatching { detail(idFor(slug)) }.getOrNull()
+            val m = runSuspendCatching { detail(idFor(slug)) }.getOrNull()
             if (m != null && sameTitle(name, m.title, m.altTitles)) return m
         }
         return null
@@ -281,7 +282,7 @@ class RawkumaSource(
     private fun bookJsonLd(html: String): Map<String, Any?>? {
         val scripts = Regex("""(?s)<script type="application/ld\+json">(.*?)</script>""").findAll(html)
         for (m in scripts) {
-            val parsed = runCatching { mapAdapter.fromJson(m.groupValues[1].trim()) as? Map<*, *> }.getOrNull()
+            val parsed = runSuspendCatching { mapAdapter.fromJson(m.groupValues[1].trim()) as? Map<*, *> }.getOrNull()
                 ?: continue
             val root = parsed.entries.associate { it.key.toString() to it.value }
             val types = when (val t = root["@type"]) {
@@ -358,7 +359,7 @@ class RawkumaSource(
             "yyyy-MM-dd",
         )
         for (pattern in patterns) {
-            val parsed = runCatching {
+            val parsed = runSuspendCatching {
                 SimpleDateFormat(pattern, Locale.ENGLISH).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(s)
             }.getOrNull()
             if (parsed != null) return parsed.time
