@@ -1,6 +1,7 @@
 <resources>
     <string name="manga_error_not_found">未找到该漫画。</string>
     <string name="manga_source_catalog_down">当前无法访问英文漫画源。印尼漫画源仍可使用。</string>
+    <string name="manga_source_disabled">开发者已暂时关闭此来源。已下载的章节仍可阅读。</string>
     <string name="manga_source_catalog_retry">重试</string>
     <string name="manga_source_catalog_filter">该筛选可能不可用。请清除筛选或使用搜索。</string>
     <string name="manga_status_ongoing">连载中</string>

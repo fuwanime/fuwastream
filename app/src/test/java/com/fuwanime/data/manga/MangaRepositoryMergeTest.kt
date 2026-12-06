@@ -73,6 +73,16 @@ class MangaRepositoryMergeTest {
         assertNull(repo.cachedMerged(title.id))
     }
 
+    @Test fun aDisabledSourceIsNeverContactedForDetailChaptersOrPages() {
+        val api = FakeApi({ ch("c1") })
+        val sh = ShinigamiSource(api)
+        val repo = MangaRepository(appLanguage = { "id" }, sources = MangaSources(listOf(sh), enabled = { false }))
+        assertThrows(com.fuwanime.util.UiTextException::class.java) { runBlocking { repo.detail("sh:1") } }
+        assertThrows(com.fuwanime.util.UiTextException::class.java) { runBlocking { repo.chapters("sh:1", fresh = true) } }
+        assertThrows(com.fuwanime.util.UiTextException::class.java) { runBlocking { repo.pages("sh:c1") } }
+        assertEquals(0, api.chapterCalls)
+    }
+
     private class MemoryStore : MangaCacheStore {
         val lists = HashMap<String, MangaChapterCacheEntity>()
         override suspend fun link(mangaId: String, source: String) = null

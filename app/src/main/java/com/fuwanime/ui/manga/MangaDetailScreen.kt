@@ -193,6 +193,9 @@ class MangaDetailViewModel(
         val chaptersError: UiText? = null,
     )
 
+    /** True when the maintainers switched this title's source off; downloaded and saved chapters still open. */
+    val sourceDisabled: Boolean get() = !repo.isSourceEnabled(id)
+
     private val remote = MutableStateFlow(Remote())
 
     val state: StateFlow<MangaDetailState> =
@@ -377,6 +380,9 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
                             onCollection = { collectionOpen = true },
                             onNotification = { notificationOpen = true },
                         )
+                    }
+                    if (vm.sourceDisabled) item(key = "disabled") {
+                        MangaSourceNotice(null, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), R.string.manga_source_disabled)
                     }
                     item(key = "info") {
                         val own = sourceLabel(mangaId)
