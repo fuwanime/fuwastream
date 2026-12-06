@@ -8,7 +8,7 @@ import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
 import com.fuwanime.data.deleteAppFiles
-import com.fuwanime.data.wipeLocalState
+import com.fuwanime.data.clearImageCaches
 import okio.Path.Companion.toOkioPath
 import com.fuwanime.data.local.FuwaDatabase
 import com.fuwanime.data.local.NovelProgressEntity
@@ -56,9 +56,8 @@ class DataWipeTest {
         db.close()
     }
 
-    @Test fun wipeLocalStateClearsTheReaderPageCaches() = runBlocking<Unit> {
+    @Test fun clearImageCachesEmptiesMemoryAndDisk() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
-        val db = Room.inMemoryDatabaseBuilder(ctx, FuwaDatabase::class.java).allowMainThreadQueries().build()
         val dir = createTempDirectory("reader").toFile()
         val loader = ImageLoader.Builder(ctx)
             .memoryCache { MemoryCache.Builder().maxSizeBytes(1024 * 1024).build() }
@@ -67,10 +66,9 @@ class DataWipeTest {
         loader.diskCache!!.openEditor("page")!!.apply { data.toFile().writeText("x"); commit() }
         assertTrue(loader.diskCache!!.size > 0)
 
-        wipeLocalState(ctx, db, null, loader)
+        clearImageCaches(loader)
 
         assertEquals(0L, loader.diskCache!!.size)
-        db.close()
         dir.deleteRecursively()
     }
 }
