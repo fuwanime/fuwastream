@@ -48,7 +48,7 @@ setiap situs yang dihubungi.
 | DNS-over-HTTPS | `dns.google` |
 | Terjemahan manga (unggah gambar dan email sekali pakai) | `mangatranslate.com`, `akunlama.com` |
 | Pembaruan aplikasi | `github.com`, `githubusercontent.com` |
-| Pemutar trailer (WebView) | `youtube.com`, `youtube-nocookie.com`, `google.com`, `gstatic.com`, `googlevideo.com`, `ytimg.com`, `dailymotion.com`, `dm.com`, `dmcdn.net`, `youtu.be` |
+| Pemutar trailer (WebView) | `youtube.com`, `youtube-nocookie.com`, `google.com`, `gstatic.com`, `googlevideo.com`, `ytimg.com`, `dailymotion.com`, `dmcdn.net`, `youtu.be` |
 | CDN gambar | `pstatic.net`, `rawkuma.com` |
 
 Situs sumber konten dapat menyajikan video dan gambar dari server lain yang alamatnya baru diketahui
