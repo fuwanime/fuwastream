@@ -4,6 +4,7 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
 import java.net.InetAddress
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import okhttp3.Dns
@@ -23,6 +24,17 @@ fun needsDoh(host: String, domains: Set<String>): Boolean = domains.any { host =
 fun dohAddresses(r: DohResponse): List<String> =
     if (r.status != 0) emptyList() else r.answer.filter { it.type == 1 || it.type == 28 }.map { it.data }
 
+/** One-line revert if IPv6 misbehaves in the field. OkHttp 5 races IPv6 and IPv4 (Happy Eyeballs), so a dead AAAA no longer stalls a dial. */
+const val DOH_INCLUDE_IPV6 = true
+
+fun dohQueryTypes(includeIpv6: Boolean): List<Int> = if (includeIpv6) listOf(1, 28) else listOf(1)
+
+/** Joins the A and AAAA answers, IPv4 first. A failed or empty family is ignored; null when neither answered. */
+fun mergeDoh(a: DohResponse?, aaaa: DohResponse?): DohResponse? {
+    val ok = listOfNotNull(a, aaaa).filter { it.status == 0 }
+    return if (ok.isEmpty()) a ?: aaaa else DohResponse(0, ok.flatMap { it.answer })
+}
+
 /**
  * Indonesian ISP resolvers (Internet Positif) answer some manga hosts with a block page, so the app can't reach
  * the API or images. Those hosts are resolved over HTTPS at Google's resolver instead; every other host,
@@ -33,14 +45,17 @@ class MangaDns(
     private val domains: () -> Set<String>,
     private val fallback: Dns = Dns.SYSTEM,
     private val now: () -> Long = System::currentTimeMillis,
-    private val query: (String) -> DohResponse? = ::googleDoh,
+    private val includeIpv6: Boolean = DOH_INCLUDE_IPV6,
+    private val query: (String, Int) -> DohResponse? = ::googleDoh,
 ) : Dns {
     private val cache = ConcurrentHashMap<String, Pair<Long, List<InetAddress>>>()
 
     override fun lookup(hostname: String): List<InetAddress> {
         if (!needsDoh(hostname, domains())) return fallback.lookup(hostname)
         cache[hostname]?.takeIf { now() < it.first }?.let { return it.second }
-        val response = runCatching { query(hostname) }.getOrNull()
+        val (a, aaaa) = dohQueryTypes(includeIpv6).map { t -> CompletableFuture.supplyAsync { runCatching { query(hostname, t) }.getOrNull() } }
+            .let { f -> f[0].join() to f.getOrNull(1)?.join() }
+        val response = mergeDoh(a, aaaa)
         val ips = response?.let(::dohAddresses).orEmpty().mapNotNull { runCatching { InetAddress.getByName(it) }.getOrNull() }
         if (ips.isEmpty()) return fallback.lookup(hostname)
         val ttl = response!!.answer.filter { it.type == 1 || it.type == 28 }.minOf { it.ttl }.coerceIn(60, 3600)
@@ -62,8 +77,8 @@ class MangaDns(
         }
         val adapter by lazy { Moshi.Builder().build().adapter(DohResponse::class.java) }
 
-        fun googleDoh(host: String): DohResponse? {
-            val req = Request.Builder().url("https://dns.google/resolve?name=$host&type=A").header("Accept", "application/dns-json").build()
+        fun googleDoh(host: String, type: Int): DohResponse? {
+            val req = Request.Builder().url("https://dns.google/resolve?name=$host&type=$type").header("Accept", "application/dns-json").build()
             return client.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string()?.let(adapter::fromJson) else null }
         }
     }

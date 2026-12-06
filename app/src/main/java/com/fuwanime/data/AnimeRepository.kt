@@ -11,7 +11,10 @@ import com.fuwanime.data.remote.RajadonghuaSource
 import com.fuwanime.data.remote.isAnimekompiId
 import com.fuwanime.data.remote.isKuramanimeId
 import com.fuwanime.data.remote.isRajadonghuaId
+import com.fuwanime.data.manga.Coalescer
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -42,7 +45,11 @@ class AnimeRepository(
     private val enabled: (String) -> Boolean = { true },
     /** Global "Mature content" preference; false hides anime carrying explicit mature genres. */
     private val mature: suspend () -> Boolean = { false },
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
+    // Flights only (nothing cached afterwards): stream URLs carry expiring tokens.
+    private val detailFlight = Coalescer<String, Result<AnimeDetail>>(scope)
+    private val streamFlight = Coalescer<String, Result<EpisodeStream>>(scope)
 
     private val animeCache = ConcurrentHashMap<String, Anime>()
 
@@ -158,7 +165,9 @@ class AnimeRepository(
     }
 
     /** Detail plus the franchise list ("S1", "Movie", …) that only the detail response carries. */
-    suspend fun detailWithSeasons(id: String): Result<AnimeDetail> = io {
+    suspend fun detailWithSeasons(id: String): Result<AnimeDetail> = detailFlight.get(id) { loadDetail(id) }
+
+    private suspend fun loadDetail(id: String): Result<AnimeDetail> = io {
         if (isAnimekompiId(id)) {
             val ak = animekompi ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
             val anime = ak.detail(id)
@@ -273,7 +282,9 @@ class AnimeRepository(
         return null
     }
 
-    suspend fun stream(episodeId: String): Result<EpisodeStream> = io {
+    suspend fun stream(episodeId: String): Result<EpisodeStream> = streamFlight.get(episodeId) { loadStream(episodeId) }
+
+    private suspend fun loadStream(episodeId: String): Result<EpisodeStream> = io {
         if (isAnimekompiId(episodeId)) {
             val ak = animekompi ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
             val stream = ak.stream(episodeId)
