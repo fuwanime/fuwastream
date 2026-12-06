@@ -174,6 +174,11 @@ class DownloadRepository(
         dao.clear()
     }
 
+    /** Like [clearAll] but leaves episodes moved into the user's picked folder alone (storage screen). */
+    suspend fun clearAppFolder() = withContext(Dispatchers.IO) {
+        dao.all().filterNot { isUserPickedDocument(it.filePath) }.forEach { removeFiles(it); dao.delete(it.episodeId) }
+    }
+
     private fun removeFiles(entity: DownloadEntity) {
         runCatching { manager.remove(entity.systemId) }
         if (isContent(entity.filePath)) runCatching { DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(entity.filePath)) }

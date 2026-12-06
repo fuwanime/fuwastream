@@ -52,6 +52,10 @@ class FormatTest {
 
     @Test
     fun formatBytes_usesAppDecimalSeparator() {
+        assertEquals("0 B", formatBytes(res, 0))
+        assertEquals("1023 B", formatBytes(res, 1023))
+        assertEquals("1 KB", formatBytes(res, 1024))
+        assertEquals("1 MB", formatBytes(res, 1_048_576))
         assertEquals("1 KB", formatBytes(res, 1536))
         assertEquals("700 MB", formatBytes(res, 734_003_200))
         assertEquals("1,5 GB", formatBytes(res, 1_610_612_736))

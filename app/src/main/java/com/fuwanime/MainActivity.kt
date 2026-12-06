@@ -1,10 +1,8 @@
 package com.fuwanime
 
-import android.Manifest
 import android.app.PictureInPictureUiState
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -24,8 +22,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.fuwanime.data.local.ThemeMode
 import com.fuwanime.ui.legal.AgeGateScreen
+import com.fuwanime.ui.legal.FirstRunScreen
+import com.fuwanime.ui.legal.WhatsNewAction
+import com.fuwanime.ui.legal.WhatsNewDialog
+import com.fuwanime.ui.legal.shouldShowFirstRun
+import com.fuwanime.ui.legal.whatsNewAction
 import com.fuwanime.ui.navigation.FuwaNavHost
 import com.fuwanime.ui.navigation.LaunchTarget
 import com.fuwanime.ui.navigation.Shortcuts
@@ -63,6 +67,13 @@ class MainActivity : ComponentActivity() {
         val store = (application as FuwaApp).container.settingsStore
         val settingsFlow = store.settings
         val ageFlow = store.ageConfirmed
+        val onboardingFlow = store.onboarding
+        // Existing installs are marked before the first frame reads the flags, so they never see the first run.
+        val migrated = mutableStateOf(false)
+        lifecycleScope.launch {
+            runCatching { store.migrateExistingInstall() } // a failed write must not leave the screen blank
+            migrated.value = true
+        }
 
         setContent {
             val settings by settingsFlow.collectAsStateWithLifecycle(initialValue = null)
@@ -70,6 +81,9 @@ class MainActivity : ComponentActivity() {
             // Wait for persisted settings so the first frame already uses the right theme.
             val current = settings ?: return@setContent
             val confirmed = ageConfirmed ?: return@setContent
+            if (!migrated.value) return@setContent
+            val onboarding by onboardingFlow.collectAsStateWithLifecycle(initialValue = null)
+            val flags = onboarding ?: return@setContent
             val scope = rememberCoroutineScope()
 
             val dark = when (current.themeMode) {
@@ -84,10 +98,10 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            // The notification prompt only appears after the age gate is cleared.
-            LaunchedEffect(confirmed) {
-                if (confirmed) requestNotificationPermissionIfNeeded()
-            }
+            // The notification permission is asked in step 3 of the first run, not here.
+            val showFirstRun = shouldShowFirstRun(confirmed, flags.firstRunDone, flags.lastSeenVersionCode)
+            val showWhatsNew = confirmed && !showFirstRun &&
+                whatsNewAction(BuildConfig.VERSION_CODE, flags.lastSeenVersionCode, fresh = false) == WhatsNewAction.Show
 
             // A crash report is offered once, and only after the age gate is cleared.
             val crashStore = (application as FuwaApp).crashStore
@@ -98,11 +112,23 @@ class MainActivity : ComponentActivity() {
 
             FuwaTheme(current) {
                 CompositionLocalProvider(LocalPipController provides pip) {
-                    if (confirmed) {
+                    if (confirmed && showFirstRun) {
+                        FirstRunScreen(store) {
+                            // fresh install: remember the version without showing "Yang baru"
+                            scope.launch {
+                                if (whatsNewAction(BuildConfig.VERSION_CODE, null, fresh = true) == WhatsNewAction.SilentMark) {
+                                    store.completeFirstRun(BuildConfig.VERSION_CODE)
+                                }
+                            }
+                        }
+                    } else if (confirmed) {
                         FuwaNavHost(
                             initialTarget = pendingTarget.value,
                             onInitialTargetConsumed = { pendingTarget.value = null },
                         )
+                        if (showWhatsNew && crashReport == null) {
+                            WhatsNewDialog { scope.launch { store.setLastSeenVersionCode(BuildConfig.VERSION_CODE) } }
+                        }
                         crashReport?.let { r ->
                             CrashReportDialog(r) { crashReport = null; scope.launch(Dispatchers.IO) { crashStore.markSeen() } }
                         }
@@ -142,14 +168,6 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) pip.onPipUiState(pipState.isTransitioningToPip)
     }
 
-    private fun requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATION_REQUEST)
-        }
-    }
-
     companion object {
         const val EXTRA_OPEN_ANIME_ID = "open_anime_id"
         const val EXTRA_OPEN_MANGA_ID = "open_manga_id"
@@ -159,6 +177,5 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_OPEN_EPISODE_ID = "open_episode_id"
         const val EXTRA_OPEN_EPISODE_NUMBER = "open_episode_number"
         const val EXTRA_OPEN_CHAPTER_ID = "open_chapter_id"
-        private const val NOTIFICATION_REQUEST = 1001
     }
 }
