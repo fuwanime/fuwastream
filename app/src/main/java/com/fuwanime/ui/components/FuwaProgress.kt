@@ -3,6 +3,7 @@
 package com.fuwanime.ui.components
 
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
@@ -23,13 +24,18 @@ fun FuwaLoading(modifier: Modifier = Modifier, color: Color = LoadingIndicatorDe
     else LoadingIndicator(modifier = modifier, color = color)
 }
 
-/** Wavy linear bar for thick, long-lived progress. [progress] null means indeterminate. */
+/** Wavy linear bar for thick, long-lived progress; flat when animations are reduced. [progress] null means indeterminate. */
 @Composable
 fun FuwaLinearProgress(
     modifier: Modifier = Modifier,
     progress: (() -> Float)? = null,
     color: Color = ProgressIndicatorDefaults.linearColor,
 ) {
-    if (progress == null) LinearWavyProgressIndicator(modifier = modifier, color = color)
-    else LinearWavyProgressIndicator(progress = progress, modifier = modifier, color = color)
+    val reduce = LocalReduceMotion.current
+    when {
+        progress == null && reduce -> LinearProgressIndicator(modifier = modifier, color = color)
+        progress == null -> LinearWavyProgressIndicator(modifier = modifier, color = color)
+        reduce -> LinearProgressIndicator(progress = progress, modifier = modifier, color = color)
+        else -> LinearWavyProgressIndicator(progress = progress, modifier = modifier, color = color)
+    }
 }
