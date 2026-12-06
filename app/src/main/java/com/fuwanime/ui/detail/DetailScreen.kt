@@ -82,7 +82,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.SplitButton
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -231,7 +231,7 @@ fun DetailRoute(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DetailScreen(
     state: DetailUiState,
@@ -350,7 +350,7 @@ private fun DetailScreen(
                     var menu by remember { mutableStateOf(false) }
                     var qualityMenu by remember { mutableStateOf(false) }
                     val preferredQuality by vm.preferredQuality.collectAsStateWithLifecycle()
-                    SplitButton(
+                    SplitButtonLayout(
                         modifier = Modifier.weight(1f),
                         leadingButton = {
                             SplitButtonDefaults.LeadingButton(
