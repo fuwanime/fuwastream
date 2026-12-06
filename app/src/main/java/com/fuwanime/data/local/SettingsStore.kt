@@ -90,6 +90,8 @@ internal object Keys {
     val updateDismissedTag = stringPreferencesKey("update_dismissed_tag")
     val notifyAppUpdates = booleanPreferencesKey("notify_app_updates")
     val updateNotifiedTag = stringPreferencesKey("update_notified_tag")
+    val updateCheckedAtMs = longPreferencesKey("update_checked_at_ms")
+    val updateCachedRelease = stringPreferencesKey("update_cached_release")
     /** Previous Beranda visit, used for the "since you last opened" release summary. */
     val homeLastOpenMs = longPreferencesKey("home_last_open_ms")
     /** Age confirmation is a consent record, kept when user data is wiped. */
@@ -334,6 +336,18 @@ class SettingsStore(private val context: Context) {
         context.dataStore.data.map { it[Keys.updateNotifiedTag] }.firstOrNull()
 
     suspend fun setUpdateNotifiedTag(tag: String) = context.dataStore.edit { it[Keys.updateNotifiedTag] = tag }
+
+    /** When the last successful update check ran and the release JSON it returned, or null. */
+    suspend fun updateCheck(): Pair<Long, String>? = context.dataStore.data.map {
+        val at = it[Keys.updateCheckedAtMs]
+        val json = it[Keys.updateCachedRelease]
+        if (at != null && json != null) at to json else null
+    }.firstOrNull()
+
+    suspend fun saveUpdateCheck(atMs: Long, releaseJson: String) = context.dataStore.edit {
+        it[Keys.updateCheckedAtMs] = atMs
+        it[Keys.updateCachedRelease] = releaseJson
+    }
 }
 
 internal fun Preferences.toSettings(): AppSettings {

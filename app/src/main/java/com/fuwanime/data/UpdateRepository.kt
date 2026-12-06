@@ -5,6 +5,7 @@ import com.fuwanime.BuildConfig
 import com.fuwanime.data.local.SettingsStore
 import com.fuwanime.data.remote.GitHubApi
 import com.fuwanime.data.remote.GitHubAsset
+import com.fuwanime.data.remote.GitHubRelease
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -45,7 +46,7 @@ fun isNewerRelease(candidate: String, current: String): Boolean {
  * GitHub may attach one APK per ABI. Pick the APK that matches this device instead of the last upload,
  * otherwise an ARM phone could download the x86_64 build (or the 32-bit build on an arm64-only device).
  */
-fun selectApkUrl(assets: List<GitHubAsset>): String? {
+fun selectApk(assets: List<GitHubAsset>): GitHubAsset? {
     val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
     if (apks.isEmpty()) return null
     val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
@@ -60,20 +61,47 @@ fun selectApkUrl(assets: List<GitHubAsset>): String? {
         apks.firstOrNull { preferred != null && it.name.contains(preferred) }
             ?: apks.firstOrNull { it.name.contains("universal", ignoreCase = true) }
             ?: apks.first()
-        ).url
+        )
 }
+
+/** The lowercase hex of a "sha256:<64 hex>" asset digest, or null when absent or malformed. */
+fun parseSha256Digest(digest: String?): String? {
+    val d = digest?.trim()?.lowercase() ?: return null
+    return d.removePrefix("sha256:").takeIf { d.startsWith("sha256:") && SHA256_HEX.matches(it) }
+}
+
+private val SHA256_HEX = Regex("[0-9a-f]{64}")
+
+/** True when [actualHex] equals [expectedHex]; a null expectation means "nothing to compare", so it passes. */
+fun digestMatches(actualHex: String, expectedHex: String?): Boolean = expectedHex == null || actualHex.equals(expectedHex, ignoreCase = true)
 
 /**
  * In-app update checker against the GitHub Releases page. The changelog (release body)
  * is shown inside the app so users never have to open a GitHub compare view.
  */
-class UpdateRepository(private val settingsStore: SettingsStore) {
+class UpdateRepository(
+    private val settingsStore: SettingsStore,
+    clock: () -> Long = System::currentTimeMillis,
+) {
+
+    private val throttle = ThrottledRelease(
+        clock = clock,
+        fetch = { withContext(Dispatchers.IO) { GitHubApi.latest() } },
+        load = { settingsStore.updateCheck()?.let { (at, json) -> GitHubApi.decode(json)?.let { at to it } } },
+        save = { at, release -> settingsStore.saveUpdateCheck(at, GitHubApi.encode(release)) },
+    )
+
+    /** The latest release, hitting GitHub at most once an hour unless [force] (Settings "check now"). */
+    suspend fun latest(force: Boolean = false): GitHubRelease? = throttle.get(force)
+
 
     data class UpdateInfo(
         val tag: String,
         val title: String,
         val notes: String,
         val apkUrl: String?,
+        /** Expected SHA-256 of the APK (lowercase hex), or null when GitHub gave no digest. */
+        val apkSha256: String? = null,
         val pageUrl: String,
     )
 
@@ -90,16 +118,16 @@ class UpdateRepository(private val settingsStore: SettingsStore) {
     /** Returns update info when a newer release exists, null when up to date (or on failure). */
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
         val currentTag = currentTag()
-        // Every Beranda open asks once; the 6 h throttle is for the background worker only, which shared it before
-        // and so hid the banner whenever the worker had just run.
-        val release = GitHubApi.latest() ?: return@withContext null
+        val release = latest() ?: return@withContext null
         if (!isNewerRelease(release.tagName, currentTag)) return@withContext null
 
+        val apk = selectApk(release.assets)
         UpdateInfo(
             tag = release.tagName,
             title = release.name?.takeIf { it.isNotBlank() } ?: "FuwaStream ${release.tagName.removePrefix("v")}",
             notes = release.body.orEmpty().trim(),
-            apkUrl = selectApkUrl(release.assets),
+            apkUrl = apk?.url,
+            apkSha256 = parseSha256Digest(apk?.digest),
             pageUrl = release.htmlUrl,
         )
     }
