@@ -58,7 +58,7 @@ class OfflineFallback(private val status: NetworkStatus) : Interceptor {
             return response
         }
         // OkHttp refuses a second request while this body is open; error pages are small, so keep a copy in memory.
-        val copy = response.newBuilder().body(response.body?.let { it.bytes().toResponseBody(it.contentType()) }).build()
+        val copy = response.newBuilder().body(response.body.let { it.bytes().toResponseBody(it.contentType()) }).build()
         return fromCache(chain) ?: copy
     }
 
