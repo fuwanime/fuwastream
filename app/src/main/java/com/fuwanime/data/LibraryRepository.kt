@@ -172,17 +172,12 @@ class LibraryRepository(private val db: FuwaDatabase) {
     suspend fun recordSourceOutcome(sourceKey: String, success: Boolean, startupMs: Long = 0) {
         if (sourceKey.isBlank()) return
         val dao = db.sourceStatDao()
-        val old = dao.get(sourceKey) ?: SourceStatEntity(sourceKey)
-        dao.upsert(
-            if (success) old.copy(
-                successes = old.successes + 1,
-                startupTotalMs = old.startupTotalMs + startupMs.coerceAtLeast(0),
-                lastUsedAt = System.currentTimeMillis(),
-            ) else old.copy(
-                failures = old.failures + 1,
-                lastUsedAt = System.currentTimeMillis(),
-            ),
-        )
+        val now = System.currentTimeMillis()
+        suspend fun bump() = if (success) dao.addSuccess(sourceKey, startupMs.coerceAtLeast(0), now) else dao.addFailure(sourceKey, now)
+        if (bump() == 0) {
+            dao.insertIfAbsent(SourceStatEntity(sourceKey))
+            bump()
+        }
     }
 
     val watchDaily: Flow<List<WatchDailyEntity>> = daily.observeAll()

@@ -125,6 +125,7 @@ import com.fuwanime.ui.explore.ExploreRoute
 import com.fuwanime.ui.home.HomeRoute
 import com.fuwanime.ui.library.LibraryRoute
 import com.fuwanime.ui.legal.LegalRoute
+import com.fuwanime.ui.settings.SourceStatusRoute
 import com.fuwanime.ui.player.PlayerRoute
 import com.fuwanime.ui.detail.TrailerPlayerRoute
 import com.fuwanime.ui.schedule.ScheduleRoute
@@ -148,6 +149,7 @@ internal object Routes {
     const val STATS = "stats"
     const val PROFILE = "profile"
     const val LEGAL = "legal/{type}"
+    const val SOURCE_STATUS = "source_status"
     const val MANGA_TAB = "manga_tab"
     const val MANGA_DETAIL = "manga/{mangaId}"
 
@@ -543,11 +545,13 @@ fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: ()
                                     onBack = { nav.popBackStack() },
                                     onOpenLegal = { type -> nav.navigate(Routes.legal(type)) },
                                     onOpenProfile = { nav.navigate(Routes.PROFILE) },
+                                    onOpenSourceStatus = { nav.navigate(Routes.SOURCE_STATUS) },
                                     onQrSend = { nav.navigate(Routes.QR_EXPORT) },
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
                                 )
                             }
                         }
+                        composable(Routes.SOURCE_STATUS) { Scoped { SourceStatusRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.QR_EXPORT) { Scoped { QrExportRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.QR_SCAN) { Scoped { QrScanRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.PROFILE) { Scoped { ProfileRoute(onBack = { nav.popBackStack() }) } }

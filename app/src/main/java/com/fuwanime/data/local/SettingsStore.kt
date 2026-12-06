@@ -14,6 +14,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fuwanime.data.OpMark
+import com.fuwanime.data.manga.LastOutcome
+import com.fuwanime.data.manga.decodeLastOutcomes
+import com.fuwanime.data.manga.encodeLastOutcomes
 import com.fuwanime.ui.library.FavoriteSort
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -92,6 +95,8 @@ internal object Keys {
     val updateNotifiedTag = stringPreferencesKey("update_notified_tag")
     val updateCheckedAtMs = longPreferencesKey("update_checked_at_ms")
     val updateCachedRelease = stringPreferencesKey("update_cached_release")
+    /** Newest manga source result per source, for the "Status sumber" verdict; see encodeLastOutcomes. */
+    val sourceLastOutcomes = stringPreferencesKey("source_last_outcomes")
     /** Previous Beranda visit, used for the "since you last opened" release summary. */
     val homeLastOpenMs = longPreferencesKey("home_last_open_ms")
     /** Age confirmation is a consent record, kept when user data is wiped. */
@@ -347,6 +352,13 @@ class SettingsStore(private val context: Context) {
     suspend fun saveUpdateCheck(atMs: Long, releaseJson: String) = context.dataStore.edit {
         it[Keys.updateCheckedAtMs] = atMs
         it[Keys.updateCachedRelease] = releaseJson
+    }
+
+    suspend fun sourceLastOutcomes(): Map<String, LastOutcome> = decodeLastOutcomes(context.dataStore.data.firstOrNull()?.get(Keys.sourceLastOutcomes))
+
+    /** One edit transaction, so two sources reporting at once keep both entries. */
+    suspend fun recordSourceLast(id: String, ok: Boolean, at: Long) = context.dataStore.edit {
+        it[Keys.sourceLastOutcomes] = encodeLastOutcomes(decodeLastOutcomes(it[Keys.sourceLastOutcomes]) + (id to LastOutcome(ok, at)))
     }
 }
 

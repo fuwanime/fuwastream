@@ -3,6 +3,8 @@ package com.fuwanime.data.local
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Upsert
@@ -100,6 +102,16 @@ interface SourceStatDao {
 
     @Upsert
     suspend fun upsert(entity: SourceStatEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(entity: SourceStatEntity)
+
+    /** One SQL statement, so concurrent outcomes for a source cannot lose a count. Returns 0 when the row does not exist yet. */
+    @Query("UPDATE source_stats SET successes = successes + 1, startupTotalMs = startupTotalMs + :startupMs, lastUsedAt = :now WHERE sourceKey = :key")
+    suspend fun addSuccess(key: String, startupMs: Long, now: Long): Int
+
+    @Query("UPDATE source_stats SET failures = failures + 1, lastUsedAt = :now WHERE sourceKey = :key")
+    suspend fun addFailure(key: String, now: Long): Int
 
     @Query("DELETE FROM source_stats")
     suspend fun clear()

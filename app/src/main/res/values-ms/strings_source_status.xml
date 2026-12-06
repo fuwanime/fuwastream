@@ -1,0 +1,11 @@
+<resources>
+    <string name="source_status_title">Status sumber</string>
+    <string name="source_status_desc">Keadaan setiap sumber manga</string>
+    <string name="source_status_ok">Baik</string>
+    <string name="source_status_failed">Gagal</string>
+    <string name="source_status_disabled">Dimatikan pembangun</string>
+    <string name="source_status_unused">Belum digunakan</string>
+    <string name="source_status_counts">%1$d berjaya · %2$d gagal</string>
+    <string name="source_status_last">Terakhir dicuba %1$s</string>
+    <string name="source_status_note">Disimpan pada peranti ini sahaja. Tiada data dihantar.</string>
+</resources>
