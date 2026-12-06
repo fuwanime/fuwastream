@@ -75,9 +75,9 @@ class EpisodeNotifyWorker(context: Context, params: WorkerParameters) : Coroutin
 
                 // Always hit the network here: the repository caches episode pages for the UI, and a
                 // long-lived process would otherwise keep comparing against the same stale episode.
-                val newest = container.animeRepository
-                    .episodePage(fav.animeId, 0, forceRefresh = true).getOrNull()
-                    ?.maxByOrNull { it.sortKey } ?: return@runCatching
+                val page = container.animeRepository
+                    .episodePage(fav.animeId, 0, forceRefresh = true).getOrNull().orEmpty()
+                val newest = page.maxByOrNull { it.sortKey } ?: return@runCatching
                 if (newest.sortKey == Double.MAX_VALUE) return@runCatching
 
                 val finalOnly = mode == TitleNotifyMode.FINAL_ONLY
@@ -100,13 +100,14 @@ class EpisodeNotifyWorker(context: Context, params: WorkerParameters) : Coroutin
                     notified += fav.title
                 }
                 if (shouldDownload) {
+                    // Auto-downloads always wait for Wi-Fi; a batch after an absence honours the per-title limit.
+                    val batch = newestAbove(page.filter { it.sortKey != Double.MAX_VALUE }, downloadBaseline, preference?.autoDownloadLimit ?: 3) { it.sortKey }
                     val anime = Anime(
                         id = fav.animeId, title = fav.title, poster = fav.poster, cover = fav.cover,
                         type = fav.type, status = fav.status, year = fav.year,
                         genres = fav.genres.split(',').map { it.trim() }.filter { it.isNotEmpty() },
                     )
-                    container.downloadRepository
-                        .download(anime, newest, prefs.downloadQuality, prefs.downloadWifiOnly)
+                    batch.forEach { container.downloadRepository.download(anime, it, prefs.downloadQuality, wifiOnly = true) }
                 }
             }
         }
