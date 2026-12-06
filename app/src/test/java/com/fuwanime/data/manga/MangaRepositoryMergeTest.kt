@@ -167,4 +167,55 @@ class MangaRepositoryMergeTest {
         assertEquals(emptyList<MangaChapter>(), repo.chapters("zz:1"))
         assertEquals(emptyList<String>(), repo.pages("zz:1"))
     }
+
+    private fun res(name: String) = javaClass.classLoader!!.getResource("mangapark/$name")!!.readText()
+
+    /** MangaPark served from the trimmed captures: "One Missed Call" with chapters 1 and 2. */
+    private fun mangaPark() = MangaParkSource(OkHttpClient.Builder().addInterceptor { chain ->
+        val path = chain.request().url.encodedPath
+        val body = when {
+            path == "/search" -> res("search.html")
+            path.endsWith("/chapters") -> res("chapters.html")
+            else -> ""
+        }
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            .body(body.toResponseBody()).build()
+    }.build())
+
+    private val onePage = ShMangaDto(mangaId = "1", title = "One Missed Call").toManga()
+
+    @Test fun anAlternativeAnswersWhenThePrimaryThrows() = runBlocking {
+        val api = FakeApi(
+            { id -> if (id == "1") throw IOException("down") else ch("alt") },
+            match = listOf(ShMangaDto(mangaId = "2", title = "Some Title")),
+        )
+        val repo = repo(api, komikuDown = false)
+        assertEquals(listOf("sh:alt"), repo.mergedChaptersFlow(title).last().chapters.map { it.id })
+    }
+
+    @Test fun aSlowNonPrimarySourceLeavesAPartialListThatIsNotCached() = runBlocking {
+        // Komiku answers after the 8 s lookup timeout; MangaPark answers at once.
+        val slow = KomikuSource(OkHttpClient.Builder().addInterceptor { chain ->
+            Thread.sleep(8_500)
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("".toResponseBody()).build()
+        }.build())
+        val repo = MangaRepository(appLanguage = { "id" }, shinigami = ShinigamiSource(FakeApi({ ch("c1") })), komiku = slow, mangaPark = mangaPark())
+        val ids = repo.mergedChaptersFlow(onePage).last().chapters.map { it.id }
+        assertEquals(
+            listOf("sh:c1", "mp:one-missed-call|/read/one-missed-call/en/chapter-1", "mp:one-missed-call|/read/one-missed-call/en/chapter-2"),
+            ids,
+        )
+        assertNull(repo.cachedMerged(onePage.id))
+    }
+
+    @Test fun whenEveryOtherSourceIsEmptyTheResultIsThePrimaryOnly() = runBlocking {
+        // "Some Title" is not on the MangaPark capture and Komiku answers an empty page.
+        val repo = MangaRepository(
+            appLanguage = { "id" }, shinigami = ShinigamiSource(FakeApi({ ch("c1") })),
+            komiku = komiku(down = false), mangaPark = mangaPark(),
+        )
+        assertEquals(listOf("sh:c1"), repo.mergedChaptersFlow(title).last().chapters.map { it.id })
+        assertNotNull(repo.cachedMerged(title.id))
+    }
 }

@@ -1,0 +1,53 @@
+{
+ "episode": {
+  "id": 51784,
+  "slug": "ore-dake-level-up-na-ken-season-2-arise-from-the-shadow-episode-13-end-subtitle-indonesia",
+  "number": 13,
+  "numberLabel": null,
+  "title": "Ore dake Level Up na Ken Season 2: Arise from the Shadow Episode 13 - END",
+  "cover": null,
+  "views": 386,
+  "createdAt": "2026-10-16T09:33:46.587Z",
+  "releasedAt": "2025-03-29T17:01:35.000Z"
+ },
+ "anime": {
+  "slug": "ore-dake-level-up-na-ken-season-2-arise-from-the-shadow",
+  "title": "Ore dake Level Up na Ken Season 2: Arise from the Shadow",
+  "cover": "/api/img/covers/ore-dake-level-up-na-ken-season-2-arise-from-the-shadow.jpg",
+  "banner": null
+ },
+ "sources": [
+  {
+   "id": 1,
+   "episodeId": 51784,
+   "label": "Server Direct",
+   "url": "https://cdn.example.test/ep13-720.mp4",
+   "kind": "direct",
+   "quality": "720"
+  },
+  {
+   "id": 2,
+   "episodeId": 51784,
+   "label": "Server PixelDrain",
+   "url": "https://pixeldrain.com/u/AbCd1234",
+   "kind": "embed",
+   "quality": null
+  },
+  {
+   "id": 3,
+   "episodeId": 51784,
+   "label": "Server VidHide",
+   "url": "https://Smoothpre.com/embed/3id0ufjv0sdl",
+   "kind": "embed",
+   "quality": null
+  },
+  {
+   "id": 4,
+   "episodeId": 51784,
+   "label": "Server Mega",
+   "url": "https://mega.nz/embed/example",
+   "kind": "embed",
+   "quality": null
+  }
+ ]
+}

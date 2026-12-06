@@ -1,0 +1,118 @@
+{
+ "anime": {
+  "id": 4068,
+  "slug": "ore-dake-level-up-na-ken-season-2-arise-from-the-shadow",
+  "title": "Ore dake Level Up na Ken Season 2: Arise from the Shadow",
+  "altTitles": null,
+  "cover": "/api/img/covers/ore-dake-level-up-na-ken-season-2-arise-from-the-shadow.jpg",
+  "banner": null,
+  "synopsis": "Musim kedua dari Ore dake Level Up na Ken.",
+  "type": "TV",
+  "status": "completed",
+  "rating": 8.91,
+  "views": 319885,
+  "year": 2025,
+  "studio": "A-1 Pictures",
+  "duration": "23 min. per ep.",
+  "season": "Winter",
+  "fansub": null,
+  "director": null,
+  "subtitle": null,
+  "trailerUrl": "DYTZbJ2Y4Yk",
+  "uncensored": false,
+  "releasedAt": "2025-01-05T00:08:28.000Z",
+  "updatedAt": "2026-10-16T09:33:22.766Z",
+  "createdAt": "2026-10-16T09:33:22.766Z",
+  "genres": [
+   {
+    "slug": "fantasy",
+    "name": "Fantasy"
+   },
+   {
+    "slug": "action",
+    "name": "Action"
+   },
+   {
+    "slug": "adventure",
+    "name": "Adventure"
+   },
+   {
+    "slug": "adult-cast",
+    "name": "Adult Cast"
+   },
+   {
+    "slug": "urban-fantasy",
+    "name": "Urban Fantasy"
+   }
+  ],
+  "bookmarks": 0,
+  "bookmarked": false
+ },
+ "genres": [
+  {
+   "slug": "fantasy",
+   "name": "Fantasy"
+  },
+  {
+   "slug": "action",
+   "name": "Action"
+  },
+  {
+   "slug": "adventure",
+   "name": "Adventure"
+  },
+  {
+   "slug": "adult-cast",
+   "name": "Adult Cast"
+  },
+  {
+   "slug": "urban-fantasy",
+   "name": "Urban Fantasy"
+  }
+ ],
+ "episodes": [
+  {
+   "id": 145321,
+   "animeId": 4068,
+   "slug": "ore-dake-level-up-na-ken-season-2-arise-from-the-shadow-batch-sub-indo",
+   "number": 0,
+   "numberLabel": null,
+   "title": "Download Batch Ore dake Level Up na Ken Season 2: Arise from the Shadow Subtitle Indonesia",
+   "cover": null,
+   "views": 21,
+   "sokujaEpisodeId": null,
+   "releasedAt": null,
+   "telegramSentAt": "2026-11-20T12:57:17.490Z",
+   "createdAt": "2026-11-19T11:29:17.990Z"
+  },
+  {
+   "id": 51755,
+   "animeId": 4068,
+   "slug": "ore-dake-level-up-na-ken-season-2-arise-from-the-shadow-episode-12-subtitle-indonesia",
+   "number": 12,
+   "numberLabel": null,
+   "title": "Ore dake Level Up na Ken Season 2: Arise from the Shadow Episode 12",
+   "cover": null,
+   "views": 278,
+   "sokujaEpisodeId": null,
+   "releasedAt": "2025-03-22T17:04:27.000Z",
+   "telegramSentAt": "2026-10-18T14:02:51.758Z",
+   "createdAt": "2026-10-16T09:33:46.587Z"
+  },
+  {
+   "id": 51784,
+   "animeId": 4068,
+   "slug": "ore-dake-level-up-na-ken-season-2-arise-from-the-shadow-episode-13-end-subtitle-indonesia",
+   "number": 13,
+   "numberLabel": null,
+   "title": "Ore dake Level Up na Ken Season 2: Arise from the Shadow Episode 13 - END",
+   "cover": null,
+   "views": 385,
+   "sokujaEpisodeId": null,
+   "releasedAt": "2025-03-29T17:01:35.000Z",
+   "telegramSentAt": "2026-10-18T14:02:51.758Z",
+   "createdAt": "2026-10-16T09:33:46.587Z"
+  }
+ ],
+ "batchDownloads": []
+}
