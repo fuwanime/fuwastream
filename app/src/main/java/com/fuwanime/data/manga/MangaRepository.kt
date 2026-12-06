@@ -39,6 +39,8 @@ class MangaRepository(
     private val rawkuma: RawkumaSource? = null,
     /** "Konten dewasa" setting: explicit genres stay out of the genre sheet while it is off. */
     private val mature: suspend () -> Boolean = { false },
+    /** The manga HTTP cache; emptied by user refresh and retry so they reach the network. */
+    private val httpCache: okhttp3.Cache? = null,
 ) {
     private val sourceCache = BoundedCache<String, List<Manga>>(64)
     private val mergedCache = BoundedCache<String, List<MangaChapter>>(24)
@@ -237,7 +239,10 @@ class MangaRepository(
         merged.also { mergedCache[manga.id] = it }
     }
 
+    fun clearHttpCache() { runCatching { httpCache?.evictAll() } }
+
     fun clearMerged(mangaId: String) {
+        clearHttpCache()
         sourceCache.remove(mangaId)
         mergedCache.remove(mangaId)
         ownChapterCache.remove(mangaId)

@@ -189,6 +189,7 @@ class AppContainer(private val app: Application) {
             mangaPark = MangaParkSource(mangaHttpClient),
             rawkuma = RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }),
             mature = { !settingsStore.hideMature.first() },
+            httpCache = mangaHttpCache,
         )
     }
 
