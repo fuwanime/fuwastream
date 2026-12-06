@@ -61,4 +61,9 @@ class BackupRulesTest {
     fun deviceTransfer_excludesExternalFiles() {
         assertTrue(excludesExternal("data_extraction_rules.xml", "device-transfer"))
     }
+
+    @Test
+    fun appLockPrefs_areExcludedFromEveryBackupPath() {
+        for ((file, section) in sections) assertTrue("applock.xml not excluded in $file/$section", excludes(file, section, "sharedpref", "applock.xml"))
+    }
 }
