@@ -127,6 +127,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         Shortcuts.publishFixed(this)
         AppUpdateWorker.runNow(this)
+        // Gated by its own 6 h TTL, so a long-lived process still picks up a kill switch.
+        (application as FuwaApp).container.let { c -> c.appScope.launch { c.remoteSources.refresh() } }
         (application as FuwaApp).container.refreshHomeSurfaces()
     }
 

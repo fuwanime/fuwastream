@@ -3,6 +3,16 @@ package com.fuwanime.data
 import androidx.room.withTransaction
 import com.fuwanime.data.backup.BackupFile
 import com.fuwanime.data.backup.mergeDaily
+import com.fuwanime.data.backup.mergeNovelProgress
+import com.fuwanime.data.backup.mergeProfile
+import com.fuwanime.data.backup.mergeQuests
+import com.fuwanime.data.backup.newBorders
+import com.fuwanime.data.backup.newCounted
+import com.fuwanime.data.local.BorderEntity
+import com.fuwanime.data.local.CountedEntity
+import com.fuwanime.data.local.NovelProgressEntity
+import com.fuwanime.data.local.ProfileEntity
+import com.fuwanime.data.local.QuestEntity
 import com.fuwanime.data.backup.mergeHistory
 import com.fuwanime.data.backup.mergeMangaHistory
 import com.fuwanime.data.backup.mergePreferences
@@ -172,17 +182,12 @@ class LibraryRepository(private val db: FuwaDatabase) {
     suspend fun recordSourceOutcome(sourceKey: String, success: Boolean, startupMs: Long = 0) {
         if (sourceKey.isBlank()) return
         val dao = db.sourceStatDao()
-        val old = dao.get(sourceKey) ?: SourceStatEntity(sourceKey)
-        dao.upsert(
-            if (success) old.copy(
-                successes = old.successes + 1,
-                startupTotalMs = old.startupTotalMs + startupMs.coerceAtLeast(0),
-                lastUsedAt = System.currentTimeMillis(),
-            ) else old.copy(
-                failures = old.failures + 1,
-                lastUsedAt = System.currentTimeMillis(),
-            ),
-        )
+        val now = System.currentTimeMillis()
+        suspend fun bump() = if (success) dao.addSuccess(sourceKey, startupMs.coerceAtLeast(0), now) else dao.addFailure(sourceKey, now)
+        if (bump() == 0) {
+            dao.insertIfAbsent(SourceStatEntity(sourceKey))
+            bump()
+        }
     }
 
     val watchDaily: Flow<List<WatchDailyEntity>> = daily.observeAll()
@@ -271,6 +276,11 @@ class LibraryRepository(private val db: FuwaDatabase) {
         val collectionItems: List<CollectionItemEntity> = emptyList(),
         val savedSearchFilters: List<SavedSearchFilterEntity> = emptyList(),
         val playbackBookmarks: List<PlaybackBookmarkEntity> = emptyList(),
+        val novelProgress: List<NovelProgressEntity> = emptyList(),
+        val profile: ProfileEntity? = null,
+        val quests: List<QuestEntity> = emptyList(),
+        val countedItems: List<CountedEntity> = emptyList(),
+        val borders: List<BorderEntity> = emptyList(),
     )
 
     /** Everything that goes into a backup file, read in one transaction so the parts agree. */
@@ -278,6 +288,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
         Snapshot(
             favorites.allFavorites(), history.all(), daily.all(), searches.all(), mangaFavorites.all(), mangaHistory.all(), preferences.all(),
             db.collectionListDao().lists(), db.collectionListDao().allItems(), db.savedSearchFilterDao().all(), bookmarks.all(),
+            db.novelProgressDao().all(), profile.profile(), profile.quests(), profile.allCounted(), profile.allBorders(),
         )
     }
 
@@ -297,6 +308,18 @@ class LibraryRepository(private val db: FuwaDatabase) {
         restoreLists(file)
         restoreSavedFilters(file)
         restoreBookmarks(file)
+        restoreProgress(file)
+    }
+
+    /** Novel progress, XP, quests, counted items and borders; the profile row must exist before it is merged. */
+    private suspend fun restoreProgress(file: BackupFile) {
+        val novels = db.novelProgressDao()
+        novels.upsertAll(mergeNovelProgress(novels.all(), file.novelProgress))
+        profile.ensureProfile()
+        mergeProfile(profile.profile(), file.profile)?.let { profile.upsertProfile(it) }
+        profile.upsertQuests(mergeQuests(profile.quests(), file.quests))
+        profile.insertCounted(newCounted(profile.allCounted(), file.countedItems))
+        profile.insertBorders(newBorders(profile.allBorders(), file.borders))
     }
 
     /** Same-named lists merge into the local one; new lists are inserted and their items remapped to the new id. */

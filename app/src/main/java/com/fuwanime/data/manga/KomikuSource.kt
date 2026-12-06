@@ -119,7 +119,12 @@ fun parseKomikuPages(html: String): List<String> {
         .toList()
 }
 
-class KomikuSource(private val client: OkHttpClient) {
+/** [remoteHost]: validated replacement site host from the remote sources file (the api.komiku.org list host stays compiled). */
+class KomikuSource(private val client: OkHttpClient, private val remoteHost: () -> String? = { null }) : MangaSource {
+    override val id = "km"
+    override val hosts = listOf("komiku.org", "komiku.to")
+    override val dohHosts get() = hosts + listOfNotNull(remoteHost())
+    private val site get() = "https://${remoteHost() ?: "komiku.org"}"
     private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
         client.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { r ->
             if (!r.isSuccessful) throw java.io.IOException("Komiku HTTP ${r.code}")
@@ -137,23 +142,22 @@ class KomikuSource(private val client: OkHttpClient) {
     suspend fun search(query: String): List<Manga> =
         parseKomikuList(get("$API?post_type=manga&s=" + java.net.URLEncoder.encode(query.trim(), "UTF-8")))
 
-    suspend fun detail(id: String): Manga {
+    override suspend fun detail(id: String): Manga {
         val slug = id.removePrefix(KM_PREFIX)
-        return parseKomikuDetail(get("$SITE/manga/$slug/"), slug)
+        return parseKomikuDetail(get("$site/manga/$slug/"), slug)
     }
 
-    suspend fun chapters(id: String): List<MangaChapter> =
-        pickChapters(parseKomikuChapters(get("$SITE/manga/${id.removePrefix(KM_PREFIX)}/")), "id")
+    override suspend fun chapters(id: String): List<MangaChapter> =
+        pickChapters(parseKomikuChapters(get("$site/manga/${id.removePrefix(KM_PREFIX)}/")), "id")
 
-    suspend fun pages(chapterId: String): List<String> = parseKomikuPages(get(SITE + chapterId.removePrefix(KM_PREFIX)))
+    override suspend fun pages(chapterId: String): List<String> = parseKomikuPages(get(site + chapterId.removePrefix(KM_PREFIX)))
 
     /** The Komiku entry for a title (tries each name), matched by normalised title. */
-    suspend fun find(names: List<String>): Manga? {
+    override suspend fun find(names: List<String>): Manga? {
         return firstHit(names, 3) { name -> search(name).firstOrNull { sameTitle(name, it.title, emptyList()) } }
     }
 
     private companion object {
-        const val SITE = "https://komiku.org"
         const val API = "https://api.komiku.org/"
         const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
     }

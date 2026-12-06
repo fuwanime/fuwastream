@@ -13,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The repo-level merge with a fake Shinigami API as the opened source and a scriptable Komiku as the other. */
@@ -72,6 +73,16 @@ class MangaRepositoryMergeTest {
         assertNull(repo.cachedMerged(title.id))
     }
 
+    @Test fun aDisabledSourceIsNeverContactedForDetailChaptersOrPages() {
+        val api = FakeApi({ ch("c1") })
+        val sh = ShinigamiSource(api)
+        val repo = MangaRepository(appLanguage = { "id" }, sources = MangaSources(listOf(sh), enabled = { false }))
+        assertThrows(com.fuwanime.util.UiTextException::class.java) { runBlocking { repo.detail("sh:1") } }
+        assertThrows(com.fuwanime.util.UiTextException::class.java) { runBlocking { repo.chapters("sh:1", fresh = true) } }
+        assertThrows(com.fuwanime.util.UiTextException::class.java) { runBlocking { repo.pages("sh:c1") } }
+        assertEquals(0, api.chapterCalls)
+    }
+
     private class MemoryStore : MangaCacheStore {
         val lists = HashMap<String, MangaChapterCacheEntity>()
         override suspend fun link(mangaId: String, source: String) = null
@@ -100,5 +111,111 @@ class MangaRepositoryMergeTest {
         assertNotNull(store.lists["sh:1"])
         repo.clearMerged("sh:1")
         assertNull(store.lists["sh:1"])
+    }
+
+    private fun res(name: String) = javaClass.classLoader!!.getResource("mangapark/$name")!!.readText()
+
+    /** MangaPark served from the trimmed captures: "One Missed Call" with chapters 1 and 2. */
+    private fun mangaPark() = MangaParkSource(OkHttpClient.Builder().addInterceptor { chain ->
+        val path = chain.request().url.encodedPath
+        val body = when {
+            path == "/search" -> res("search.html")
+            path.endsWith("/chapters") -> res("chapters.html")
+            else -> ""
+        }
+        Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+            .body(body.toResponseBody()).build()
+    }.build())
+
+    private val onePage = ShMangaDto(mangaId = "1", title = "One Missed Call").toManga()
+
+    @Test fun anAlternativeAnswersWhenThePrimaryThrows() = runBlocking {
+        val api = FakeApi(
+            { id -> if (id == "1") throw IOException("down") else ch("alt") },
+            match = listOf(ShMangaDto(mangaId = "2", title = "Some Title")),
+        )
+        val repo = repo(api, komikuDown = false)
+        assertEquals(listOf("sh:alt"), repo.mergedChaptersFlow(title).last().chapters.map { it.id })
+    }
+
+    @Test fun aSlowNonPrimarySourceLeavesAPartialListThatIsNotCached() = runBlocking {
+        // Komiku answers after the 8 s lookup timeout; MangaPark answers at once.
+        val slow = KomikuSource(OkHttpClient.Builder().addInterceptor { chain ->
+            Thread.sleep(8_500)
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("OK")
+                .body("".toResponseBody()).build()
+        }.build())
+        val repo = MangaRepository(appLanguage = { "id" }, shinigami = ShinigamiSource(FakeApi({ ch("c1") })), komiku = slow, mangaPark = mangaPark())
+        val ids = repo.mergedChaptersFlow(onePage).last().chapters.map { it.id }
+        assertEquals(
+            listOf("sh:c1", "mp:one-missed-call|/read/one-missed-call/en/chapter-1", "mp:one-missed-call|/read/one-missed-call/en/chapter-2"),
+            ids,
+        )
+        assertNull(repo.cachedMerged(onePage.id))
+    }
+
+    @Test fun whenEveryOtherSourceIsEmptyTheResultIsThePrimaryOnly() = runBlocking {
+        // "Some Title" is not on the MangaPark capture and Komiku answers an empty page.
+        val repo = MangaRepository(
+            appLanguage = { "id" }, shinigami = ShinigamiSource(FakeApi({ ch("c1") })),
+            komiku = komiku(down = false), mangaPark = mangaPark(),
+        )
+        assertEquals(listOf("sh:c1"), repo.mergedChaptersFlow(title).last().chapters.map { it.id })
+        assertNotNull(repo.cachedMerged(title.id))
+    }
+
+    // --- registry routing and merge with fake sources ---
+
+    private class FakeSource(
+        override val id: String,
+        private val chapterIds: List<String> = emptyList(),
+        private val hit: Manga? = null,
+        private val accepted: Boolean = true,
+    ) : MangaSource {
+        override val hosts = emptyList<String>()
+        val asked = mutableListOf<String>()
+        override suspend fun find(names: List<String>): Manga? { asked += "find"; return hit }
+        override suspend fun detail(id: String) = Manga(id, "T $id", null, "", emptyList(), MangaStatus.ONGOING, null, null)
+        override suspend fun chapters(id: String): List<MangaChapter> {
+            asked += "chapters:$id"
+            return chapterIds.map { MangaChapter("$id|$it", it, null, "en", null, 5, null, 0L) }
+        }
+        override suspend fun pages(chapterId: String) = listOf("p:$chapterId")
+        override fun accepts(manga: Manga) = accepted
+    }
+
+    private fun fakeRepo(vararg sources: FakeSource) = MangaRepository(appLanguage = { "id" }, sources = MangaSources(sources.toList()))
+    private fun mangaOf(id: String) = Manga(id, "Some Title", null, "", emptyList(), MangaStatus.ONGOING, null, null)
+
+    @Test fun twoFakeSourcesAreMerged() = runBlocking {
+        val a = FakeSource("aa", listOf("1"))
+        val b = FakeSource("bb", listOf("2"), hit = mangaOf("bb:x"))
+        val merged = fakeRepo(a, b).mergedChaptersFlow(mangaOf("aa:x")).last().chapters
+        assertEquals(setOf("aa:x|1", "bb:x|2"), merged.map { it.id }.toSet())
+    }
+
+    @Test fun aSourceThatDoesNotAcceptTheMangaIsNotAsked() = runBlocking {
+        val a = FakeSource("aa", listOf("1"))
+        val b = FakeSource("bb", listOf("2"), hit = mangaOf("bb:x"), accepted = false)
+        val merged = fakeRepo(a, b).mergedChaptersFlow(mangaOf("aa:x")).last().chapters
+        assertEquals(listOf("aa:x|1"), merged.map { it.id })
+        assertTrue(b.asked.isEmpty())
+    }
+
+    @Test fun detailChaptersAndPagesRouteByPrefix() = runBlocking {
+        val a = FakeSource("aa", listOf("1"))
+        val b = FakeSource("bb", listOf("2"))
+        val repo = fakeRepo(a, b)
+        assertEquals("bb:7", repo.detail("bb:7").id)
+        assertEquals(listOf("bb:7|2"), repo.chapters("bb:7").map { it.id })
+        assertTrue(a.asked.isEmpty())
+        assertEquals(listOf("p:aa:7|1"), repo.pages("aa:7|1"))
+    }
+
+    @Test fun anUnknownPrefixIsNotFoundForDetailAndEmptyElsewhere() = runBlocking {
+        val repo = fakeRepo(FakeSource("aa"))
+        assertThrows(com.fuwanime.util.UiTextException::class.java) { runBlocking { repo.detail("zz:1") } }
+        assertEquals(emptyList<MangaChapter>(), repo.chapters("zz:1"))
+        assertEquals(emptyList<String>(), repo.pages("zz:1"))
     }
 }

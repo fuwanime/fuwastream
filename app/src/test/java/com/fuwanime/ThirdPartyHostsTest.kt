@@ -29,6 +29,12 @@ class ThirdPartyHostsTest {
         assertTrue("Hosts missing from THIRD_PARTY_HOSTS (and so from the privacy policy):\n${missing.joinToString("\n")}", missing.isEmpty())
     }
 
+    @Test fun everySourceHostIsInTheTable() {
+        val sources = com.fuwanime.data.manga.testSources()
+        val missing = sources.all.flatMap { s -> s.hosts.filterNot(::coversHost).map { "${s.id}: $it" } }
+        assertTrue("MangaSource.hosts missing from THIRD_PARTY_HOSTS: $missing", missing.isEmpty())
+    }
+
     @Test fun publishedPolicyListsEveryDomain() {
         val md = File("../docs/legal/privacy.md").readText()
         val absent = THIRD_PARTY_HOSTS.flatMap { it.domains }.filterNot { it in md }

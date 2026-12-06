@@ -16,8 +16,11 @@ const val MP_PREFIX = "mp:"
 
 fun isMangaParkId(id: String): Boolean = id.startsWith(MP_PREFIX)
 
-class MangaParkSource(private val client: OkHttpClient) {
-    private val base = "https://mangapark.cc"
+/** [remoteHost]: validated replacement host from the remote sources file, or null for the compiled one. */
+class MangaParkSource(private val client: OkHttpClient, private val remoteHost: () -> String? = { null }) : MangaSource {
+    override val id = "mp"
+    override val hosts = listOf("mangapark.cc")
+    private val base get() = "https://${remoteHost() ?: "mangapark.cc"}"
 
     private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
         runSuspendCatching {
@@ -50,7 +53,7 @@ class MangaParkSource(private val client: OkHttpClient) {
         return MangaPage(items, items.size, 0)
     }
 
-    suspend fun find(names: List<String>): Manga? {
+    override suspend fun find(names: List<String>): Manga? {
         firstHit(names, 4) { name -> search(name).firstOrNull { sameTitle(name, it.title, it.altTitles) } }?.let { return it }
         // fallback: try slugified name directly
         for (name in names.filter { it.isNotBlank() }.distinct().take(2)) {
@@ -61,19 +64,19 @@ class MangaParkSource(private val client: OkHttpClient) {
         return null
     }
 
-    suspend fun detail(id: String): Manga {
+    override suspend fun detail(id: String): Manga {
         val slug = slugOf(id)
         val html = get("$base/manga/$slug") ?: throw IllegalStateException("Manga not found")
         return parseDetail(html, slug)
     }
 
-    suspend fun chapters(id: String): List<MangaChapter> {
+    override suspend fun chapters(id: String): List<MangaChapter> {
         val slug = slugOf(id)
         val html = get("$base/manga/$slug/chapters") ?: return emptyList()
         return pickChapters(parseChapters(html, slug), "en")
     }
 
-    suspend fun pages(chapterId: String): List<String> {
+    override suspend fun pages(chapterId: String): List<String> {
         val raw = chapterId.removePrefix(MP_PREFIX)
         // formats: "<slug>|<path>" or "<slug>|/read/..."
         val path = raw.substringAfter('|', "")
@@ -90,7 +93,7 @@ class MangaParkSource(private val client: OkHttpClient) {
     internal fun parseSearch(html: String): List<Manga> {
         val out = LinkedHashMap<String, Manga>()
         // Primary: JSON-LD ItemList (SearchResultsPage) gives reliable slug+name.
-        val itemRe = Regex("""\{"@type":"ListItem","position":\d+,"url":"https://mangapark\.cc/manga/([^"]+)","name":"([^"]+)"\}""")
+        val itemRe = Regex("""\{"@type":"ListItem","position":\d+,"url":"${Regex.escape(base)}/manga/([^"]+)","name":"([^"]+)"\}""")
         for (m in itemRe.findAll(html)) {
             val slug = m.groupValues[1].substringBefore('?').substringBefore('/')
             val title = unescapeJson(m.groupValues[2])
@@ -145,7 +148,7 @@ class MangaParkSource(private val client: OkHttpClient) {
 
     internal fun parseDetail(html: String, slug: String): Manga {
         val title = Regex("""property="og:title"\s+content="([^"]+)"""").find(html)?.groupValues?.getOrNull(1)
-            ?.let { htmlText(it).substringBefore(" - MangaPark").substringBefore(" |").trim() }
+            ?.let { htmlText(it).substringBefore(" - MangaPark").substringBefore(" |").substringBefore(" Manga –").trim() }
             ?.ifBlank { null }
             ?: Regex("""<h3[^>]*>(.*?)</h3>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)?.let(::htmlText)?.trim()
             ?: slug.replace('-', ' ').replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.ENGLISH) else it.toString() }
@@ -160,7 +163,13 @@ class MangaParkSource(private val client: OkHttpClient) {
         val alts = Regex(""""alternateName"\s*:\s*\[([^\]]*)\]""").find(html)?.groupValues?.getOrNull(1)
             ?.let { Regex("\"([^\"]+)\"").findAll(it).map { m -> unescapeJson(m.groupValues[1]) }.filter { it.isNotBlank() }.toList() }
             .orEmpty()
+        // Current pages show the state as the first line of the info block: <div class="info"><p>Completed</p>
+        val infoState = Regex("""class="info">\s*<p>\s*([A-Za-z]+)\s*</p>""").find(html)?.groupValues?.get(1)?.lowercase()
         val status = when {
+            infoState == "completed" -> MangaStatus.COMPLETED
+            infoState == "ongoing" || infoState == "releasing" -> MangaStatus.ONGOING
+            infoState == "hiatus" -> MangaStatus.HIATUS
+            infoState?.startsWith("cancel") == true -> MangaStatus.CANCELLED
             Regex("status[^<]{0,80}Completed", RegexOption.IGNORE_CASE).containsMatchIn(html) -> MangaStatus.COMPLETED
             Regex("status[^<]{0,80}Ongoing|status[^<]{0,80}Releasing", RegexOption.IGNORE_CASE).containsMatchIn(html) -> MangaStatus.ONGOING
             Regex("status[^<]{0,80}Hiatus", RegexOption.IGNORE_CASE).containsMatchIn(html) -> MangaStatus.HIATUS
@@ -168,10 +177,17 @@ class MangaParkSource(private val client: OkHttpClient) {
             else -> MangaStatus.UNKNOWN
         }
         val author = Regex("""class="[^"]*author[^"]*"[^>]*>.*?<a[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)?.let(::htmlText)
+            ?: Regex("""/author/[^"]+"\s*title="([^"]+)"""").findAll(html).map { htmlText(it.groupValues[1]) }.distinct().toList()
+                .joinToString(", ").ifBlank { null }
+        // The Book JSON-LD lists the title's own genres; the /genre/ links alone also pick up the whole site menu.
         val genres = dedupeGenreNames(
-            Regex("""/genre/[^"]+"""").findAll(html).mapNotNull { m ->
-                m.value.substringAfterLast('/').substringBefore('?').replace('-', ' ').trim().ifBlank { null }
-            }.toList(),
+            Regex(""""genre"\s*:\s*\[([^\]]*)\]""").find(html)?.groupValues?.getOrNull(1)
+                ?.let { Regex("\"([^\"]+)\"").findAll(it).map { m -> unescapeJson(m.groupValues[1]) }.toList() }.orEmpty()
+                .ifEmpty {
+                    Regex("""/genre/[^"]+"""").findAll(html).mapNotNull { m ->
+                        m.value.substringAfterLast('/').substringBefore('?').replace('-', ' ').trim().ifBlank { null }
+                    }.toList()
+                },
         ).take(12)
         val type = Regex("""Type:\s*</span>\s*<span[^>]*>\s*(Manga|Manhwa|Manhua)\s*</span>""", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.getOrNull(1)
