@@ -12,7 +12,7 @@ fun mangaCacheClient(base: OkHttpClient, cache: Cache?): OkHttpClient =
 
 private val SEARCH_PARAMS = listOf("q", "s", "query", "keyword", "search")
 private val READER_PATH = Regex("""chapter-\d|-ch-\d|/read/|/viewer|chapter/detail""")
-private val CHALLENGE_MARKERS = listOf("Just a moment", "cf-chl", "challenge-platform", "Attention Required")
+private val CHALLENGE_MARKERS = listOf("Just a moment", "cf-chl", "_cf_chl", "challenge-platform", "Attention Required")
 private const val MIN_BODY_BYTES = 300
 
 /**
