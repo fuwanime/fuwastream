@@ -38,7 +38,7 @@ class AnimeHostOverrideTest {
 
     private fun unusedDao(): com.fuwanime.data.local.NovelProgressDao = java.lang.reflect.Proxy.newProxyInstance(
         javaClass.classLoader, arrayOf(com.fuwanime.data.local.NovelProgressDao::class.java),
-    ) { _, _, _ -> error("not used") } as com.fuwanime.data.local.NovelProgressDao
+    ) { _, m, _ -> if (m.returnType == kotlinx.coroutines.flow.Flow::class.java) kotlinx.coroutines.flow.emptyFlow<Any>() else error("not used") } as com.fuwanime.data.local.NovelProgressDao
 
     private fun assertFalse(b: Boolean) = assertTrue(!b)
 
