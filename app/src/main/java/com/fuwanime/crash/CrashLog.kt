@@ -19,7 +19,7 @@ class CrashReport(
     val device: String, val abi: String, val thread: String, val stack: String,
 ) {
     fun format(): String = buildString {
-        appendLine("Time: ${java.time.Instant.ofEpochMilli(time)}")
+        appendLine("Time: ${java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(time))}")
         appendLine("App: $appVersion ($versionCode)")
         appendLine("Android: $androidSdk")
         appendLine("Device: $device")
