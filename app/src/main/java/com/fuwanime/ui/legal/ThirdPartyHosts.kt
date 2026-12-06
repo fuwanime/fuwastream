@@ -27,7 +27,7 @@ val THIRD_PARTY_HOSTS: List<HostGroup> = listOf(
     HostGroup(R.string.legal_hosts_update, listOf("github.com", "githubusercontent.com")),
     HostGroup(
         R.string.legal_hosts_trailer,
-        listOf("youtube.com", "youtube-nocookie.com", "google.com", "gstatic.com", "googlevideo.com", "ytimg.com", "dailymotion.com", "dmcdn.net", "youtu.be"),
+        listOf("youtube.com", "youtube-nocookie.com", "google.com", "gstatic.com", "googlevideo.com", "ytimg.com", "dailymotion.com", "dm.com", "dmcdn.net", "youtu.be"),
     ),
     HostGroup(R.string.legal_hosts_images, listOf("pstatic.net", "rawkuma.com")),
 )
