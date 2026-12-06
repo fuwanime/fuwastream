@@ -4,7 +4,6 @@ import com.fuwanime.util.runSuspendCatching
 import com.fuwanime.R
 import com.fuwanime.data.isMatureAnimeGenre
 import com.fuwanime.util.UiText
-import com.fuwanime.util.perfSpan
 import com.fuwanime.util.UiTextException
 import com.fuwanime.util.BoundedCache
 import kotlinx.coroutines.CancellationException
@@ -248,7 +247,7 @@ class MangaRepository(
                     ?: throw java.io.IOException("Chapters unavailable")).also { if (it.isNotEmpty()) ownChapterCache[manga.id] = it }
             }
             var last: MergeProgress? = null
-            perfSpan("manga.merge") { emitAll(progressiveMerge(primary, others).onEach { last = it }) }
+            emitAll(progressiveMerge(primary, others).onEach { last = it })
             val done = checkNotNull(last)
             if (done.chapters.isNotEmpty()) { if (!threw.get()) mergedCache[manga.id] = done.chapters; return@flow }
             // Nothing yet: actively discover alternatives by title.
