@@ -132,6 +132,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Chapter numbers read so far, whichever source the read copy came from. */
@@ -202,13 +203,16 @@ class MangaDetailViewModel(
             MangaDetailState(r.manga, r.chapters, r.error, r.chaptersError, h, f, status, pref)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MangaDetailState())
 
+    private var loadJob: Job? = null
+
     init { load(fresh = false) }
 
     /** [fresh] (retry) forgets what was found before; opening the page reuses it. */
     fun load(fresh: Boolean = true) {
+        loadJob?.cancel() // a retry must not race the previous merge's late emissions
         remote.value = Remote()
         if (fresh) repo.clearMerged(id)
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             val manga = try { repo.detail(id) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 val saved = runCatching { downloadRepo.offlineManga(id) }.getOrNull()
                 remote.value = if (saved != null) Remote(manga = saved, chapters = runCatching { downloadRepo.offline(id) }.getOrDefault(emptyList()))

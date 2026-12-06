@@ -21,10 +21,16 @@ class ProgressiveMergeTest {
     private fun List<MangaChapter>.ids() = map { it.id }
 
     @Test fun emitsInAnswerOrderAndEndsWithSourceOrderMerge() = runTest {
-        val out = progressiveMerge(src(300, "a"), listOf(src(100, "b"), src(200, "c"))).toList()
-        assertEquals(listOf(listOf("b"), listOf("b", "c"), listOf("a", "b", "c")), out.map { it.chapters.ids() })
+        val out = progressiveMerge(src(100, "a"), listOf(src(300, "b"), src(200, "c"))).toList()
+        assertEquals(listOf(listOf("a"), listOf("a", "c"), listOf("a", "b", "c")), out.map { it.chapters.ids() })
         assertEquals(listOf(1 to 3, 2 to 3, 3 to 3), out.map { it.answered to it.total })
         assertTrue(out.last().complete)
+    }
+
+    @Test fun holdsPartialListsUntilTheOpenedSourceAnswers() = runTest {
+        val out = progressiveMerge(src(300, "a"), listOf(src(100, "b"), src(200, "c"))).toList()
+        assertEquals(listOf(listOf("a", "b", "c")), out.map { it.chapters.ids() })
+        assertEquals(3, out.single().answered)
     }
 
     @Test fun firstEmissionDoesNotWaitForSlowSources() = runTest {

@@ -19,7 +19,7 @@ data class MergeProgress(
 
 /**
  * Runs the opened source ([primary], index 0) and every one of [others] at once and emits the growing merged list
- * each time one answers. A source that throws counts as answered with no chapters, so the flow never waits on it.
+ * each time one answers once the opened source has. A source that throws counts as answered with no chapters, so the flow never waits on it.
  * Emissions follow answer order; the list itself keeps source order, so the last emission is the full merge.
  */
 internal fun progressiveMerge(
@@ -35,7 +35,8 @@ internal fun progressiveMerge(
         parts[i] = result.getOrDefault(emptyList())
         if (i == 0) primaryError = result.exceptionOrNull()
         answered++
-        send(MergeProgress(parts.filterNotNull().flatten(), answered, parts.size, primaryError))
+        // Hold partial lists until the opened source has answered, so language and "Lanjut" do not jump.
+        if (parts[0] != null) send(MergeProgress(parts.filterNotNull().flatten(), answered, parts.size, primaryError))
     }
     launch { deliver(0, runSuspendCatching { primary() }) }
     others.forEachIndexed { i, o -> launch { deliver(i + 1, runSuspendCatching { o() }) } }
