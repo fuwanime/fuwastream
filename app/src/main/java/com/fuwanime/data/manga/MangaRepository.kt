@@ -50,7 +50,6 @@ class MangaRepository(
     private val detailFlight = Coalescer<String, Manga>(scope)
     private val chaptersFlight = Coalescer<String, List<MangaChapter>>(scope)
     private val pagesFlight = Coalescer<String, List<String>>(scope)
-    private val detailCache = BoundedCache<String, Manga>(32)
     private val sourceCache = BoundedCache<String, List<Manga>>(64)
     private val mergedCache = BoundedCache<String, List<MangaChapter>>(24)
     private val ownChapterCache = BoundedCache<String, List<MangaChapter>>(24)
@@ -207,7 +206,9 @@ class MangaRepository(
 
     private suspend fun loadSources(manga: Manga): List<Manga> = coroutineScope {
         val names = listOf(manga.title) + manga.altTitles.filter { n -> n.count(Char::isLetterOrDigit) >= 5 }
-        suspend fun look(block: suspend () -> Manga?) = runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.getOrNull()
+        var threw = false
+        suspend fun look(block: suspend () -> Manga?) =
+            runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.onFailure { threw = true }.getOrNull()
         val others = listOfNotNull(
             if (isShinigamiId(manga.id)) null else async { look { shinigami?.find(names) } },
             if (isKomikuId(manga.id)) null else async { look { komiku?.find(names) } },
@@ -217,7 +218,8 @@ class MangaRepository(
             rawkuma?.takeIf { !isRawkumaId(manga.id) && manga.allowsRawkuma() }
                 ?.let { source -> async { look { source.find(names) } } },
         ).awaitAll().filterNotNull()
-        (listOf(manga) + others).distinctBy { it.id }.also { sourceCache[manga.id] = it }
+        // A lookup that threw (429, offline) must not pin a partial result; one that found nothing may.
+        (listOf(manga) + others).distinctBy { it.id }.also { if (!threw) sourceCache[manga.id] = it }
     }
 
     /** Every chapter of [manga] on every source, all languages. Fails only if every source fails. */
@@ -225,6 +227,8 @@ class MangaRepository(
 
     private suspend fun loadMerged(manga: Manga): List<MangaChapter> = coroutineScope {
         val found = sources(manga)
+        val complete = sourceCache[manga.id] != null // sources() skips its cache when a lookup threw
+        fun List<MangaChapter>.keep() = also { if (complete) mergedCache[manga.id] = it }
         val results = found.mapIndexed { i, m ->
             async {
                 runSuspendCatching {
@@ -235,7 +239,7 @@ class MangaRepository(
             }
         }.awaitAll()
         val merged = results.flatMap { it.getOrDefault(emptyList()) }
-        if (merged.isNotEmpty()) return@coroutineScope merged.also { mergedCache[manga.id] = it }
+        if (merged.isNotEmpty()) return@coroutineScope merged.keep()
         // Primary yielded nothing: actively discover alternatives by title.
         if (results.firstOrNull()?.isFailure == true || merged.isEmpty()) {
             val names = (listOf(manga.title) + manga.altTitles).filter { it.isNotBlank() }.distinct()
@@ -245,11 +249,11 @@ class MangaRepository(
                 val extra = alts.map { m ->
                     async { runSuspendCatching { withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty() } }
                 }.awaitAll().flatMap { it.getOrDefault(emptyList()) }
-                if (extra.isNotEmpty()) return@coroutineScope extra.also { mergedCache[manga.id] = it }
+                if (extra.isNotEmpty()) return@coroutineScope extra.keep()
             }
         }
         if (results.all { it.isFailure }) throw (results.first().exceptionOrNull() ?: notFound())
-        merged.also { mergedCache[manga.id] = it }
+        merged.keep()
     }
 
     fun clearMerged(mangaId: String) {
@@ -282,10 +286,7 @@ class MangaRepository(
             .awaitAll().filterNotNull().distinctBy { it.id }
     }
 
-    /** The last detail fetched for [id], so a reopened title or the reader needs no round trip. */
-    fun cachedDetail(id: String): Manga? = detailCache[id]
-
-    suspend fun detail(id: String): Manga = detailFlight.get(id) { loadDetail(id).also { detailCache[id] = it } }
+    suspend fun detail(id: String): Manga = detailFlight.get(id) { loadDetail(id) }
 
     private suspend fun loadDetail(id: String): Manga {
         if (isShinigamiId(id)) return shinigami?.detail(id) ?: throw notFound()
