@@ -1,0 +1,28 @@
+<resources>
+    <string name="webdav_title">WebDAV sync</string>
+    <string name="webdav_off">Off</string>
+    <string name="webdav_never">Never synced</string>
+    <string name="webdav_last">Last synced: %1$s</string>
+    <string name="webdav_status">Status: %1$s</string>
+    <string name="webdav_disclosure">Optional. Your backup (favourites, history, progress) is sent to your own WebDAV server over https, with no extra encryption by the app. Items deleted on one phone can come back from another (deletions do not sync). The password is kept in a private file that is not part of backups and is erased by \"Delete all data\"; the file on the server stays.</string>
+    <string name="webdav_url">Server address (https)</string>
+    <string name="webdav_user">Username</string>
+    <string name="webdav_password">App password</string>
+    <string name="webdav_folder">Folder</string>
+    <string name="webdav_sync_settings">Sync settings too</string>
+    <string name="webdav_periodic">Sync automatically every 12 hours (Wi-Fi only)</string>
+    <string name="webdav_test">Test connection</string>
+    <string name="webdav_sync_now">Sync now</string>
+    <string name="webdav_test_ok">Connection works</string>
+    <string name="webdav_sync_ok">Sync finished</string>
+    <string name="webdav_err_https">The address must start with https://</string>
+    <string name="webdav_err_auth">Wrong username or password</string>
+    <string name="webdav_err_forbidden">The server denied access</string>
+    <string name="webdav_err_notfound">Address or folder not found</string>
+    <string name="webdav_err_conflict">The file changed on another device; try again</string>
+    <string name="webdav_err_redirect">The server redirects elsewhere; use the final address</string>
+    <string name="webdav_err_toolarge">The backup on the server is too large</string>
+    <string name="webdav_err_corrupt">The file on the server is not a valid backup</string>
+    <string name="webdav_err_toonew">The file on the server was made by a newer app version</string>
+    <string name="webdav_err_other">Failed: %1$s</string>
+</resources>

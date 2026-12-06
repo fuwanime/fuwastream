@@ -23,7 +23,7 @@ class BackupRulesTest {
     private fun excludesExternal(file: String, section: String) = excludes(file, section, "external", ".")
 
     // Translator account stores hold emails, passwords and API keys in plain text; they must never leave the device.
-    private val credentialFiles = listOf("mangatranslate_accounts.json", "ismanga_accounts.json")
+    private val credentialFiles = listOf("mangatranslate_accounts.json", "ismanga_accounts.json", "webdav_auth.json")
     private val sections = listOf(
         "backup_rules.xml" to "full-backup-content",
         "data_extraction_rules.xml" to "cloud-backup",

@@ -1,0 +1,28 @@
+<resources>
+    <string name="webdav_title">Sinkron WebDAV</string>
+    <string name="webdav_off">Nonaktif</string>
+    <string name="webdav_never">Belum pernah disinkronkan</string>
+    <string name="webdav_last">Terakhir sinkron: %1$s</string>
+    <string name="webdav_status">Status: %1$s</string>
+    <string name="webdav_disclosure">Opsional. Cadangan (favorit, riwayat, progres) dikirim ke server WebDAV milikmu lewat https, tanpa enkripsi tambahan dari aplikasi. Item yang dihapus di satu HP bisa muncul lagi dari HP lain (penghapusan tidak ikut tersinkron). Kata sandi disimpan di file privat yang tidak ikut cadangan dan terhapus bersama \"Hapus semua data\"; file di server tetap ada.</string>
+    <string name="webdav_url">Alamat server (https)</string>
+    <string name="webdav_user">Nama pengguna</string>
+    <string name="webdav_password">Kata sandi aplikasi</string>
+    <string name="webdav_folder">Folder</string>
+    <string name="webdav_sync_settings">Sinkronkan pengaturan juga</string>
+    <string name="webdav_periodic">Sinkron otomatis tiap 12 jam (Wi-Fi saja)</string>
+    <string name="webdav_test">Tes koneksi</string>
+    <string name="webdav_sync_now">Sinkronkan sekarang</string>
+    <string name="webdav_test_ok">Koneksi berhasil</string>
+    <string name="webdav_sync_ok">Sinkronisasi selesai</string>
+    <string name="webdav_err_https">Alamat harus diawali https://</string>
+    <string name="webdav_err_auth">Nama pengguna atau kata sandi salah</string>
+    <string name="webdav_err_forbidden">Akses ditolak server</string>
+    <string name="webdav_err_notfound">Alamat atau folder tidak ditemukan</string>
+    <string name="webdav_err_conflict">File berubah di perangkat lain; coba lagi</string>
+    <string name="webdav_err_redirect">Server mengalihkan ke alamat lain; pakai alamat akhirnya</string>
+    <string name="webdav_err_toolarge">File cadangan di server terlalu besar</string>
+    <string name="webdav_err_corrupt">File di server bukan cadangan yang valid</string>
+    <string name="webdav_err_toonew">File di server dibuat versi aplikasi yang lebih baru</string>
+    <string name="webdav_err_other">Gagal: %1$s</string>
+</resources>
