@@ -213,8 +213,8 @@ class MangaDetailViewModel(
     fun load(fresh: Boolean = true) {
         loadJob?.cancel() // a retry must not race the previous merge's late emissions
         remote.value = Remote()
-        if (fresh) repo.clearMerged(id)
         loadJob = viewModelScope.launch {
+            if (fresh) repo.clearMerged(id) // must finish before the merge starts, or it reads the copy being forgotten
             val manga = try { perfSpan("detail.load") { repo.detail(id) } } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 val saved = runCatching { downloadRepo.offlineManga(id) }.getOrNull()
                 remote.value = if (saved != null) Remote(manga = saved, chapters = runCatching { downloadRepo.offline(id) }.getOrDefault(emptyList()))
@@ -230,7 +230,9 @@ class MangaDetailViewModel(
                 // Every source's chapters, every language; chapters appear as each source answers.
                 perfSpan("detail.mergeComplete") {
                     repo.mergedChaptersFlow(manga).collect { p ->
-                        if (p.chapters.isNotEmpty() || p.complete) remote.value = remote.value.copy(chapters = p.chapters)
+                        // The stored list shows first; a live partial smaller than it must not make the screen shrink.
+                        val shown = remote.value.chapters?.size ?: 0
+                        if (p.complete || (p.chapters.isNotEmpty() && p.chapters.size >= shown)) remote.value = remote.value.copy(chapters = p.chapters)
                     }
                 }
             } catch (e: CancellationException) {

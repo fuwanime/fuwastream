@@ -4,6 +4,7 @@ import com.fuwanime.data.manga.KomikuSource
 import com.fuwanime.data.manga.KakaMangaSource
 import com.fuwanime.data.manga.MangaParkSource
 import com.fuwanime.data.manga.RawkumaSource
+import com.fuwanime.data.manga.RoomMangaCacheStore
 import com.fuwanime.data.manga.ShinigamiApi
 import com.fuwanime.data.manga.ShinigamiSource
 import com.fuwanime.data.manga.WebtoonSource
@@ -189,6 +190,7 @@ class AppContainer(private val app: Application) {
             mangaPark = MangaParkSource(mangaHttpClient),
             rawkuma = RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }),
             mature = { !settingsStore.hideMature.first() },
+            store = RoomMangaCacheStore(database.mangaCacheDao()),
             httpCache = mangaHttpCache,
         )
     }
