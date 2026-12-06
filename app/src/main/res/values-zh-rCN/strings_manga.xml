@@ -32,6 +32,7 @@
     <string name="manga_reader_scanlation">汉化组：%1$s</string>
     <string name="manga_reader_reload">重新加载图片</string>
     <string name="manga_reader_page_cd">第 %1$d 页</string>
+    <string name="manga_reader_slider_cd">页码</string>
     <string name="manga_reader_translate">翻译</string>
     <string name="manga_reader_translate_title">印尼语翻译</string>
     <string name="manga_reader_translating">正在翻译页面…</string>

@@ -1,5 +1,8 @@
 package com.fuwanime.ui.manga
 
+import com.fuwanime.data.local.ReaderMode
+import kotlin.math.roundToInt
+
 /** How long the reader bars stay up after the last interaction before auto-hiding. */
 const val READER_CONTROLS_HIDE_DELAY_MS = 3_000L
 
@@ -28,3 +31,13 @@ data class ReaderControlsState(
     fun remainingMs(nowMs: Long): Long =
         if (!visible) 0L else (READER_CONTROLS_HIDE_DELAY_MS - (nowMs - lastInteractionMs)).coerceAtLeast(0L)
 }
+
+/** Page index for a slider value (nearest page, clamped). The index never flips with reading direction. */
+fun pageFromSlider(value: Float, pageCount: Int): Int =
+    if (pageCount <= 0) 0 else value.roundToInt().coerceIn(0, pageCount - 1)
+
+fun sliderValueForPage(page: Int, pageCount: Int): Float =
+    page.coerceIn(0, (pageCount - 1).coerceAtLeast(0)).toFloat()
+
+/** Right-to-left reading puts page 1 on the right, so the slider is mirrored to match the pager. */
+fun sliderReversed(mode: ReaderMode): Boolean = mode == ReaderMode.RIGHT_TO_LEFT

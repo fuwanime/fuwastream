@@ -32,6 +32,7 @@
     <string name="manga_reader_scanlation">Scanlation: %1$s</string>
     <string name="manga_reader_reload">Reload image</string>
     <string name="manga_reader_page_cd">Page %1$d</string>
+    <string name="manga_reader_slider_cd">Page</string>
     <string name="manga_reader_translate">Translate</string>
     <string name="manga_reader_translate_title">Indonesian translation</string>
     <string name="manga_reader_translating">Translating page…</string>
