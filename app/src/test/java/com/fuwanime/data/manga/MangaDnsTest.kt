@@ -40,12 +40,18 @@ class MangaDnsTest {
         assertEquals(listOf("1.2.3.4"), ips.map { it.hostAddress })
     }
 
+    @Test fun aSlowAaaaDoesNotHoldBackTheAAnswer() {
+        val start = System.nanoTime()
+        val ips = dns { _, t -> if (t == 1) resp(1, "1.2.3.4") else { Thread.sleep(3_000); resp(28, "2001:db8::1") } }.lookup("komiku.org")
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertEquals(listOf("1.2.3.4"), ips.map { it.hostAddress })
+        assertTrue("took $ms ms", ms < 1_500)
+    }
+
     @Test fun ipv4OnlyWhenFlagOff() {
         val types = java.util.Collections.synchronizedList(mutableListOf<Int>())
         dns(includeIpv6 = false) { _, t -> types += t; resp(1, "1.2.3.4") }.lookup("komiku.org")
         assertEquals(listOf(1), types)
-        assertEquals(listOf(1), dohQueryTypes(false))
-        assertEquals(listOf(1, 28), dohQueryTypes(true))
     }
 
     @Test fun mergeKeepsWorkingFamily() {

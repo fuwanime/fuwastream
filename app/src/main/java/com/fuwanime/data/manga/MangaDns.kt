@@ -6,6 +6,7 @@ import com.squareup.moshi.Moshi
 import java.net.InetAddress
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import okhttp3.Dns
 import okhttp3.OkHttpClient
@@ -27,7 +28,8 @@ fun dohAddresses(r: DohResponse): List<String> =
 /** One-line revert if IPv6 misbehaves in the field. OkHttp 5 races IPv6 and IPv4 (Happy Eyeballs), so a dead AAAA no longer stalls a dial. */
 const val DOH_INCLUDE_IPV6 = true
 
-fun dohQueryTypes(includeIpv6: Boolean): List<Int> = if (includeIpv6) listOf(1, 28) else listOf(1)
+/** How long a lookup waits for AAAA once A has answered; a slow AAAA never holds A back longer. */
+const val AAAA_GRACE_MS = 300L
 
 /** Joins the A and AAAA answers, IPv4 first. A failed or empty family is ignored; null when neither answered. */
 fun mergeDoh(a: DohResponse?, aaaa: DohResponse?): DohResponse? {
@@ -53,8 +55,11 @@ class MangaDns(
     override fun lookup(hostname: String): List<InetAddress> {
         if (!needsDoh(hostname, domains())) return fallback.lookup(hostname)
         cache[hostname]?.takeIf { now() < it.first }?.let { return it.second }
-        val (a, aaaa) = dohQueryTypes(includeIpv6).map { t -> CompletableFuture.supplyAsync { runCatching { query(hostname, t) }.getOrNull() } }
-            .let { f -> f[0].join() to f.getOrNull(1)?.join() }
+        val aaaaFuture = if (includeIpv6) CompletableFuture.supplyAsync({ runCatching { query(hostname, 28) }.getOrNull() }, aaaaPool) else null
+        val a = runCatching { query(hostname, 1) }.getOrNull()
+        // With a usable A answer, AAAA gets a short grace; without one, it gets its full query time.
+        val wait = if (a?.status == 0 && a.answer.isNotEmpty()) AAAA_GRACE_MS else AAAA_FULL_WAIT_MS
+        val aaaa = aaaaFuture?.let { f -> runCatching { f.get(wait, TimeUnit.MILLISECONDS) }.getOrNull() }
         val response = mergeDoh(a, aaaa)
         val ips = response?.let(::dohAddresses).orEmpty().mapNotNull { runCatching { InetAddress.getByName(it) }.getOrNull() }
         if (ips.isEmpty()) return fallback.lookup(hostname)
@@ -64,6 +69,9 @@ class MangaDns(
     }
 
     private companion object {
+        const val AAAA_FULL_WAIT_MS = 10_000L
+        // Own daemon pool, not the shared commonPool, so a burst of lookups never queues behind other work.
+        val aaaaPool = Executors.newCachedThreadPool { r -> Thread(r, "doh-aaaa").apply { isDaemon = true } }
         // dns.google by IP, so the resolver itself never depends on the ISP's DNS.
         val GOOGLE = listOf("8.8.8.8", "8.8.4.4").map { InetAddress.getByName(it) }
         val client: OkHttpClient by lazy {
