@@ -34,7 +34,9 @@ import com.fuwanime.data.backup.WebDavSync
 import com.fuwanime.data.backup.WebDavSyncWorker
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -69,11 +71,17 @@ fun WebDavDialog(sync: WebDavSync, onDismiss: () -> Unit, onChanged: () -> Unit,
     LaunchedEffect(Unit) { cfg = withContext(Dispatchers.IO) { sync.store.load() } }
     val c = cfg ?: return
 
-    fun save(next: WebDavConfig) {
-        cfg = next
-        scope.launch(Dispatchers.IO) { sync.store.update { next.copy(lastMs = it.lastMs, lastError = it.lastError) } }
-        if (next.periodic && next.configured) WebDavSyncWorker.schedule(context) else WebDavSyncWorker.cancel(context)
+    // Edits stay in memory; one ordered write happens on close and before a sync (never per keystroke).
+    fun save(next: WebDavConfig) { cfg = next }
+
+    fun finish() {
+        // ATOMIC + NonCancellable: the write still lands after the dialog leaves composition.
+        scope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) {
+            withContext(NonCancellable) { sync.store.update { c.copy(lastMs = it.lastMs, lastError = it.lastError) } }
+        }
+        if (c.periodic && c.configured) WebDavSyncWorker.schedule(context) else WebDavSyncWorker.cancel(context)
         onChanged()
+        onDismiss()
     }
 
     fun run(block: suspend () -> String?, ok: Int) {
@@ -89,7 +97,7 @@ fun WebDavDialog(sync: WebDavSync, onDismiss: () -> Unit, onChanged: () -> Unit,
     }
 
     AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
+        onDismissRequest = { if (!busy) finish() },
         title = { Text(stringResource(R.string.webdav_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -113,6 +121,6 @@ fun WebDavDialog(sync: WebDavSync, onDismiss: () -> Unit, onChanged: () -> Unit,
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss, enabled = !busy) { Text(stringResource(R.string.mine_close)) } },
+        confirmButton = { TextButton(::finish, enabled = !busy) { Text(stringResource(R.string.mine_close)) } },
     )
 }
