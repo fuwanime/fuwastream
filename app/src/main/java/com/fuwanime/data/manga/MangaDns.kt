@@ -16,20 +16,8 @@ data class DohResponse(@Json(name = "Status") val status: Int = -1, @Json(name =
 @JsonClass(generateAdapter = true)
 data class DohAnswer(@Json(name = "type") val type: Int = 0, @Json(name = "TTL") val ttl: Int = 0, @Json(name = "data") val data: String = "")
 
-private val DOH_DOMAINS = listOf(
-    "comix.ws",
-    "shngm.io",
-    "shngm.id",
-    "shinigami.io",
-    "shinigami.gg",
-    "komiku.org",
-    "komiku.to",
-    "rawkuma.net",
-    "rawkuma.com",
-)
-
-/** Manga hosts that Indonesian ISP DNS may block; they are resolved over HTTPS. */
-fun needsDoh(host: String): Boolean = DOH_DOMAINS.any { host == it || host.endsWith(".$it") }
+/** Manga hosts that Indonesian ISP DNS may block; they are resolved over HTTPS. [domains] come from the source registry. */
+fun needsDoh(host: String, domains: Set<String>): Boolean = domains.any { host == it || host.endsWith(".$it") }
 
 /** IPv4/IPv6 addresses (A = 1, AAAA = 28) from a DNS-over-HTTPS JSON answer; CNAME hops are skipped. */
 fun dohAddresses(r: DohResponse): List<String> =
@@ -41,6 +29,8 @@ fun dohAddresses(r: DohResponse): List<String> =
  * and any DoH failure, uses the system resolver.
  */
 class MangaDns(
+    /** Read per lookup: the registry is built after the HTTP client that uses this resolver. */
+    private val domains: () -> Set<String>,
     private val fallback: Dns = Dns.SYSTEM,
     private val now: () -> Long = System::currentTimeMillis,
     private val query: (String) -> DohResponse? = ::googleDoh,
@@ -48,7 +38,7 @@ class MangaDns(
     private val cache = ConcurrentHashMap<String, Pair<Long, List<InetAddress>>>()
 
     override fun lookup(hostname: String): List<InetAddress> {
-        if (!needsDoh(hostname)) return fallback.lookup(hostname)
+        if (!needsDoh(hostname, domains())) return fallback.lookup(hostname)
         cache[hostname]?.takeIf { now() < it.first }?.let { return it.second }
         val response = runCatching { query(hostname) }.getOrNull()
         val ips = response?.let(::dohAddresses).orEmpty().mapNotNull { runCatching { InetAddress.getByName(it) }.getOrNull() }

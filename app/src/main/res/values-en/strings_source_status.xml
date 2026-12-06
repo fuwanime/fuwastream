@@ -1,0 +1,11 @@
+<resources>
+    <string name="source_status_title">Source status</string>
+    <string name="source_status_desc">How each manga source has been doing</string>
+    <string name="source_status_ok">OK</string>
+    <string name="source_status_failed">Failing</string>
+    <string name="source_status_disabled">Disabled by developer</string>
+    <string name="source_status_unused">Not used yet</string>
+    <string name="source_status_counts">%1$d ok · %2$d failed</string>
+    <string name="source_status_last">Last tried %1$s</string>
+    <string name="source_status_note">Stored on this device only. Nothing is sent.</string>
+</resources>

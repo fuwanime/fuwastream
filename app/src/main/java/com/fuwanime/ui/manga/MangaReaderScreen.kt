@@ -1,11 +1,5 @@
 package com.fuwanime.ui.manga
 
-import com.fuwanime.data.manga.isKomikuId
-import com.fuwanime.data.manga.isShinigamiId
-import com.fuwanime.data.manga.isKakaMangaId
-import com.fuwanime.data.manga.isMangaParkId
-import com.fuwanime.data.manga.isRawkumaId
-import com.fuwanime.data.manga.isWebtoonId
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
@@ -1001,14 +995,10 @@ private fun ChapterPicker(chapters: List<MangaChapter>, currentId: String, onPic
 
 @Composable
 private fun Credit(chapter: MangaChapter, modifier: Modifier = Modifier) {
+    val sourceRes = readerLabelRes(chapter.id)
     Text(
         when {
-            isShinigamiId(chapter.id) -> stringResource(R.string.manga_reader_source_shinigami)
-            isKomikuId(chapter.id) -> stringResource(R.string.manga_reader_source_komiku)
-            isWebtoonId(chapter.id) -> stringResource(R.string.manga_reader_source_webtoon)
-            isKakaMangaId(chapter.id) -> stringResource(R.string.manga_reader_source_kakamanga)
-            isMangaParkId(chapter.id) -> stringResource(R.string.manga_reader_source_mangapark)
-            isRawkumaId(chapter.id) -> stringResource(R.string.manga_reader_source_rawkuma)
+            sourceRes != null -> stringResource(sourceRes)
             chapter.group != null -> stringResource(R.string.manga_reader_scanlation, chapter.group)
             else -> chapter.group ?: stringResource(R.string.manga_reader_source_mangapark)
         },

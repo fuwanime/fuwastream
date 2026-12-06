@@ -1,6 +1,7 @@
 <resources>
     <string name="manga_error_not_found">Manga tidak ditemukan.</string>
     <string name="manga_source_catalog_down">Sumber manga Inggris sedang tidak dapat diakses. Sumber Indonesia tetap tersedia.</string>
+    <string name="manga_source_disabled">Sumber ini dimatikan sementara oleh pengembang. Chapter yang sudah diunduh tetap bisa dibaca.</string>
     <string name="manga_source_catalog_retry">Coba lagi</string>
     <string name="manga_source_catalog_filter">Filter ini mungkin tidak tersedia. Coba hapus filter atau gunakan pencarian.</string>
     <string name="manga_status_ongoing">Berjalan</string>

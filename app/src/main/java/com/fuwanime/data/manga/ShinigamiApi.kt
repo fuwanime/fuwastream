@@ -5,6 +5,7 @@ import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import java.text.SimpleDateFormat
 import java.util.Locale
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
@@ -14,6 +15,11 @@ import retrofit2.http.Query
 
 // Shinigami (api.shngm.io): Indonesian scanlation catalogue with a plain JSON API. Ids get an "sh:" prefix in the app.
 const val SH_PREFIX = "sh:"
+
+private const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
+
+/** Compiled API host; [ShinigamiSource] requests are rewritten to the remote override when there is one. */
+const val SH_API_HOST = "api.shinigami.io"
 
 fun isShinigamiId(id: String): Boolean = id.startsWith(SH_PREFIX)
 private fun String.raw() = removePrefix(SH_PREFIX)
@@ -151,7 +157,7 @@ interface ShinigamiApi {
 
     companion object {
         // The old api.shngm.io host answers 502 since early December 2026.
-        const val BASE_URL = "https://api.shinigami.io/"
+        const val BASE_URL = "https://$SH_API_HOST/"
 
         fun create(client: OkHttpClient, baseUrl: String = BASE_URL): ShinigamiApi = Retrofit.Builder()
             .baseUrl(baseUrl)
@@ -163,7 +169,15 @@ interface ShinigamiApi {
 }
 
 /** Shinigami calls for [MangaRepository]: browse, detail, chapters, pages, and finding a title there. */
-class ShinigamiSource(private val api: ShinigamiApi) {
+/** [remoteHost]: validated replacement API host from the remote sources file; the HTTP client rewrites requests to it. */
+class ShinigamiSource(private val api: ShinigamiApi, private val remoteHost: () -> String? = { null }) : MangaSource {
+    override val id = "sh"
+    override val hosts = listOf("shinigami.io", "shngm.io", "shngm.id", "shinigami.gg")
+    override val dohHosts get() = hosts + listOfNotNull(remoteHost())
+
+    // The API answers browser-like clients only.
+    override fun requestHeaders(url: HttpUrl): Map<String, String> =
+        if (url.host == (remoteHost() ?: SH_API_HOST)) mapOf("User-Agent" to BROWSER_UA, "Accept" to "application/json") else emptyMap()
     suspend fun browse(sort: String?, query: String?, page: Int = 1, format: String? = null): MangaPage {
         val offset = (page - 1) * PAGE_SIZE
         val dto = api.list(offset, PAGE_SIZE, sort, query?.trim()?.ifEmpty { null }, format)
@@ -172,16 +186,16 @@ class ShinigamiSource(private val api: ShinigamiApi) {
         return MangaPage(dto.data.map { it.toManga() }, total, offset)
     }
 
-    suspend fun detail(id: String): Manga? = api.detail(id.raw()).data?.toManga()
+    override suspend fun detail(id: String): Manga = api.detail(id.raw()).data?.toManga() ?: throw mangaNotFound()
 
     // shortcut: one request of up to MAX_CHAPTERS (the site's own limit); page with next_cursor if a title ever has more.
-    suspend fun chapters(id: String): List<MangaChapter> =
+    override suspend fun chapters(id: String): List<MangaChapter> =
         pickChapters(api.chapters(id.raw(), MAX_CHAPTERS).data.map { it.toChapter() }, "id")
 
-    suspend fun pages(chapterId: String): List<String> = api.pages(chapterId.raw()).data?.toPageUrls().orEmpty()
+    override suspend fun pages(chapterId: String): List<String> = api.pages(chapterId.raw()).data?.toPageUrls().orEmpty()
 
     /** The Shinigami entry for a title (tries each name in order), or null. */
-    suspend fun find(names: List<String>): Manga? {
+    override suspend fun find(names: List<String>): Manga? {
         return firstHit(names, 3) { name ->
             api.list(0, 10, null, name).data?.firstOrNull { sameTitle(name, it.title, it.alternatives()) }
         }?.toManga()

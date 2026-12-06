@@ -7,12 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyRow
-import com.fuwanime.data.manga.isKomikuId
-import com.fuwanime.data.manga.isKakaMangaId
-import com.fuwanime.data.manga.isMangaParkId
-import com.fuwanime.data.manga.isRawkumaId
-import com.fuwanime.data.manga.isShinigamiId
-import com.fuwanime.data.manga.isWebtoonId
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,6 +39,7 @@ import com.fuwanime.data.manga.ChapterLang
 import com.fuwanime.data.manga.availableLanguages
 import com.fuwanime.data.manga.effectiveLanguage
 import com.fuwanime.data.manga.mergeChapters
+import com.fuwanime.data.manga.MANGA_SOURCE_IDS
 import com.fuwanime.data.manga.sourceRank
 import com.fuwanime.data.manga.numberKey
 import com.fuwanime.data.manga.languageGroup
@@ -197,6 +192,9 @@ class MangaDetailViewModel(
         val error: UiText? = null,
         val chaptersError: UiText? = null,
     )
+
+    /** True when the maintainers switched this title's source off; downloaded and saved chapters still open. */
+    val sourceDisabled: Boolean get() = !repo.isSourceEnabled(id)
 
     private val remote = MutableStateFlow(Remote())
 
@@ -362,7 +360,7 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
                 val resumed = target != null && isRead(target)
                 val sources = remember(state.chapters) {
                     state.chapters.orEmpty().map { sourceRank(it.id) }.distinct().sorted()
-                        .map { SOURCE_NAMES.getOrElse(it) { "MangaPark" } }
+                        .map { rank -> sourceLabel(MANGA_SOURCE_IDS.getOrElse(rank) { "mp" } + ":") }
                 }
                 val ranges = remember(inApp) { inApp?.let { chapterRanges(it) }.orEmpty() }
                 var picked by rememberSaveable(mangaId) { mutableIntStateOf(-1) }
@@ -383,16 +381,11 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
                             onNotification = { notificationOpen = true },
                         )
                     }
+                    if (vm.sourceDisabled) item(key = "disabled") {
+                        MangaSourceNotice(null, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), R.string.manga_source_disabled)
+                    }
                     item(key = "info") {
-                        val own = when {
-                            isShinigamiId(mangaId) -> "Shinigami"
-                            isKomikuId(mangaId) -> "Komiku"
-                            isWebtoonId(mangaId) -> "WEBTOON"
-                            isKakaMangaId(mangaId) -> "MangaKakalot"
-                            isMangaParkId(mangaId) -> "MangaPark"
-                            isRawkumaId(mangaId) -> "Rawkuma"
-                            else -> "MangaPark"
-                        }
+                        val own = sourceLabel(mangaId)
                         InfoTable(manga, sources.ifEmpty { listOf(own) }.joinToString(" + "), inApp?.maxOfOrNull { it.publishAt }?.takeIf { it > 0 })
                     }
                     item(key = "read") {
@@ -524,17 +517,7 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
                             if (sources.size > 1) {
                                 stringResource(R.string.manga_credit_merged, sources.joinToString(" + "))
                             } else {
-                                stringResource(
-                                    when {
-                                        isShinigamiId(mangaId) -> R.string.manga_credit_shinigami
-                                        isKomikuId(mangaId) -> R.string.manga_credit_komiku
-                                        isWebtoonId(mangaId) -> R.string.manga_credit_webtoon
-                                        isKakaMangaId(mangaId) -> R.string.manga_credit_kakamanga
-                                        isMangaParkId(mangaId) -> R.string.manga_credit_mangapark
-                                        isRawkumaId(mangaId) -> R.string.manga_credit_rawkuma
-                                        else -> R.string.manga_credit_mangapark
-                                    },
-                                )
+                                stringResource(creditRes(mangaId))
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -614,8 +597,6 @@ private fun MangaDetailSkeleton() {
     }
 }
 
-// Indexed by sourceRank: 0 Shinigami, 1 Komiku, 2 WEBTOON, 3 MangaKakalot, 4 MangaPark, 5 Rawkuma.
-private val SOURCE_NAMES = listOf("Shinigami", "Komiku", "WEBTOON", "MangaKakalot", "MangaPark", "Rawkuma")
 private val LANG_LABELS = mapOf(ChapterLang.ID to R.string.manga_lang_id, ChapterLang.EN to R.string.manga_lang_en, ChapterLang.RAW to R.string.manga_lang_raw)
 
 /** "Ch. 12", or the chapter title for a oneshot without a number. */

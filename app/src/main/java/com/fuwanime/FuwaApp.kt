@@ -11,6 +11,9 @@ import com.fuwanime.data.manga.WebtoonSource
 import com.fuwanime.data.manga.WT_REFERER
 import com.fuwanime.data.manga.isWebtoonImage
 import com.fuwanime.data.manga.MangaDns
+import com.fuwanime.data.manga.MangaSources
+import com.fuwanime.data.manga.SH_API_HOST
+import com.fuwanime.data.remote.RemoteSourcesStore
 import kotlinx.coroutines.flow.first
 import com.fuwanime.data.backup.BackupWorker
 import com.fuwanime.data.backup.BackupRepository
@@ -68,7 +71,7 @@ import okhttp3.OkHttpClient
 /** Manual DI: one instance of each dependency for the whole process. */
 class AppContainer(private val app: Application) {
     // MangaDns only changes blocked Indonesian manga hosts; everything derived from this client inherits it.
-    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(MangaDns()).build()
+    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(MangaDns(domains = { mangaSources.dohDomains })).build()
 
     /** Connectivity plus "showing cached data since"; drives the offline indicators. */
     val networkStatus = NetworkStatus().also { it.start(app) }
@@ -149,20 +152,17 @@ class AppContainer(private val app: Application) {
     val mangaHttpClient: OkHttpClient by lazy {
         val base = metaHttpClient.newBuilder()
             .addInterceptor { chain ->
+                // A validated remote host replaces Shinigami's compiled API host (before the header rule reads the URL).
                 val req = chain.request()
-                chain.proceed(
-                    when {
-                        req.url.host == "api.shinigami.io" -> req.newBuilder()
-                            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36")
-                            .header("Accept", "application/json")
-                            .build()
-                        // Webtoon's panel CDN rejects requests without its own Referer (HTTP 403).
-                        isWebtoonImage(req.url.toString()) -> req.newBuilder()
-                            .header("Referer", WT_REFERER)
-                            .build()
-                        else -> req
-                    },
-                )
+                val host = remoteSources.state.value.host("sh")
+                val moved = if (host != null && req.url.host == SH_API_HOST) runCatching { req.url.newBuilder().host(host).build() }.getOrNull() else null // invalid host: keep the compiled one
+                chain.proceed(if (moved != null) req.newBuilder().url(moved).build() else req)
+            }
+            .addInterceptor { chain ->
+                val req = chain.request()
+                // Sources are read per request: they are built from this client.
+                val extra = mangaSources.all.firstNotNullOfOrNull { it.requestHeaders(req.url).takeIf(Map<String, String>::isNotEmpty) }
+                chain.proceed(if (extra == null) req else req.newBuilder().apply { extra.forEach { (k, v) -> header(k, v) } }.build())
             }
             .build()
         mangaCacheClient(base, mangaHttpCache)
@@ -194,18 +194,37 @@ class AppContainer(private val app: Application) {
             .crossfade(false)
             .build()
     }
+    /** The maintainers' `sources.json`: kill switch and base-URL overrides. The saved copy loads at once; the refresh runs in the background. */
+    val remoteSources by lazy { RemoteSourcesStore(app.noBackupFilesDir.resolve("sources"), metaHttpClient).also { appScope.launch { it.refresh() } } }
+    private fun remoteHost(id: String): () -> String? = { remoteSources.state.value.host(id) }
+    private val shinigami by lazy { ShinigamiSource(ShinigamiApi.create(mangaHttpClient), remoteHost("sh")) }
+    private val komiku by lazy { KomikuSource(mangaHttpClient, remoteHost("km")) }
+    private val webtoon by lazy { WebtoonSource(mangaHttpClient) }
+    private val kakaManga by lazy { KakaMangaSource(mangaHttpClient) }
+    private val mangaPark by lazy { MangaParkSource(mangaHttpClient, remoteHost("mp")) }
+    private val rawkuma by lazy { RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }, remoteHost = remoteHost("rk")) }
+
+    /** The manga source registry, built once. Order is rank order and merge order (sh, km, wt, kk, mp, rk). */
+    val mangaSources by lazy { MangaSources(listOf(shinigami, komiku, webtoon, kakaManga, mangaPark, rawkuma), enabled = { remoteSources.state.value.isEnabled(it, BuildConfig.VERSION_CODE.toLong()) }) }
+
     val mangaRepository by lazy {
         MangaRepository(
             appLanguage = { app.resources.configuration.locales[0].language },
-            shinigami = ShinigamiSource(ShinigamiApi.create(mangaHttpClient)),
-            komiku = KomikuSource(mangaHttpClient),
-            webtoon = WebtoonSource(mangaHttpClient),
-            kakaManga = KakaMangaSource(mangaHttpClient),
-            mangaPark = MangaParkSource(mangaHttpClient),
-            rawkuma = RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }),
+            shinigami = shinigami,
+            komiku = komiku,
+            webtoon = webtoon,
+            kakaManga = kakaManga,
+            mangaPark = mangaPark,
+            rawkuma = rawkuma,
+            sources = mangaSources,
             mature = { !settingsStore.hideMature.first() },
             store = RoomMangaCacheStore(database.mangaCacheDao()),
             httpCache = mangaHttpCache,
+            onOutcome = { id, ok ->
+                libraryRepository.recordSourceOutcome("manga:$id", ok)
+                settingsStore.recordSourceLast(id, ok, System.currentTimeMillis())
+            },
+            isOnline = { networkStatus.state.value.online },
         )
     }
 
@@ -233,6 +252,8 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
         container = AppContainer(this)
         // No download can be alive at process start; this clears an APK left by a crash or kill.
         container.appScope.launch(Dispatchers.IO) { File(cacheDir, "update").deleteRecursively() }
+        // Loads the saved sources.json (kill switch works offline) and refreshes it in the background.
+        container.appScope.launch { container.remoteSources }
         EpisodeNotifyWorker.schedule(this)
         ReleaseNotifyWorker.schedule(this)
         AppUpdateWorker.schedule(this)

@@ -16,8 +16,11 @@ const val MP_PREFIX = "mp:"
 
 fun isMangaParkId(id: String): Boolean = id.startsWith(MP_PREFIX)
 
-class MangaParkSource(private val client: OkHttpClient) {
-    private val base = "https://mangapark.cc"
+/** [remoteHost]: validated replacement host from the remote sources file, or null for the compiled one. */
+class MangaParkSource(private val client: OkHttpClient, private val remoteHost: () -> String? = { null }) : MangaSource {
+    override val id = "mp"
+    override val hosts = listOf("mangapark.cc")
+    private val base get() = "https://${remoteHost() ?: "mangapark.cc"}"
 
     private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
         runSuspendCatching {
@@ -50,7 +53,7 @@ class MangaParkSource(private val client: OkHttpClient) {
         return MangaPage(items, items.size, 0)
     }
 
-    suspend fun find(names: List<String>): Manga? {
+    override suspend fun find(names: List<String>): Manga? {
         firstHit(names, 4) { name -> search(name).firstOrNull { sameTitle(name, it.title, it.altTitles) } }?.let { return it }
         // fallback: try slugified name directly
         for (name in names.filter { it.isNotBlank() }.distinct().take(2)) {
@@ -61,19 +64,19 @@ class MangaParkSource(private val client: OkHttpClient) {
         return null
     }
 
-    suspend fun detail(id: String): Manga {
+    override suspend fun detail(id: String): Manga {
         val slug = slugOf(id)
         val html = get("$base/manga/$slug") ?: throw IllegalStateException("Manga not found")
         return parseDetail(html, slug)
     }
 
-    suspend fun chapters(id: String): List<MangaChapter> {
+    override suspend fun chapters(id: String): List<MangaChapter> {
         val slug = slugOf(id)
         val html = get("$base/manga/$slug/chapters") ?: return emptyList()
         return pickChapters(parseChapters(html, slug), "en")
     }
 
-    suspend fun pages(chapterId: String): List<String> {
+    override suspend fun pages(chapterId: String): List<String> {
         val raw = chapterId.removePrefix(MP_PREFIX)
         // formats: "<slug>|<path>" or "<slug>|/read/..."
         val path = raw.substringAfter('|', "")
@@ -90,7 +93,7 @@ class MangaParkSource(private val client: OkHttpClient) {
     internal fun parseSearch(html: String): List<Manga> {
         val out = LinkedHashMap<String, Manga>()
         // Primary: JSON-LD ItemList (SearchResultsPage) gives reliable slug+name.
-        val itemRe = Regex("""\{"@type":"ListItem","position":\d+,"url":"https://mangapark\.cc/manga/([^"]+)","name":"([^"]+)"\}""")
+        val itemRe = Regex("""\{"@type":"ListItem","position":\d+,"url":"${Regex.escape(base)}/manga/([^"]+)","name":"([^"]+)"\}""")
         for (m in itemRe.findAll(html)) {
             val slug = m.groupValues[1].substringBefore('?').substringBefore('/')
             val title = unescapeJson(m.groupValues[2])
