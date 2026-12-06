@@ -208,6 +208,8 @@ data class ReaderState(
     val generation: Int = 0,
 )
 
+private const val PREFETCH_TTL_MS = 5 * 60_000L
+
 class MangaReaderViewModel(
     private val mangaId: String,
     firstChapterId: String,
@@ -289,6 +291,7 @@ class MangaReaderViewModel(
             _translation.value = ChapterTranslationState()
         }
         _state.value = _state.value.copy(chapter = null, pages = null, error = null, requestedId = chapterId)
+        prefetchingId = null
         openJob?.cancel()
         openJob = viewModelScope.launch {
             val start = _state.value
@@ -306,7 +309,7 @@ class MangaReaderViewModel(
                         )
                     }
                 },
-                loadPages = { downloads.localPages(chapterId) ?: repo.pages(chapterId) },
+                loadPages = { downloads.localPages(chapterId) ?: freshPrefetched(chapterId) ?: repo.pages(chapterId) },
                 loadDetails = {
                     val manga = start.manga ?: repo.detail(mangaId)
                     manga to start.chapters.ifEmpty {
@@ -335,13 +338,28 @@ class MangaReaderViewModel(
         }
     }
 
-    private var prefetchedId: String? = null
+    private var prefetchingId: String? = null
+    private var prefetched: Triple<String, List<String>, Long>? = null
 
-    /** Fetches the next chapter's page list through the repository coalescer, so a quick tap on Next joins it. Null if already done or failed. */
+    /** The prefetched list is used once, and only while its (possibly signed) URLs are still fresh. */
+    private fun freshPrefetched(chapterId: String): List<String>? =
+        prefetched?.takeIf { it.first == chapterId && System.currentTimeMillis() - it.third < PREFETCH_TTL_MS }?.second
+            .also { prefetched = null }
+
+    /** Fetches the next chapter's page list and keeps it for [open]. Null if already done/running or failed; a cancelled or failed fetch can retry. */
     suspend fun prefetchNext(next: MangaChapter): List<String>? {
-        if (prefetchedId == next.id) return null
-        prefetchedId = next.id
-        return runSuspendCatching { repo.pages(next.id) }.getOrNull().also { if (it == null) prefetchedId = null }
+        if (prefetchingId == next.id) return null
+        prefetchingId = next.id
+        var ok = false
+        try {
+            return repo.pages(next.id).also { prefetched = Triple(next.id, it, System.currentTimeMillis()); ok = true }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return null
+        } finally {
+            if (!ok) prefetchingId = null
+        }
     }
 
     fun refreshPages() {
@@ -636,9 +654,13 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 }
                 DisposableEffect(preloader) { onDispose { preloader.cancelAll() } }
                 LaunchedEffect(preloader, pages, readerMode, next?.id) {
+                    val scope = this
                     snapshotFlow { currentPage }.distinctUntilChanged().collect { page ->
-                        preloader.update(pages, page)
-                        if (next != null && shouldPrefetchNext(page, pages.size, true)) vm.prefetchNext(next)?.let(preloader::warm)
+                        // Webtoon: the lazy list cacheWindow already covers the next pages.
+                        if (readerMode == ReaderMode.WEBTOON) preloader.cancelAll() else preloader.update(pages, page)
+                        if (next != null && shouldPrefetchNext(page, pages.size, true)) {
+                            scope.launch { vm.prefetchNext(next)?.let(preloader::warm) }
+                        }
                     }
                 }
                 val latestPage by rememberUpdatedState(currentPage)

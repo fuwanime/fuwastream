@@ -20,6 +20,7 @@ class ReaderPreloaderTest {
         assertEquals(listOf(3, 4, 5), preloadIndices(2, 30, 3))
         assertEquals(listOf(29), preloadIndices(28, 30, 3))
         assertEquals(emptyList<Int>(), preloadIndices(29, 30, 3))
+        assertEquals(listOf(4, 5, 6), preloadIndices(2, 30, 3, first = 2))
     }
 
     @Test fun lowRamPreloadsLess() = assertTrue(preloadAhead(true) < preloadAhead(false))
@@ -34,10 +35,10 @@ class ReaderPreloaderTest {
     @Test fun slidingWindowAddsOnlyNewPages() {
         val p = preloader()
         p.update(pages, 2)
-        assertEquals(listOf(3, 4, 5).map { pages[it] }, enqueued)
+        assertEquals(listOf(4, 5, 6).map { pages[it] }, enqueued)
         p.update(pages, 3)
-        assertEquals(pages[6], enqueued.last())
-        assertEquals(listOf(pages[3]), cancelled)
+        assertEquals(pages[7], enqueued.last())
+        assertEquals(listOf(pages[4]), cancelled)
         assertEquals(4, enqueued.size)
     }
 
@@ -45,8 +46,8 @@ class ReaderPreloaderTest {
         val p = preloader()
         p.update(pages, 2)
         p.update(pages, 20)
-        assertEquals(listOf(3, 4, 5).map { pages[it] }.toSet(), cancelled.toSet())
-        assertEquals(listOf(21, 22, 23).map { pages[it] }, enqueued.takeLast(3))
+        assertEquals(listOf(4, 5, 6).map { pages[it] }.toSet(), cancelled.toSet())
+        assertEquals(listOf(22, 23, 24).map { pages[it] }, enqueued.takeLast(3))
     }
 
     @Test fun disabledEnqueuesNothingAndCancelsActive() {
