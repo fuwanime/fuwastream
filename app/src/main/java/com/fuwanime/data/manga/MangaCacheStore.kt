@@ -14,7 +14,7 @@ internal object MangaCachePolicy {
     const val LINK_MAX_AGE = 90 * DAY_MS
     const val CHAPTERS_FRESH = 10 * 60 * 1000L
     const val CHAPTERS_MAX_AGE = 7 * DAY_MS
-    const val MAX_JSON_CHARS = 1_000_000
+    const val MAX_JSON_CHARS = 400_000 // chars, not bytes: CJK titles are 3 bytes each and a Room row must stay under 2 MB
     const val MAX_TITLES = 300
     const val MAX_LISTS = 300
 }
@@ -60,7 +60,7 @@ class RoomMangaCacheStore(private val dao: MangaCacheDao) : MangaCacheStore {
     override suspend fun deleteLink(mangaId: String, source: String) = dao.deleteLink(mangaId, source)
     override suspend fun chapters(sourceMangaId: String) = dao.chapters(sourceMangaId)
     override suspend fun putChapters(e: MangaChapterCacheEntity) = dao.putChapters(e)
-    override suspend fun forget(mangaId: String) { dao.forgetChapters(mangaId); dao.forgetLinks(mangaId) }
+    override suspend fun forget(mangaId: String) = dao.forget(mangaId)
     override suspend fun prune(now: Long) {
         dao.pruneLinks(now - MangaCachePolicy.LINK_MAX_AGE, MangaCachePolicy.MAX_TITLES)
         dao.pruneChapters(now - MangaCachePolicy.CHAPTERS_MAX_AGE, MangaCachePolicy.MAX_LISTS)
@@ -75,3 +75,7 @@ internal fun encodeChapters(list: List<MangaChapter>): String? =
     chapterListAdapter.toJson(list).takeIf { it.length <= MangaCachePolicy.MAX_JSON_CHARS }
 
 internal fun decodeChapters(json: String): List<MangaChapter>? = runCatching { chapterListAdapter.fromJson(json) }.getOrNull()
+
+/** A source answered 404/410 for a stored link: the title is gone or renamed. Unlike a timeout or offline failure. */
+internal fun Throwable.isGone(): Boolean =
+    (this is retrofit2.HttpException && (code() == 404 || code() == 410)) || message?.contains(Regex("HTTP (404|410)\\b")) == true

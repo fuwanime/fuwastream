@@ -8,6 +8,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -29,10 +30,23 @@ internal class Coalescer<K : Any, V>(private val scope: CoroutineScope) {
     }
 }
 
-/** Runs [lookup] for the first [limit] distinct names at once; returns the hit of the earliest name that has one. */
-internal suspend fun <T : Any> firstHit(names: List<String>, limit: Int, lookup: suspend (String) -> T?): T? = coroutineScope {
+/**
+ * Runs [lookup] for the first [limit] distinct names, name i starting [staggerMs] * i after the first so a hit on an
+ * early name usually costs one request (parallel bursts get Cloudflare-throttled). Returns the hit of the earliest
+ * name that has one; null means "searched, no match". Rethrows when every lookup threw.
+ */
+internal suspend fun <T : Any> firstHit(
+    names: List<String>, limit: Int, staggerMs: Long = 300, lookup: suspend (String) -> T?,
+): T? = coroutineScope {
     val jobs = names.filter { it.isNotBlank() }.distinct().take(limit)
-        .map { n -> async { runSuspendCatching { lookup(n) }.getOrNull() } }
-    for (job in jobs) job.await()?.let { hit -> coroutineContext.cancelChildren(); return@coroutineScope hit }
+        .mapIndexed { i, n -> async { delay(i * staggerMs); runSuspendCatching { lookup(n) } } }
+    var error: Throwable? = null
+    var completed = false
+    for (job in jobs) {
+        val r = job.await()
+        r.getOrNull()?.let { hit -> coroutineContext.cancelChildren(); return@coroutineScope hit }
+        if (r.isSuccess) completed = true else if (error == null) error = r.exceptionOrNull()
+    }
+    if (!completed) error?.let { throw it }
     null
 }

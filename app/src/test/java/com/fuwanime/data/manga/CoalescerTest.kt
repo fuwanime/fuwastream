@@ -10,10 +10,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
@@ -24,10 +25,12 @@ class CoalescerTest {
         val c = Coalescer<String, Int>(scope())
         val calls = AtomicInteger()
         val gate = CompletableDeferred<Unit>()
-        val block: suspend () -> Int = { calls.incrementAndGet(); gate.await(); 7 }
+        val started = CompletableDeferred<Unit>()
+        val block: suspend () -> Int = { calls.incrementAndGet(); started.complete(Unit); gate.await(); 7 }
         val a = async { c.get("k", block) }
+        started.await()
         val b = async { c.get("k", block) }
-        delay(100)
+        yield()
         gate.complete(Unit)
         assertEquals(listOf(7, 7), listOf(a.await(), b.await()))
         assertEquals(1, calls.get())
@@ -37,10 +40,12 @@ class CoalescerTest {
         val c = Coalescer<String, Int>(scope())
         val calls = AtomicInteger()
         val gate = CompletableDeferred<Unit>()
-        val block: suspend () -> Int = { calls.incrementAndGet(); gate.await(); 7 }
+        val started = CompletableDeferred<Unit>()
+        val block: suspend () -> Int = { calls.incrementAndGet(); started.complete(Unit); gate.await(); 7 }
         val first = async(start = CoroutineStart.UNDISPATCHED) { c.get("k", block) }
+        started.await()
         val second = async { c.get("k", block) }
-        delay(100)
+        yield()
         first.cancel()
         gate.complete(Unit)
         assertEquals(7, second.await())
@@ -50,24 +55,38 @@ class CoalescerTest {
     @Test fun failureIsNotCachedAndNextCallRetries() = runBlocking {
         val c = Coalescer<String, Int>(scope())
         try { c.get("k") { throw IOException("x") }; fail() } catch (_: IOException) {}
-        yield(); delay(50)
+        yield()
         assertEquals(5, c.get("k") { 5 })
     }
 
-    @Test fun firstHitKeepsNamePriority() = runBlocking {
+    @Test fun firstHitKeepsNamePriority() = runTest {
         val hit = firstHit(listOf("a", "b", "c"), 3) { n -> if (n == "a") { delay(200); "A" } else if (n == "b") "B" else null }
         assertEquals("A", hit)
     }
 
-    @Test fun firstHitSkipsFailedAndMissingNames() = runBlocking {
+    @Test fun firstHitSkipsFailedAndMissingNames() = runTest {
         val hit = firstHit(listOf("a", "b"), 3) { n -> if (n == "a") throw IOException("x") else "B" }
         assertEquals("B", hit)
         assertNull(firstHit(listOf("a", "b"), 3) { _ -> null })
     }
 
-    @Test fun firstHitRunsNamesInParallel() = runBlocking {
-        val t0 = System.nanoTime()
-        firstHit(listOf("a", "b", "c"), 3) { _ -> delay(300); null }
-        assertTrue((System.nanoTime() - t0) / 1_000_000 < 700)
+    @Test fun firstHitStartsNamesStaggered() = runTest {
+        val starts = mutableListOf<Long>()
+        firstHit(listOf("a", "b", "c"), 3) { _ -> starts += currentTime; null }
+        assertEquals(listOf(0L, 300L, 600L), starts)
+    }
+
+    @Test fun firstHitEarlyHitSendsOnlyOneRequest() = runTest {
+        val asked = mutableListOf<String>()
+        assertEquals("A", firstHit(listOf("a", "b", "c"), 3) { n -> asked += n; "A" })
+        assertEquals(listOf("a"), asked)
+    }
+
+    @Test fun firstHitRethrowsWhenEveryLookupThrew() = runTest {
+        try { firstHit(listOf("a", "b"), 3) { n -> throw IOException(n) }; fail() } catch (e: IOException) { assertEquals("a", e.message) }
+    }
+
+    @Test fun firstHitIsNullWhenOneLookupCompletedWithoutHit() = runTest {
+        assertNull(firstHit(listOf("a", "b"), 3) { n -> if (n == "a") throw IOException("x") else null })
     }
 }

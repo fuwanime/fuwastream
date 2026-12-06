@@ -28,7 +28,10 @@ class MangaCacheMigrationTest {
 
     @Test fun everyVersionStepFrom1ToLatestHasExactlyOneMigration() {
         val steps = FuwaDatabase.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertEquals((1..15).map { it to it + 1 }, steps.sortedBy { it.first })
+        val db = Room.inMemoryDatabaseBuilder(context, FuwaDatabase::class.java).build()
+        val latest = db.openHelper.writableDatabase.version
+        db.close()
+        assertEquals((1 until latest).map { it to it + 1 }, steps.sortedBy { it.first })
         assertEquals(steps.size, steps.toSet().size)
     }
 
@@ -77,6 +80,25 @@ class MangaCacheMigrationTest {
         db.close()
         context.deleteDatabase(name)
         Unit // JUnit needs a void test method
+    }
+
+    @Test fun forgetDropsTheTitlesLinksAndTheListsOfItsMatches() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(context, FuwaDatabase::class.java).allowMainThreadQueries().build()
+        val dao = db.mangaCacheDao()
+        dao.putLink(MangaSourceLinkEntity("sh:a", "km:", "km:x", 1))
+        dao.putLink(MangaSourceLinkEntity("sh:b", "km:", "km:y", 1))
+        dao.putChapters(MangaChapterCacheEntity("km:x", "[]", 2))
+        dao.putChapters(MangaChapterCacheEntity("sh:a", "[]", 2))
+        dao.putChapters(MangaChapterCacheEntity("km:y", "[]", 2))
+
+        dao.forget("sh:a")
+
+        assertNull(dao.link("sh:a", "km:"))
+        assertNull(dao.chapters("km:x"))
+        assertNull(dao.chapters("sh:a"))
+        assertNotNull(dao.link("sh:b", "km:"))
+        assertNotNull(dao.chapters("km:y"))
+        db.close()
     }
 
     @Test fun deleteAllDataClearsTheDerivedCaches() = runBlocking {

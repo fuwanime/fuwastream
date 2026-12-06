@@ -125,7 +125,7 @@ class ReleaseNotifyWorker(context: Context, params: WorkerParameters) : Coroutin
 
     private suspend fun autoDownloadManga(container: com.fuwanime.AppContainer, release: MangaRelease) {
         val manga = container.mangaRepository.detail(release.mangaId)
-        val chapters = withTimeoutOrNull(20_000) { container.mangaRepository.chapters(release.mangaId) }.orEmpty()
+        val chapters = withTimeoutOrNull(20_000) { container.mangaRepository.chapters(release.mangaId, fresh = true) }.orEmpty()
         val chapter = chapters.firstOrNull { it.id == release.chapterId } ?: return
         val res = localizedContext(applicationContext).resources
         container.mangaDownloads.enqueue(manga, listOf(chapter)) { c ->

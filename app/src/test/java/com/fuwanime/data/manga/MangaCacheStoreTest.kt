@@ -51,4 +51,11 @@ class MangaCacheStoreTest {
         assertNull(encodeChapters(big))
         assertNull(decodeChapters("not json"))
     }
+
+    @Test fun onlyAGoneAnswerCountsAsADeadLink() {
+        assertTrue(java.io.IOException("Komiku HTTP 404").isGone())
+        assertTrue(java.io.IOException("Webtoon HTTP 410").isGone())
+        assertFalse(java.io.IOException("Komiku HTTP 429").isGone())
+        assertFalse(java.net.SocketTimeoutException("timeout").isGone())
+    }
 }

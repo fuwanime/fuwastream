@@ -132,6 +132,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Chapter numbers read so far, whichever source the read copy came from. */
@@ -202,13 +203,16 @@ class MangaDetailViewModel(
             MangaDetailState(r.manga, r.chapters, r.error, r.chaptersError, h, f, status, pref)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MangaDetailState())
 
+    private var loadJob: Job? = null
+
     init { load(fresh = false) }
 
     /** [fresh] (retry) forgets what was found before; opening the page reuses it. */
     fun load(fresh: Boolean = true) {
+        loadJob?.cancel() // a retry must not race the previous merge's late emissions
         remote.value = Remote()
-        if (fresh) repo.clearMerged(id)
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
+            if (fresh) repo.clearMerged(id) // must finish before the merge starts, or it reads the copy being forgotten
             val manga = try { repo.detail(id) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 val saved = runCatching { downloadRepo.offlineManga(id) }.getOrNull()
                 remote.value = if (saved != null) Remote(manga = saved, chapters = runCatching { downloadRepo.offline(id) }.getOrDefault(emptyList()))
@@ -223,7 +227,9 @@ class MangaDetailViewModel(
             try {
                 // Every source's chapters, every language; chapters appear as each source answers.
                 repo.mergedChaptersFlow(manga).collect { p ->
-                    if (p.chapters.isNotEmpty() || p.complete) remote.value = remote.value.copy(chapters = p.chapters)
+                    // The stored list shows first; a live partial smaller than it must not make the screen shrink.
+                    val shown = remote.value.chapters?.size ?: 0
+                    if (p.complete || (p.chapters.isNotEmpty() && p.chapters.size >= shown)) remote.value = remote.value.copy(chapters = p.chapters)
                 }
             } catch (e: CancellationException) {
                 throw e

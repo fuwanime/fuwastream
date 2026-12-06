@@ -22,6 +22,8 @@ data class GitHubRelease(
 data class GitHubAsset(
     @Json(name = "name") val name: String = "",
     @Json(name = "browser_download_url") val url: String = "",
+    /** "sha256:<hex>"; null on assets uploaded before GitHub added digests and on the redirect fallback. */
+    @Json(name = "digest") val digest: String? = null,
 )
 
 /** The tag at the end of a ".../releases/tag/<tag>" redirect target, or null. */
@@ -52,6 +54,10 @@ object GitHubApi {
 
     private val moshi = Moshi.Builder().build()
     private val adapter = moshi.adapter(GitHubRelease::class.java)
+
+    fun encode(release: GitHubRelease): String = adapter.toJson(release)
+
+    fun decode(json: String): GitHubRelease? = runCatching { adapter.fromJson(json) }.getOrNull()
 
     /** Returns the latest release, or null on any failure (offline, ...). */
     fun latest(): GitHubRelease? = fromApi() ?: fromRedirect()

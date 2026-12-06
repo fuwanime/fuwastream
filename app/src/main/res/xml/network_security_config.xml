@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Cleartext stays allowed by default: third-party anime/manga catalogues sometimes return http:// stream and
+         poster URLs we do not control, and blocking them would break playback and images. The hosts below carry the
+         update download, translation accounts and tokens, so they are HTTPS-only and an https->http redirect is refused. -->
+    <base-config cleartextTrafficPermitted="true" />
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+        <domain includeSubdomains="true">api.github.com</domain>
+        <domain includeSubdomains="true">mangatranslate.com</domain>
+        <domain includeSubdomains="true">akunlama.com</domain>
+        <domain includeSubdomains="true">anilist.co</domain>
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <domain includeSubdomains="true">youtube.com</domain>
+        <domain includeSubdomains="true">dailymotion.com</domain>
+    </domain-config>
+</network-security-config>
