@@ -81,7 +81,7 @@ class AppContainer(private val app: Application) {
     suspend fun cancelDataJobs() = com.fuwanime.data.cancelDataJobs(app)
 
     /** Last step of "Hapus semua data": database, credential files, caches, WebView data and folder grants. */
-    suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache)
+    suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache, readerImageLoader)
 
     val settingsStore = SettingsStore(app)
     val libraryRepository = LibraryRepository(database)
@@ -184,15 +184,11 @@ class AppContainer(private val app: Application) {
             .diskCache {
                 DiskCache.Builder()
                     .directory(app.cacheDir.resolve("reader_pages").toOkioPath())
-                    .maxSizeBytes(320L * 1024 * 1024)
+                    .maxSizeBytes(128L * 1024 * 1024)
                     .build()
             }
             .crossfade(false)
             .build()
-    }
-    fun clearReaderCache() {
-        readerImageLoader.memoryCache?.clear()
-        readerImageLoader.diskCache?.clear()
     }
     val mangaRepository by lazy {
         MangaRepository(

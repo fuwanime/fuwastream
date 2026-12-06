@@ -4,7 +4,12 @@ import android.app.Application
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import coil3.ImageLoader
+import coil3.disk.DiskCache
+import coil3.memory.MemoryCache
 import com.fuwanime.data.deleteAppFiles
+import com.fuwanime.data.clearImageCaches
+import okio.Path.Companion.toOkioPath
 import com.fuwanime.data.local.FuwaDatabase
 import com.fuwanime.data.local.NovelProgressEntity
 import java.io.File
@@ -49,5 +54,21 @@ class DataWipeTest {
 
         assertTrue(db.novelProgressDao().all().isEmpty())
         db.close()
+    }
+
+    @Test fun clearImageCachesEmptiesMemoryAndDisk() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val dir = createTempDirectory("reader").toFile()
+        val loader = ImageLoader.Builder(ctx)
+            .memoryCache { MemoryCache.Builder().maxSizeBytes(1024 * 1024).build() }
+            .diskCache { DiskCache.Builder().directory(dir.toOkioPath()).maxSizeBytes(1024 * 1024).build() }
+            .build()
+        loader.diskCache!!.openEditor("page")!!.apply { data.toFile().writeText("x"); commit() }
+        assertTrue(loader.diskCache!!.size > 0)
+
+        clearImageCaches(loader)
+
+        assertEquals(0L, loader.diskCache!!.size)
+        dir.deleteRecursively()
     }
 }
