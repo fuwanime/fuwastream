@@ -9,4 +9,19 @@
     <string name="reading_library_title">Reading Collection</string>
     <string name="reading_library_subtitle">Continue reading and your favourites</string>
     <string name="reading_tab_light_novel">Light novel</string>
+    <string name="novel_back">Back</string>
+    <string name="novel_load_failed">Failed to load</string>
+    <string name="novel_chapter_load_failed">Failed to load chapter</string>
+    <string name="novel_search_hint">Search light novels</string>
+    <string name="novel_empty">No light novels found.</string>
+    <string name="novel_detail_title">Novel details</string>
+    <string name="novel_continue_reading">Continue from Chapter %1$d</string>
+    <string name="novel_chapter_count">%1$d chapters</string>
+    <string name="novel_no_chapters">No chapters yet.</string>
+    <string name="novel_chapter_number">Chapter %1$d</string>
+    <string name="novel_chapter_empty">This chapter is empty.</string>
+    <string name="novel_prev_chapter">← Chapter %1$d</string>
+    <string name="novel_next_chapter">Chapter %1$d →</string>
+    <string name="novel_font_smaller">Smaller text</string>
+    <string name="novel_font_larger">Larger text</string>
 </resources>
