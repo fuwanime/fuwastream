@@ -36,6 +36,7 @@ fun mangaType(originalLanguage: String?): String? = when (originalLanguage?.subs
     else -> null
 }
 
+@com.squareup.moshi.JsonClass(generateAdapter = true)
 data class MangaChapter(
     val id: String,
     val number: String?,

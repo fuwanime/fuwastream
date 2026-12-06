@@ -250,6 +250,8 @@ class LibraryRepository(private val db: FuwaDatabase) {
         db.collectionListDao().clearItems()
         db.collectionListDao().clearLists()
         db.savedSearchFilterDao().clear()
+        db.mangaCacheDao().clearLinks()
+        db.mangaCacheDao().clearChapters()
         bookmarks.clear()
         profile.clearProfile()
         profile.clearQuests()

@@ -2,6 +2,8 @@ package com.fuwanime.data.manga
 
 import com.fuwanime.util.runSuspendCatching
 import com.fuwanime.R
+import com.fuwanime.data.local.MangaChapterCacheEntity
+import com.fuwanime.data.local.MangaSourceLinkEntity
 import com.fuwanime.data.isMatureAnimeGenre
 import com.fuwanime.util.UiText
 import com.fuwanime.util.UiTextException
@@ -18,9 +20,11 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** RELEVANCE only makes sense together with a title query. */
 enum class MangaOrder { POPULAR, LATEST, RELEVANCE }
@@ -50,7 +54,9 @@ class MangaRepository(
     /** "Konten dewasa" setting: explicit genres stay out of the genre sheet while it is off. */
     private val mature: suspend () -> Boolean = { false },
     /** Owns shared in-flight requests, so a caller that leaves does not cancel them for the others. */
-    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /** Room-backed source links and chapter lists that survive a restart; null keeps everything in memory. */
+    private val store: MangaCacheStore? = null,
 ) {
     private val sourcesFlight = Coalescer<String, List<Manga>>(scope)
     private val mergedFlight = Coalescer<String, List<MangaChapter>>(scope)
@@ -61,6 +67,7 @@ class MangaRepository(
     private val sourceCache = BoundedCache<String, List<Manga>>(64)
     private val mergedCache = BoundedCache<String, List<MangaChapter>>(24)
     private val ownChapterCache = BoundedCache<String, List<MangaChapter>>(24)
+    private val pruned = AtomicBoolean(false)
     @Volatile private var releaseCache: Pair<Long, List<MangaRelease>>? = null
 
     /** Hide explicit titles while the 18+ switch is on. */
@@ -240,21 +247,42 @@ class MangaRepository(
         return flow {
             val names = listOf(manga.title) + manga.altTitles.filter { n -> n.count(Char::isLetterOrDigit) >= 5 }
             val knownIds = ConcurrentHashMap.newKeySet<String>().apply { add(manga.id) }
-            fun other(skip: Boolean, find: suspend () -> Manga?): (suspend () -> List<MangaChapter>)? = if (skip) null else ({
-                val m = runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { find() } }.getOrNull()
-                if (m == null) emptyList() else {
-                    knownIds += m.id
-                    withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty()
+            val prefixes = listOf(SH_PREFIX, KM_PREFIX, WT_PREFIX, KK_PREFIX, MP_PREFIX, RK_PREFIX)
+            val finders: List<(suspend () -> Manga?)?> = listOf(
+                shinigami?.let { { it.find(names) } }, komiku?.let { { it.find(names) } }, webtoon?.let { { it.find(names) } },
+                kakaManga?.let { { it.find(names) } }, mangaPark?.let { { it.find(names) } }, rawkuma?.let { { it.find(names) } },
+            )
+            val skips = listOf(
+                isShinigamiId(manga.id), isKomikuId(manga.id), isWebtoonId(manga.id),
+                isKakaMangaId(manga.id), isMangaParkId(manga.id), isRawkumaId(manga.id) || !manga.allowsRawkuma(),
+            )
+            if (store != null && pruned.compareAndSet(false, true)) runSuspendCatching { store.prune(now()) }
+            // Stale-while-revalidate: show the lists remembered from an earlier run at once, the real merge follows.
+            storedParts(manga.id, prefixes.filterIndexed { i, _ -> !skips[i] })?.let { emit(MergeProgress(it, 0, 1 + skips.count { s -> !s })) }
+            fun other(skip: Boolean, prefix: String, find: (suspend () -> Manga?)?): (suspend () -> List<MangaChapter>)? = if (skip) null else ({
+                val decision = store?.let { runSuspendCatching { linkDecision(it.link(manga.id, prefix), now()) }.getOrNull() } ?: LinkDecision.Search
+                val id = when (decision) {
+                    is LinkDecision.Use -> decision.id
+                    LinkDecision.SkipMiss -> null
+                    LinkDecision.Search -> {
+                        // null = timed out, Result failure = threw: neither is stored as "no match".
+                        val r = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { runSuspendCatching { find?.invoke() } }
+                        val m = r?.getOrNull()
+                        if (r != null && r.isSuccess && find != null) {
+                            runSuspendCatching { store?.putLink(MangaSourceLinkEntity(manga.id, prefix, m?.id, now())) }
+                        }
+                        m?.id
+                    }
+                }
+                if (id == null) emptyList() else {
+                    knownIds += id
+                    withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(id) }.orEmpty().also {
+                        // A linked title that now answers empty may have been a wrong or removed match.
+                        if (it.isEmpty() && decision is LinkDecision.Use) runSuspendCatching { store?.deleteLink(manga.id, prefix) }
+                    }
                 }
             })
-            val others = listOfNotNull(
-                other(isShinigamiId(manga.id)) { shinigami?.find(names) },
-                other(isKomikuId(manga.id)) { komiku?.find(names) },
-                other(isWebtoonId(manga.id)) { webtoon?.find(names) },
-                other(isKakaMangaId(manga.id)) { kakaManga?.find(names) },
-                other(isMangaParkId(manga.id)) { mangaPark?.find(names) },
-                other(isRawkumaId(manga.id) || !manga.allowsRawkuma()) { rawkuma?.find(names) },
-            )
+            val others = prefixes.indices.mapNotNull { other(skips[it], prefixes[it], finders[it]) }
             val primary: suspend () -> List<MangaChapter> = {
                 ownChapterCache[manga.id] ?: (withTimeoutOrNull(PRIMARY_CHAPTERS_TIMEOUT_MS) { chapters(manga.id) }
                     ?: throw java.io.IOException("Chapters unavailable")).also { if (it.isNotEmpty()) ownChapterCache[manga.id] = it }
@@ -282,7 +310,17 @@ class MangaRepository(
         }
     }
 
+    /** Remembered lists of [mangaId] and its linked sources, for the first paint; null when there is nothing. */
+    private suspend fun storedParts(mangaId: String, prefixes: List<String>): List<MangaChapter>? {
+        val st = store ?: return null
+        return runSuspendCatching {
+            val ids = listOf(mangaId) + prefixes.mapNotNull { (linkDecision(st.link(mangaId, it), now()) as? LinkDecision.Use)?.id }
+            ids.flatMap { id -> st.chapters(id)?.takeIf { chaptersUsable(it.fetchedAt, now()) }?.let { decodeChapters(it.json) }.orEmpty() }
+        }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+
     fun clearMerged(mangaId: String) {
+        store?.let { st -> scope.launch { runSuspendCatching { st.forget(mangaId) } } }
         sourceCache.remove(mangaId)
         mergedCache.remove(mangaId)
         ownChapterCache.remove(mangaId)
@@ -320,7 +358,18 @@ class MangaRepository(
         throw notFound()
     }
 
-    suspend fun chapters(id: String): List<MangaChapter> = chaptersFlight.get(id) { loadChapters(id) }
+    suspend fun chapters(id: String): List<MangaChapter> = chaptersFlight.get(id) { cachedOrLoad(id) }
+
+    /** Fresh stored list: no network. Otherwise fetch and store; if the fetch throws, a stored list of any usable age beats an error. */
+    private suspend fun cachedOrLoad(id: String): List<MangaChapter> {
+        val st = store ?: return loadChapters(id)
+        val saved = runSuspendCatching { st.chapters(id) }.getOrNull()?.takeIf { chaptersUsable(it.fetchedAt, now()) }
+        val savedList = saved?.let { decodeChapters(it.json) }
+        if (saved != null && savedList != null && chaptersFresh(saved.fetchedAt, now())) return savedList
+        val loaded = runSuspendCatching { loadChapters(id) }.getOrElse { e -> return savedList ?: throw e }
+        if (loaded.isNotEmpty()) encodeChapters(loaded)?.let { runSuspendCatching { st.putChapters(MangaChapterCacheEntity(id, it, now())) } }
+        return loaded
+    }
 
     private suspend fun loadChapters(id: String): List<MangaChapter> {
         if (isShinigamiId(id)) return shinigami?.chapters(id).orEmpty()
