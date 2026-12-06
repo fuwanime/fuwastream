@@ -14,6 +14,9 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fuwanime.data.OpMark
+import com.fuwanime.data.notify.PinnedAiring
+import com.fuwanime.data.notify.decodePin
+import com.fuwanime.data.notify.encodePin
 import com.fuwanime.data.manga.LastOutcome
 import com.fuwanime.data.manga.decodeLastOutcomes
 import com.fuwanime.data.manga.encodeLastOutcomes
@@ -133,6 +136,8 @@ internal object Keys {
     val backupFolderAdopted = booleanPreferencesKey("backup_folder_adopted")
     /** First-time player bookmark hint; per install, so a new phone shows it again (kept out of backups). */
     val bookmarkHintShown = booleanPreferencesKey("bookmark_hint_shown")
+    /** The pinned airing countdown (see PinnedAiring); device state, kept out of backups. */
+    val pinAiring = stringPreferencesKey("pin_airing")
 }
 
 /** Where and how the backup file is written; all keys start with "backup_" so the backup itself skips them. */
@@ -165,6 +170,12 @@ class SettingsStore(private val context: Context) {
     }
     suspend fun dismissBackupPrompt() = context.dataStore.edit { it[Keys.backupPromptDismissed] = true }
     suspend fun adoptBackupFolder() = context.dataStore.edit { it[Keys.backupFolderAdopted] = true }
+
+    val pinnedAiringRaw: Flow<String?> = context.dataStore.data.map { it[Keys.pinAiring] }
+    val pinnedAiring: Flow<PinnedAiring?> = pinnedAiringRaw.map { decodePin(it) }
+    suspend fun setPinnedAiring(pin: PinnedAiring?) = context.dataStore.edit {
+        if (pin == null) it.remove(Keys.pinAiring) else it[Keys.pinAiring] = encodePin(pin)
+    }
 
     /** False until the player's one-line bookmark hint has been shown (or tapped away) once. */
     val bookmarkHintShown: Flow<Boolean> = context.dataStore.data.map { it[Keys.bookmarkHintShown] ?: false }

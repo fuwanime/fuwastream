@@ -174,4 +174,11 @@
     <string name="watch_pip">画中画</string>
     <string name="watch_speed_chip_cd">播放速度 %1$s</string>
     <string name="watch_quality_chip_cd">画质 %1$s</string>
+    <string name="pin_airing_action">置顶播出</string>
+    <string name="unpin_airing">取消置顶</string>
+    <string name="pin_airing_title">第%1$d集将在以下时间后播出</string>
+    <string name="pin_airing_aired">第%1$d集已开播</string>
+    <string name="pin_airing_channel_name">置顶播出</string>
+    <string name="pin_airing_channel_desc">你置顶的剧集倒计时</string>
+    <string name="pin_airing_unavailable">播出时间未知或已过</string>
 </resources>
