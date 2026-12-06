@@ -67,7 +67,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import com.fuwanime.ui.motion.LocalReduceMotion
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -476,11 +478,12 @@ private fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, on
     ) {
         Column(Modifier.padding(8.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
+                // Portrait cover shown whole (letterboxed), never cropped.
                 NetImage(
                     entry.coverUrl.orEmpty(),
                     Modifier.fillMaxSize(),
                     "${entry.mangaTitle} — ${entry.chapterLabel}",
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                 )
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to ImageScrim.copy(alpha = 0.75f))))
                 Text(
@@ -672,14 +675,31 @@ private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Live TalkBack state: true while touch exploration is on. */
+@Composable
+private fun rememberTouchExplorationOn(): Boolean {
+    val am = LocalContext.current.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager
+    var on by remember { mutableStateOf(am.isTouchExplorationEnabled) }
+    DisposableEffect(am) {
+        val l = android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        am.addTouchExplorationStateChangeListener(l)
+        onDispose { am.removeTouchExplorationStateChangeListener(l) }
+    }
+    return on
+}
+
 /** Featured carousel: large rounded tonal cards that peek past the edges, auto-advancing every 6s. */
 @Composable
 private fun HeroPager(items: List<Anime>, favoriteIds: Set<String>, onToggleFavorite: (Anime) -> Unit, onOpen: (Anime) -> Unit) {
     val pager = rememberPagerState { items.size }
-    LaunchedEffect(pager, items.size) {
-        while (items.size > 1) {
+    val talkBackOn = rememberTouchExplorationOn()
+    val reduceMotion = LocalReduceMotion.current
+    LaunchedEffect(pager, items.size, talkBackOn, reduceMotion) {
+        while (heroAutoAdvance(items.size, false, talkBackOn, reduceMotion)) {
             delay(6_000)
-            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % items.size)
+            if (heroAutoAdvance(items.size, pager.isScrollInProgress, talkBackOn, reduceMotion)) {
+                pager.animateScrollToPage((pager.currentPage + 1) % items.size)
+            }
         }
     }
     Column(Modifier.padding(top = heroClearance())) {
