@@ -44,6 +44,7 @@ import com.fuwanime.playback.PlaybackHolder
 import java.io.File
 import java.util.concurrent.TimeUnit
 import com.fuwanime.data.remote.AnimeApiService
+import com.fuwanime.data.manga.mangaCacheClient
 import com.fuwanime.data.remote.ForceCache
 import com.fuwanime.data.remote.AnimekompiSource
 import com.fuwanime.data.remote.KuramanimeSource
@@ -81,7 +82,7 @@ class AppContainer(private val app: Application) {
     suspend fun cancelDataJobs() = com.fuwanime.data.cancelDataJobs(app)
 
     /** Last step of "Hapus semua data": database, credential files, caches, WebView data and folder grants. */
-    suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache, readerImageLoader)
+    suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache, mangaHttpCache, readerImageLoader)
 
     val settingsStore = SettingsStore(app)
     val libraryRepository = LibraryRepository(database)
@@ -146,7 +147,7 @@ class AppContainer(private val app: Application) {
 
     /** Shinigami's API answers browser-like clients; Comix, Komiku and Webtoon share this client. */
     val mangaHttpClient: OkHttpClient by lazy {
-        metaHttpClient.newBuilder()
+        val base = metaHttpClient.newBuilder()
             .addInterceptor { chain ->
                 val req = chain.request()
                 chain.proceed(
@@ -164,7 +165,10 @@ class AppContainer(private val app: Application) {
                 )
             }
             .build()
+        mangaCacheClient(base, mangaHttpCache)
     }
+    /** 20 MB disk cache for manga API responses; wiped by "Hapus semua data". */
+    val mangaHttpCache: Cache? by lazy { runCatching { Cache(app.cacheDir.resolve("manga_http"), 20L * 1024 * 1024) }.getOrNull() }
     /** Coil's client: same as [httpClient] plus the Referer Webtoon's image CDN demands (else thumbnails and panels get HTTP 403). */
     val imageHttpClient: OkHttpClient by lazy {
         httpClient.newBuilder()
@@ -201,6 +205,7 @@ class AppContainer(private val app: Application) {
             rawkuma = RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }),
             mature = { !settingsStore.hideMature.first() },
             store = RoomMangaCacheStore(database.mangaCacheDao()),
+            httpCache = mangaHttpCache,
         )
     }
 

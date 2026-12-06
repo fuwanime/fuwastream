@@ -41,7 +41,7 @@ internal fun clearImageCaches(loader: ImageLoader) {
  * The non-repository half of "Hapus semua data". Run after the download repositories were cleared (they read their
  * rows first) and the settings store was reset, because releasing folder grants must come last.
  */
-suspend fun wipeLocalState(context: Context, db: FuwaDatabase, apiCache: Cache?, readerImageLoader: ImageLoader? = null) {
+suspend fun wipeLocalState(context: Context, db: FuwaDatabase, apiCache: Cache?, mangaCache: Cache?, readerImageLoader: ImageLoader? = null) {
     withContext(Dispatchers.IO) {
         db.clearAllTables()
         deleteAppFiles(context.filesDir, context.cacheDir)
@@ -49,7 +49,9 @@ suspend fun wipeLocalState(context: Context, db: FuwaDatabase, apiCache: Cache?,
         File(context.filesDir, "manga").deleteRecursively()
         context.getExternalFilesDir(null)?.let { File(it, "manga").deleteRecursively() }
         context.getExternalFilesDir(Environment.DIRECTORY_MOVIES)?.let { File(it, "fuwanime").deleteRecursively() }
+        // evictAll, not deleting the directory: that would break the journal of the open Cache.
         runCatching { apiCache?.evictAll() }
+        runCatching { mangaCache?.evictAll() }
         clearImageCaches(SingletonImageLoader.get(context))
         readerImageLoader?.let { clearImageCaches(it) }
     }
