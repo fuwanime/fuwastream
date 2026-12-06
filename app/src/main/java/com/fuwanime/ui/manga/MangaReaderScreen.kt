@@ -112,6 +112,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.fuwanime.FuwaApp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import com.fuwanime.R
@@ -956,6 +957,8 @@ private fun Credit(chapter: MangaChapter, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Page(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit) {
+    val ctx = LocalContext.current
+    val loader = remember(ctx) { (ctx.applicationContext as FuwaApp).container.readerImageLoader }
     val candidates = remember(url) { mangaPageCandidates(url).ifEmpty { listOf(url) } }
     var candidateIndex by remember(url, generation) { mutableIntStateOf(0) }
     val requestIndex = candidateIndex
@@ -967,7 +970,7 @@ private fun Page(url: String, index: Int, generation: Int, onDrawn: () -> Unit, 
     ) {
         key(generation, requestIndex) {
             AsyncImage(
-                model = candidates[requestIndex], contentDescription = description, contentScale = ContentScale.FillWidth,
+                model = readerImageRequest(ctx, candidates[requestIndex]), imageLoader = loader, contentDescription = description, contentScale = ContentScale.FillWidth,
                 onState = { next ->
                     if (next is AsyncImagePainter.State.Error && requestIndex < candidates.lastIndex) { status = null; candidateIndex = requestIndex + 1 }
                     else status = next
@@ -989,6 +992,8 @@ private fun Page(url: String, index: Int, generation: Int, onDrawn: () -> Unit, 
 
 @Composable
 private fun ReaderPage(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit) {
+    val ctx = LocalContext.current
+    val loader = remember(ctx) { (ctx.applicationContext as FuwaApp).container.readerImageLoader }
     val candidates = remember(url) { mangaPageCandidates(url).ifEmpty { listOf(url) } }
     var candidateIndex by remember(url, generation) { mutableIntStateOf(0) }
     val requestIndex = candidateIndex
@@ -996,7 +1001,7 @@ private fun ReaderPage(url: String, index: Int, generation: Int, onDrawn: () -> 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         key(generation, requestIndex) {
             AsyncImage(
-                model = candidates[requestIndex], contentDescription = stringResource(R.string.manga_reader_page_cd, index + 1),
+                model = readerImageRequest(ctx, candidates[requestIndex]), imageLoader = loader, contentDescription = stringResource(R.string.manga_reader_page_cd, index + 1),
                 contentScale = ContentScale.Fit,
                 onState = { next ->
                     if (next is AsyncImagePainter.State.Error && requestIndex < candidates.lastIndex) { status = null; candidateIndex = requestIndex + 1 }

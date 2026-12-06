@@ -82,7 +82,7 @@ class AppContainer(private val app: Application) {
     suspend fun cancelDataJobs() = com.fuwanime.data.cancelDataJobs(app)
 
     /** Last step of "Hapus semua data": database, credential files, caches, WebView data and folder grants. */
-    suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache, mangaHttpCache)
+    suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache, mangaHttpCache, readerImageLoader)
 
     val settingsStore = SettingsStore(app)
     val libraryRepository = LibraryRepository(database)
@@ -178,6 +178,20 @@ class AppContainer(private val app: Application) {
                     if (isWebtoonImage(req.url.toString())) req.newBuilder().header("Referer", WT_REFERER).build() else req,
                 )
             }
+            .build()
+    }
+    /** Reader pages get their own disk and memory cache so a long chapter cannot evict library covers; no crossfade. Coil has no per-request disk cache, hence a second loader. */
+    val readerImageLoader: ImageLoader by lazy {
+        ImageLoader.Builder(app)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient })) }
+            .memoryCache { MemoryCache.Builder().maxSizePercent(app, 0.15).build() }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(app.cacheDir.resolve("reader_pages").toOkioPath())
+                    .maxSizeBytes(128L * 1024 * 1024)
+                    .build()
+            }
+            .crossfade(false)
             .build()
     }
     val mangaRepository by lazy {
