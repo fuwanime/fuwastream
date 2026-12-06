@@ -1,12 +1,13 @@
 package com.fuwanime.data.manga
 
+import com.fuwanime.util.runSuspendCatching
 import com.fuwanime.R
 import com.fuwanime.data.isMatureAnimeGenre
 import com.fuwanime.util.UiText
 import com.fuwanime.util.perfSpan
 import com.fuwanime.util.traceSection
 import com.fuwanime.util.UiTextException
-import java.util.concurrent.ConcurrentHashMap
+import com.fuwanime.util.BoundedCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -41,9 +42,9 @@ class MangaRepository(
     /** "Konten dewasa" setting: explicit genres stay out of the genre sheet while it is off. */
     private val mature: suspend () -> Boolean = { false },
 ) {
-    private val sourceCache = ConcurrentHashMap<String, List<Manga>>()
-    private val mergedCache = ConcurrentHashMap<String, List<MangaChapter>>()
-    private val ownChapterCache = ConcurrentHashMap<String, List<MangaChapter>>()
+    private val sourceCache = BoundedCache<String, List<Manga>>(64)
+    private val mergedCache = BoundedCache<String, List<MangaChapter>>(24)
+    private val ownChapterCache = BoundedCache<String, List<MangaChapter>>(24)
     @Volatile private var releaseCache: Pair<Long, List<MangaRelease>>? = null
 
     /** Hide explicit titles while the 18+ switch is on. */
@@ -100,14 +101,14 @@ class MangaRepository(
     }
 
     private suspend fun searchEnglish(query: String): List<Manga> = coroutineScope {
-        val mp = async { runCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { mangaPark?.search(query).orEmpty() } }.getOrNull().orEmpty() }
-        val kk = async { runCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { kakaManga?.search(query).orEmpty() } }.getOrNull().orEmpty() }
+        val mp = async { runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { mangaPark?.search(query).orEmpty() } }.getOrNull().orEmpty() }
+        val kk = async { runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { kakaManga?.search(query).orEmpty() } }.getOrNull().orEmpty() }
         dedupeByTitle(mp.await() + kk.await())
     }
 
     private suspend fun browseEnglish(page: Int): List<Manga> = coroutineScope {
-        val mp = async { runCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { mangaPark?.browse(page)?.items.orEmpty() } }.getOrNull().orEmpty() }
-        val kk = async { runCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { kakaManga?.browse(page)?.items.orEmpty() } }.getOrNull().orEmpty() }
+        val mp = async { runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { mangaPark?.browse(page)?.items.orEmpty() } }.getOrNull().orEmpty() }
+        val kk = async { runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { kakaManga?.browse(page)?.items.orEmpty() } }.getOrNull().orEmpty() }
         dedupeByTitle(mp.await() + kk.await())
     }
 
@@ -119,7 +120,7 @@ class MangaRepository(
     /** Shinigami, Komiku and Webtoon search results for [query]; empty when a source is off or fails. */
     suspend fun searchIndonesia(query: String): List<Manga> = coroutineScope {
         suspend fun <T> quiet(block: suspend () -> List<T>): List<T> =
-            runCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { block() } }.getOrNull().orEmpty()
+            runSuspendCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { block() } }.getOrNull().orEmpty()
         val shinigamiHits = async { quiet { shinigami?.browse(null, query)?.items.orEmpty() } }
         val komikuHits = async { quiet { komiku?.search(query).orEmpty() } }
         val webtoonHits = async { quiet { webtoon?.search(query).orEmpty() } }
@@ -129,9 +130,9 @@ class MangaRepository(
     /** Paged Indonesian search (Shinigami supports pages); Komiku/Webtoon included on page 1. */
     suspend fun searchIndonesiaPaged(query: String, page: Int = 1): MangaPage = coroutineScope {
         suspend fun <T> quiet(block: suspend () -> List<T>): List<T> =
-            runCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { block() } }.getOrNull().orEmpty()
+            runSuspendCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { block() } }.getOrNull().orEmpty()
         val shinigamiPage = async {
-            runCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { shinigami?.browse(null, query, page) } }.getOrNull()
+            runSuspendCatching { withTimeoutOrNull(ID_TIMEOUT_MS) { shinigami?.browse(null, query, page) } }.getOrNull()
         }
         val komikuHits = async { if (page == 1) quiet { komiku?.search(query).orEmpty() } else emptyList() }
         val webtoonHits = async { if (page == 1) quiet { webtoon?.search(query).orEmpty() } else emptyList() }
@@ -158,7 +159,7 @@ class MangaRepository(
 
     /** Popular English titles from MangaPark & MangaKakalot (compat name kept for callers). */
     suspend fun popularComix(page: Int = 1, type: MangaType? = null): MangaPage {
-        val items = runCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { browseEnglish(page) } }.getOrNull().orEmpty()
+        val items = runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { browseEnglish(page) } }.getOrNull().orEmpty()
         val total = if (items.size >= PAGE_SIZE / 2) Int.MAX_VALUE else items.size
         return MangaPage(visible(items), total, (page - 1) * PAGE_SIZE)
     }
@@ -175,16 +176,16 @@ class MangaRepository(
 
     private suspend fun findEnglish(names: List<String>): Manga? {
         for (name in names.filter { it.isNotBlank() }.distinct().take(3)) {
-            val hits = runCatching { searchEnglish(name) }.getOrNull().orEmpty()
+            val hits = runSuspendCatching { searchEnglish(name) }.getOrNull().orEmpty()
             val hit = hits.firstOrNull { sameTitle(name, it.title, it.altTitles) } ?: hits.firstOrNull()
             if (hit != null && names.any { sameTitle(it, hit.title, hit.altTitles) }) return hit
         }
-        return runCatching { mangaPark?.find(names) }.getOrNull() ?: runCatching { kakaManga?.find(names) }.getOrNull()
+        return runSuspendCatching { mangaPark?.find(names) }.getOrNull() ?: runSuspendCatching { kakaManga?.find(names) }.getOrNull()
     }
 
     /** The first source that has a title by one of [names]. Never throws. */
     suspend fun findAnywhere(names: List<String>): Manga? {
-        suspend fun look(block: suspend () -> Manga?) = runCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.getOrNull()
+        suspend fun look(block: suspend () -> Manga?) = runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.getOrNull()
         return look { findEnglish(names) }
             ?: look { shinigami?.find(names) }
             ?: look { komiku?.find(names) }
@@ -195,7 +196,7 @@ class MangaRepository(
     /** [manga] plus the same title on the other sources; a lookup that fails or takes over timeout is left out. */
     suspend fun sources(manga: Manga): List<Manga> = sourceCache[manga.id] ?: perfSpan("manga.sources") { coroutineScope {
         val names = listOf(manga.title) + manga.altTitles.filter { n -> n.count(Char::isLetterOrDigit) >= 5 }
-        suspend fun look(block: suspend () -> Manga?) = runCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.getOrNull()
+        suspend fun look(block: suspend () -> Manga?) = runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.getOrNull()
         val others = listOfNotNull(
             if (isShinigamiId(manga.id)) null else async { look { shinigami?.find(names) } },
             if (isKomikuId(manga.id)) null else async { look { komiku?.find(names) } },
@@ -213,7 +214,7 @@ class MangaRepository(
         val found = sources(manga)
         val results = found.mapIndexed { i, m ->
             async {
-                runCatching {
+                runSuspendCatching {
                     if (i == 0) ownChapterCache[m.id] ?: withTimeoutOrNull(PRIMARY_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }
                         ?: throw java.io.IOException("Chapters unavailable")
                     else withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty()
@@ -229,7 +230,7 @@ class MangaRepository(
             val alts = findAlternatives(names, includeRaw = manga.allowsRawkuma()).filter { it.id !in knownIds }
             if (alts.isNotEmpty()) {
                 val extra = alts.map { m ->
-                    async { runCatching { withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty() } }
+                    async { runSuspendCatching { withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty() } }
                 }.awaitAll().flatMap { it.getOrDefault(emptyList()) }
                 if (extra.isNotEmpty()) return@coroutineScope extra.also { mergedCache[manga.id] = it }
             }
@@ -264,7 +265,7 @@ class MangaRepository(
             if (includeRaw && rawkuma != null) add { rawkuma.find(names) }
         }
         if (lookups.isEmpty()) return@coroutineScope emptyList()
-        lookups.map { fn -> async { runCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { fn() } }.getOrNull() } }
+        lookups.map { fn -> async { runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { fn() } }.getOrNull() } }
             .awaitAll().filterNotNull().distinctBy { it.id }
     }
 

@@ -1,5 +1,6 @@
 package com.fuwanime.data.manga
 
+import com.fuwanime.util.runSuspendCatching
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +103,7 @@ fun parseKomikuChapters(html: String): List<MangaChapter> {
                 group = "Komiku",
                 pages = 1,
                 externalUrl = null,
-                publishAt = runCatching { date.parse(m.groupValues[3])!!.time }.getOrDefault(0L),
+                publishAt = runSuspendCatching { date.parse(m.groupValues[3])!!.time }.getOrDefault(0L),
             )
         }
         .toList()
@@ -149,7 +150,7 @@ class KomikuSource(private val client: OkHttpClient) {
     /** The Komiku entry for a title (tries each name), matched by normalised title. */
     suspend fun find(names: List<String>): Manga? {
         for (name in names.filter { it.isNotBlank() }.distinct().take(3)) {
-            val hit = runCatching { search(name) }.getOrNull()?.firstOrNull { sameTitle(name, it.title, emptyList()) }
+            val hit = runSuspendCatching { search(name) }.getOrNull()?.firstOrNull { sameTitle(name, it.title, emptyList()) }
             if (hit != null) return hit
         }
         return null

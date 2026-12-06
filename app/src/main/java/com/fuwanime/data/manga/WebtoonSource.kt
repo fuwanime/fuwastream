@@ -1,5 +1,6 @@
 package com.fuwanime.data.manga
 
+import com.fuwanime.util.runSuspendCatching
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
@@ -199,7 +200,7 @@ class WebtoonSource(private val client: OkHttpClient) {
     /** The Webtoon entry for a title (tries each name), matched by normalised title. */
     suspend fun find(names: List<String>): Manga? {
         for (name in names.filter { it.isNotBlank() }.distinct().take(3)) {
-            val hit = runCatching { search(name) }.getOrNull()?.firstOrNull { sameTitle(name, it.title, it.altTitles) }
+            val hit = runSuspendCatching { search(name) }.getOrNull()?.firstOrNull { sameTitle(name, it.title, it.altTitles) }
             if (hit != null) return hit
         }
         return null
@@ -228,7 +229,7 @@ class WebtoonSource(private val client: OkHttpClient) {
             }
         }
         // Last resort: the title page is unreachable by number, so look it up by the number in search.
-        val html = runCatching { get("https://www.webtoons.com/id/search?keyword=$titleNo") }.getOrNull()
+        val html = runSuspendCatching { get("https://www.webtoons.com/id/search?keyword=$titleNo") }.getOrNull()
         val path = html?.let { Regex("""https://www\.webtoons\.com/id/([^"]+?)/list\?title_no=$titleNo""").find(it)?.groupValues?.get(1) }
         if (path != null) return parseWebtoonDetail(get("https://www.webtoons.com/id/$path/list?title_no=$titleNo"), id, path)
         throw last ?: java.io.IOException("Webtoon title $titleNo not found")

@@ -1,5 +1,6 @@
 package com.fuwanime.data.manga
 
+import com.fuwanime.util.runSuspendCatching
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import java.text.SimpleDateFormat
@@ -105,7 +106,7 @@ fun ShChapterDto.toChapter() = MangaChapter(
     group = "Shinigami",
     pages = 1,
     externalUrl = null,
-    publishAt = runCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssX", Locale.US).parse(releaseDate!!)!!.time }.getOrDefault(0L),
+    publishAt = runSuspendCatching { SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssX", Locale.US).parse(releaseDate!!)!!.time }.getOrDefault(0L),
 )
 
 fun ShPagesDataDto.toPageUrls(): List<String> = chapter.data.map { baseUrl.trimEnd('/') + chapter.path + it }
@@ -182,7 +183,7 @@ class ShinigamiSource(private val api: ShinigamiApi) {
     /** The Shinigami entry for a title (tries each name in order), or null. */
     suspend fun find(names: List<String>): Manga? {
         for (name in names.filter { it.isNotBlank() }.distinct().take(3)) {
-            val hit = runCatching { api.list(0, 10, null, name).data }.getOrNull()
+            val hit = runSuspendCatching { api.list(0, 10, null, name).data }.getOrNull()
                 ?.firstOrNull { sameTitle(name, it.title, it.alternatives()) }
             if (hit != null) return hit.toManga()
         }
