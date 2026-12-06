@@ -159,7 +159,8 @@ class MainActivity : ComponentActivity() {
         val sync = (application as FuwaApp).container.aniListSync
         intent.data = null // a recreated activity must not replay the token
         lifecycleScope.launch {
-            if (!sync.onRedirect(uri.toString())) Toast.makeText(this@MainActivity, R.string.anilist_login_failed, Toast.LENGTH_LONG).show()
+            val msg = if (sync.onRedirect(uri.toString())) getString(R.string.anilist_connected_as, sync.account.value) else getString(R.string.anilist_login_failed)
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
         }
     }
 

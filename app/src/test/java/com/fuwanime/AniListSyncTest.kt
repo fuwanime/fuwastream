@@ -4,6 +4,7 @@ import com.fuwanime.data.local.WatchHistoryEntity
 import com.fuwanime.data.sync.AniListAuth
 import com.fuwanime.data.sync.AniListClient
 import com.fuwanime.data.sync.AniListUpdate
+import com.fuwanime.data.sync.RemoteEntry
 import com.fuwanime.data.sync.AniListAuthStore
 import com.fuwanime.data.sync.PushResult
 import com.fuwanime.data.sync.SpacedLimiter
@@ -37,9 +38,9 @@ class AniListSyncTest {
         assertNull(parseAniListRedirect("fuwastream://other#access_token=t"))
     }
 
-    @Test fun pendingLoginExpiresAfterTenMinutes() {
-        assertTrue(pendingLoginValid(now = 1_000_000, startedAt = 1_000_000 - 9 * 60_000))
-        assertFalse(pendingLoginValid(now = 1_000_000, startedAt = 1_000_000 - 11 * 60_000))
+    @Test fun pendingLoginExpiresAfterThreeMinutes() {
+        assertTrue(pendingLoginValid(now = 1_000_000, startedAt = 1_000_000 - 2 * 60_000))
+        assertFalse(pendingLoginValid(now = 1_000_000, startedAt = 1_000_000 - 4 * 60_000))
         assertFalse(pendingLoginValid(now = 1_000_000, startedAt = 0))
     }
 
@@ -71,6 +72,36 @@ class AniListSyncTest {
         val ids = mapOf("a" to (100 to 12), "b" to (200 to 12), "c" to (300 to 12), "d" to (400 to 12))
         val out = pendingUpdates(rows, ids, mapOf(100 to 3))
         assertEquals(listOf(AniListUpdate(400, 12, completed = true)), out)
+    }
+
+    @Test fun pendingNeverLowersRemoteProgress() {
+        val rows = listOf(row("a", "5", 1000), row("b", "8", 1000), row("c", "3", 1000))
+        val ids = mapOf("a" to (100 to 12), "b" to (200 to 12), "c" to (300 to 12))
+        val remote = mapOf(100 to RemoteEntry(12, "CURRENT"), 200 to RemoteEntry(5, "CURRENT"))
+        // a: remote 12 > local 5 -> nothing; b: local 8 > remote 5 -> send; c: not on the remote list -> send
+        assertEquals(listOf(AniListUpdate(200, 8), AniListUpdate(300, 3)), pendingUpdates(rows, ids, emptyMap(), remote))
+    }
+
+    @Test fun pendingKeepsRemoteStatusUnlessItIsOpen() {
+        val rows = listOf(row("a", "12", 1000), row("b", "12", 1000), row("c", "12", 1000), row("d", "12", 1000))
+        val ids = mapOf("a" to (100 to 12), "b" to (200 to 12), "c" to (300 to 12), "d" to (400 to 12))
+        val remote = mapOf(
+            100 to RemoteEntry(3, "REPEATING"), 200 to RemoteEntry(3, "PLANNING"),
+            300 to RemoteEntry(3, "COMPLETED"), 400 to RemoteEntry(3, "PAUSED"),
+        )
+        assertEquals(
+            listOf(AniListUpdate(100, 12), AniListUpdate(200, 12, true), AniListUpdate(300, 12), AniListUpdate(400, 12)),
+            pendingUpdates(rows, ids, emptyMap(), remote),
+        )
+    }
+
+    @Test fun listReturnsRemoteProgressAndStatusByMedia() = runBlocking {
+        MockWebServer().use { s ->
+            s.enqueue(MockResponse().setBody("""{"data":{"MediaListCollection":{"lists":[{"entries":[{"mediaId":11,"progress":24,"status":"CURRENT"}]},{"entries":[{"mediaId":22,"progress":0,"status":"PLANNING"}]}]}}}"""))
+            s.enqueue(MockResponse().setResponseCode(500))
+            assertEquals(mapOf(11 to RemoteEntry(24, "CURRENT"), 22 to RemoteEntry(0, "PLANNING")), client(s).list("t", 5))
+            assertNull(client(s).list("t", 5))
+        }
     }
 
     @Test fun limiterSpacesCallsByTheGap() = runBlocking {
