@@ -84,6 +84,12 @@ class IncognitoGateTest {
         assertEquals(1, db.watchHistoryDao().all().size)
     }
 
+    @Test fun explicitEpisodeMarkSavesWhileIncognito() = runBlocking {
+        val repo = LibraryRepository(db, gate)
+        repo.markEpisode(anime, episode, watched = true)
+        assertEquals(1, db.watchHistoryDao().all().size)
+    }
+
     @Test fun mangaProgressGatedButExplicitMarkKept() = runBlocking {
         val lib = MangaLibrary(db, gate)
         lib.saveProgress(manga, chapter, "1", 2, 10)

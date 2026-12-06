@@ -110,6 +110,11 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
 
     suspend fun saveProgress(anime: Anime, episode: Episode, positionMs: Long, durationMs: Long) {
         if (!shouldRecord(incognito())) return
+        writeProgress(anime, episode, positionMs, durationMs)
+    }
+
+    /** Ungated write: automatic progress goes through [saveProgress], explicit user marks come straight here. */
+    private suspend fun writeProgress(anime: Anime, episode: Episode, positionMs: Long, durationMs: Long) {
         history.upsert(
             WatchHistoryEntity(
                 episodeId = episode.id,
@@ -130,7 +135,7 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
     /** Manual progress uses a stable synthetic duration; playback later replaces it with the real duration. */
     suspend fun markEpisode(anime: Anime, episode: Episode, watched: Boolean) {
         if (!watched) return history.deleteEpisode(episode.id)
-        saveProgress(anime, episode, positionMs = 1_000, durationMs = 1_000)
+        writeProgress(anime, episode, positionMs = 1_000, durationMs = 1_000)
     }
 
     suspend fun markEpisodes(anime: Anime, episodes: List<Episode>, watched: Boolean) = db.withTransaction {
