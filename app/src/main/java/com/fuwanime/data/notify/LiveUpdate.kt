@@ -28,7 +28,10 @@ fun NotificationCompat.Builder.promoteIfAvailable(context: Context, chip: String
     return addExtras(
         Bundle().apply {
             putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true)
-            if (chip != null) putString(Notification.EXTRA_SHORT_CRITICAL_TEXT, chip)
+            if (chip != null) putString(EXTRA_SHORT_CRITICAL_TEXT, chip)
         },
     )
 }
+
+// Literal because the platform constant did not resolve at compileSdk 37; same key Notification.Builder#setShortCriticalText writes.
+private const val EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText"
