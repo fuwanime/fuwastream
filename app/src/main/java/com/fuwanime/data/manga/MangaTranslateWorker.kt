@@ -104,6 +104,9 @@ class MangaTranslateWorker(context: Context, params: WorkerParameters) : Corouti
         private const val NOTIFICATION_ID_BASE = 7_401
         private const val TAG = "MangaTranslateWorker"
 
+        /** Shared by every translate job so a data wipe can cancel them all. */
+        const val TAG_ALL = "manga_translate"
+
         fun uniqueName(chapterId: String): String = "manga_translate_$chapterId"
 
         /** Enqueues (or keeps) a background translation for [chapterId]. */
@@ -130,6 +133,7 @@ class MangaTranslateWorker(context: Context, params: WorkerParameters) : Corouti
                 )
                 .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                 .addTag(uniqueName(chapterId))
+                .addTag(TAG_ALL)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(uniqueName(chapterId), ExistingWorkPolicy.KEEP, request)
         }

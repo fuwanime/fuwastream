@@ -2,6 +2,7 @@ package com.fuwanime
 
 import android.app.Application
 import com.fuwanime.ui.legal.LegalText
+import com.fuwanime.ui.legal.THIRD_PARTY_HOSTS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +19,7 @@ class LegalTextTest {
         assertEquals(10, LegalText.terms(res).split("\n\n").size)
         assertTrue(LegalText.privacy(res).contains("RINGKASAN\nFuwaStream tidak memiliki akun"))
         assertTrue(LegalText.about(res).contains("Email: ${LegalText.DEVELOPER_EMAIL}"))
+        THIRD_PARTY_HOSTS.flatMap { it.domains }.forEach { assertTrue(it, LegalText.privacy(res).contains(it)) }
     }
 
     @Config(qualifiers = "en")
@@ -27,6 +29,8 @@ class LegalTextTest {
         assertEquals(10, LegalText.terms(res).split("\n\n").size)
         assertTrue(LegalText.privacy(res).contains("SUMMARY\nFuwaStream has no accounts"))
         assertTrue(LegalText.about(res).contains("DEVELOPER\n${LegalText.DEVELOPER_NAME}"))
+        THIRD_PARTY_HOSTS.flatMap { it.domains }.forEach { assertTrue(it, LegalText.privacy(res).contains(it)) }
+        assertTrue(LegalText.privacy(res).contains("mangatranslate"))
     }
 
     @Test fun aboutCreditsCollaborator() {
