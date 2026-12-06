@@ -359,6 +359,14 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { it[doublePreferencesKey("notify_manga_$mangaId")] = chapter }
     }
 
+    /** When the manga update worker last checked this title (epoch ms); 0 when never. */
+    suspend fun mangaCheckedAt(mangaId: String): Long =
+        context.dataStore.data.map { it[longPreferencesKey("manga_checked_$mangaId")] }.firstOrNull() ?: 0L
+
+    suspend fun setMangaCheckedAt(mangaId: String, at: Long) {
+        context.dataStore.edit { it[longPreferencesKey("manga_checked_$mangaId")] = at }
+    }
+
     /** Koleksi → Favorit order; unknown stored names fall back to [FavoriteSort.ADDED]. */
     val favoriteSort: Flow<FavoriteSort> = context.dataStore.data.map { prefs ->
         FavoriteSort.entries.firstOrNull { it.name == prefs[stringPreferencesKey("favorite_sort")] } ?: FavoriteSort.ADDED

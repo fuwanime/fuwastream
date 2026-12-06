@@ -75,9 +75,9 @@ class EpisodeNotifyWorker(context: Context, params: WorkerParameters) : Coroutin
 
                 // Always hit the network here: the repository caches episode pages for the UI, and a
                 // long-lived process would otherwise keep comparing against the same stale episode.
-                val newest = container.animeRepository
-                    .episodePage(fav.animeId, 0, forceRefresh = true).getOrNull()
-                    ?.maxByOrNull { it.sortKey } ?: return@runCatching
+                val page = container.animeRepository
+                    .episodePage(fav.animeId, 0, forceRefresh = true).getOrNull().orEmpty()
+                val newest = page.maxByOrNull { it.sortKey } ?: return@runCatching
                 if (newest.sortKey == Double.MAX_VALUE) return@runCatching
 
                 val finalOnly = mode == TitleNotifyMode.FINAL_ONLY
@@ -90,9 +90,7 @@ class EpisodeNotifyWorker(context: Context, params: WorkerParameters) : Coroutin
                 // FINAL_ONLY keeps the notification baseline open until the show ends, so the last
                 // episode is still announced once. Auto-download keeps its own baseline, otherwise the
                 // held notification baseline would download the same episode on every run.
-                container.settingsStore.setNotifyBaseline(fav.animeId, if (finalOnly && !finished) 0.0 else newest.sortKey)
-                val downloadBaseline = container.settingsStore.episodeDownloadBaseline(fav.animeId)
-                if (autoDownload) container.settingsStore.setEpisodeDownloadBaseline(fav.animeId, newest.sortKey)
+                                val downloadBaseline = container.settingsStore.episodeDownloadBaseline(fav.animeId)
                 val shouldNotify = baseline != null && newest.sortKey > baseline + 0.001
                 val shouldDownload = autoDownload && downloadBaseline != null && newest.sortKey > downloadBaseline + 0.001
                 if (shouldNotify && notifyEnabled && finished) {
@@ -100,14 +98,18 @@ class EpisodeNotifyWorker(context: Context, params: WorkerParameters) : Coroutin
                     notified += fav.title
                 }
                 if (shouldDownload) {
+                    // Auto-downloads always wait for Wi-Fi; a batch after an absence honours the per-title limit.
+                    val batch = newestAbove(page.filter { it.sortKey != Double.MAX_VALUE }, downloadBaseline, preference?.autoDownloadLimit ?: 3) { it.sortKey }
                     val anime = Anime(
                         id = fav.animeId, title = fav.title, poster = fav.poster, cover = fav.cover,
                         type = fav.type, status = fav.status, year = fav.year,
                         genres = fav.genres.split(',').map { it.trim() }.filter { it.isNotEmpty() },
                     )
-                    container.downloadRepository
-                        .download(anime, newest, prefs.downloadQuality, prefs.downloadWifiOnly)
+                    batch.forEach { container.downloadRepository.download(anime, it, prefs.downloadQuality, wifiOnly = true) }
                 }
+                // Last, and never lowered, so a failed notify or download retries and a flaky source cannot re-notify.
+                container.settingsStore.setNotifyBaseline(fav.animeId, if (finalOnly && !finished) 0.0 else nextBaseline(baseline, newest.sortKey))
+                if (autoDownload) container.settingsStore.setEpisodeDownloadBaseline(fav.animeId, nextBaseline(downloadBaseline, newest.sortKey))
             }
         }
         if (notified.size >= 2) notifier.postSummary(notified)
