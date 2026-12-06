@@ -42,6 +42,19 @@ class RemoteSourcesParserTest {
         assertEquals("xn--abc.id", validBaseHost("https://xn--abc.id"))
     }
 
+    @Test fun aNonBooleanEnabledIgnoresTheEntryAndSourcesMustBeAnObject() {
+        assertTrue(parseRemoteSources(file("""{"enabled":"false"}""")).isEnabled("sh", 1))
+        assertNull(parseRemoteSources(file("""{"enabled":0,"baseUrl":"https://x.io"}""")).host("sh"))
+        assertNull(parseRemoteSourcesOrNull("""{"schema":1,"sources":[]}"""))
+        assertNull(parseRemoteSourcesOrNull("""{"schema":1}"""))
+    }
+
+    @Test fun overridesEqualToAPublicSuffixAreRejected() {
+        for (h in listOf("co.uk", "com.br", "or.id", "ac.id", "my.id", "github.io")) assertNull(h, validBaseHost("https://$h"))
+        assertEquals("a.co.uk", validBaseHost("https://a.co.uk"))
+        assertEquals("a.my.id", validBaseHost("https://a.my.id"))
+    }
+
     @Test fun wrongTypesNeverThrowAndDropOnlyThatField() {
         val r = parseRemoteSources(file("""{"enabled":"false","minVersionCode":"9","baseUrl":5}"""))
         assertTrue(r.isEnabled("sh", 0))

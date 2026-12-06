@@ -80,6 +80,53 @@ class RemoteSourcesStoreTest {
         assertTrue(store().state.value.isEnabled("mp", 1))
     }
 
+    @Test fun unparsableOrUnsupportedSavedCopyIsRefetchedAtOnceEvenWhenFresh() = runBlocking {
+        for (bad in listOf("{", """{"schema":2,"sources":{}}""")) {
+            File(dir, "sources.json").writeText(bad)
+            File(dir, "sources.json").setLastModified(now)
+            server.enqueue(ok(off))
+            val s = store()
+            assertTrue(s.state.value.isEnabled("mp", 1))
+            s.refresh()
+            assertFalse(bad, s.state.value.isEnabled("mp", 1))
+            assertEquals(off, File(dir, "sources.json").readText())
+        }
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun aFailedRenameKeepsTheOldStateAndRetriesNextTime() = runBlocking {
+        File(dir, "sources.json").apply { mkdirs(); File(this, "x").writeText("x") } // a non-empty directory blocks the rename
+        server.enqueue(ok(off)); server.enqueue(ok(off))
+        val s = store()
+        s.refresh(); s.refresh()
+        assertTrue(s.state.value.isEnabled("mp", 1))
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun aSourcesListDoesNotReplaceAGoodCopy() = runBlocking {
+        server.enqueue(ok(off))
+        val s = store()
+        s.refresh()
+        now += 7 * 3_600_000L
+        server.enqueue(ok("""{"schema":1,"sources":[]}"""))
+        s.refresh()
+        assertFalse(s.state.value.isEnabled("mp", 1))
+        assertEquals(off, File(dir, "sources.json").readText())
+    }
+
+    @Test fun refreshesAfterSixHours() = runBlocking {
+        server.enqueue(ok(off))
+        val s = store()
+        s.refresh()
+        now += 5 * 3_600_000L
+        s.refresh()
+        assertEquals(1, server.requestCount)
+        now += 2 * 3_600_000L
+        server.enqueue(MockResponse().setResponseCode(304))
+        s.refresh()
+        assertEquals(2, server.requestCount)
+    }
+
     @Test fun oversizeBodyIsRejected() = runBlocking {
         server.enqueue(ok(off + " ".repeat(70_000)))
         val s = store()

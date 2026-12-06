@@ -155,7 +155,8 @@ class AppContainer(private val app: Application) {
                 // A validated remote host replaces Shinigami's compiled API host (before the header rule reads the URL).
                 val req = chain.request()
                 val host = remoteSources.state.value.host("sh")
-                chain.proceed(if (host != null && req.url.host == SH_API_HOST) req.newBuilder().url(req.url.newBuilder().host(host).build()).build() else req)
+                val moved = if (host != null && req.url.host == SH_API_HOST) runCatching { req.url.newBuilder().host(host).build() }.getOrNull() else null // invalid host: keep the compiled one
+                chain.proceed(if (moved != null) req.newBuilder().url(moved).build() else req)
             }
             .addInterceptor { chain ->
                 val req = chain.request()
@@ -194,7 +195,7 @@ class AppContainer(private val app: Application) {
             .build()
     }
     /** The maintainers' `sources.json`: kill switch and base-URL overrides. The saved copy loads at once; the refresh runs in the background. */
-    val remoteSources by lazy { RemoteSourcesStore(app.cacheDir.resolve("sources"), metaHttpClient).also { appScope.launch { it.refresh() } } }
+    val remoteSources by lazy { RemoteSourcesStore(app.noBackupFilesDir.resolve("sources"), metaHttpClient).also { appScope.launch { it.refresh() } } }
     private fun remoteHost(id: String): () -> String? = { remoteSources.state.value.host(id) }
     private val shinigami by lazy { ShinigamiSource(ShinigamiApi.create(mangaHttpClient), remoteHost("sh")) }
     private val komiku by lazy { KomikuSource(mangaHttpClient, remoteHost("km")) }

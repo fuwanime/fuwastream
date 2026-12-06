@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -18,7 +19,7 @@ import okhttp3.Request
 internal const val SOURCES_SCHEMA = 1
 internal const val SOURCES_MAX_BYTES = 64 * 1024
 internal const val SOURCES_URL = "https://raw.githubusercontent.com/fuwanime/fuwastream/main/sources.json"
-private const val TTL_MS = 24L * 60 * 60 * 1000
+private const val TTL_MS = 6L * 60 * 60 * 1000
 
 /** One source's remote entry. [host] is a validated bare DNS name (no scheme, port or path), or null for the compiled one. */
 data class RemoteSource(val enabled: Boolean = true, val minVersionCode: Long = 0, val host: String? = null)
@@ -36,6 +37,8 @@ class RemoteSources(private val entries: Map<String, RemoteSource> = emptyMap())
 
 private val HOST_RE = Regex("""[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+""")
 private val URL_RE = Regex("""https://([^/:@?#\\\s]+)(:443)?/?""", RegexOption.IGNORE_CASE)
+// shortcut: a small list of common multi-part public suffixes, not the full Public Suffix List; extend it if a maintainer needs another.
+private val PUBLIC_SUFFIXES = setOf("co.uk", "org.uk", "ac.uk", "com.br", "com.au", "co.jp", "co.in", "co.id", "or.id", "ac.id", "my.id", "web.id", "go.id", "sch.id", "net.id", "biz.id", "github.io", "gitlab.io", "pages.dev", "vercel.app", "netlify.app", "workers.dev", "herokuapp.com", "blogspot.com")
 private val BAD_SUFFIXES = listOf("localhost", "local", "internal", "intranet", "lan", "home", "corp", "test", "invalid", "example", "onion", "arpa")
 
 /**
@@ -45,7 +48,8 @@ private val BAD_SUFFIXES = listOf("localhost", "local", "internal", "intranet", 
 internal fun validBaseHost(raw: String): String? {
     if (raw.length > 200) return null
     val host = URL_RE.matchEntire(raw)?.groupValues?.get(1)?.lowercase() ?: return null
-    if (!HOST_RE.matches(host)) return null
+    if (!HOST_RE.matches(host) || host in PUBLIC_SUFFIXES) return null
+    if ("https://$host/".toHttpUrlOrNull()?.host != host) return null // OkHttp must accept it as is (e.g. bad punycode)
     val tld = host.substringAfterLast('.')
     // Real TLDs are letters (or punycode); this also rules out 0x7f.1-style IP spellings that a resolver may accept.
     if (!(tld.length >= 2 && tld.all { it in 'a'..'z' } || tld.startsWith("xn--")) || tld in BAD_SUFFIXES) return null
@@ -57,14 +61,16 @@ internal fun parseRemoteSourcesOrNull(json: String): RemoteSources? = try {
     if (json.length > SOURCES_MAX_BYTES) null else {
         val root = Moshi.Builder().build().adapter(Map::class.java).fromJson(json) as? Map<*, *>
         val schema = (root?.get("schema") as? Double)
-        if (root == null || schema == null || schema != SOURCES_SCHEMA.toDouble()) null else {
+        val sources = root?.get("sources") as? Map<*, *> // a list or a missing object must not replace a good copy
+        if (root == null || schema == null || schema != SOURCES_SCHEMA.toDouble() || sources == null) null else {
             val out = HashMap<String, RemoteSource>()
-            (root["sources"] as? Map<*, *>)?.forEach { (k, v) ->
+            sources.forEach { (k, v) ->
                 val id = k as? String
                 val e = v as? Map<*, *>
-                if (id != null && e != null && out.size < 32) {
+                // A typo such as "enabled":"false" would leave a source on, so the entry is ignored as a whole.
+                if (id != null && e != null && out.size < 32 && (e["enabled"] ?: true) is Boolean) {
                     val min = (e["minVersionCode"] as? Double)?.takeIf { it >= 0 && it == Math.floor(it) && it < 1e12 }?.toLong() ?: 0L
-                    out[id] = RemoteSource((e["enabled"] as? Boolean) ?: true, min, (e["baseUrl"] as? String)?.let(::validBaseHost))
+                    out[id] = RemoteSource(e["enabled"] as? Boolean ?: true, min, (e["baseUrl"] as? String)?.let(::validBaseHost))
                 }
             }
             RemoteSources(out)
@@ -77,8 +83,9 @@ internal fun parseRemoteSourcesOrNull(json: String): RemoteSources? = try {
 fun parseRemoteSources(json: String): RemoteSources = parseRemoteSourcesOrNull(json) ?: RemoteSources.EMPTY
 
 /**
- * Keeps the last good `sources.json` in [dir] and refreshes it at most once per 24 h with a conditional GET.
- * Every failure keeps the old copy; with none, the compiled defaults apply.
+ * Keeps the last good `sources.json` in [dir] and refreshes it at most once per 6 h with a conditional GET.
+ * Every failure keeps the old copy. The kill switch is best-effort and fails open: with no usable copy (first run offline,
+ * storage cleared) the compiled defaults apply, every source on, until a fetch succeeds.
  */
 class RemoteSourcesStore(
     private val dir: File,
@@ -92,18 +99,18 @@ class RemoteSourcesStore(
     private val file get() = File(dir, "sources.json")
     private val etagFile get() = File(dir, "sources.json.etag")
     private val lock = Mutex()
-    private val _state = MutableStateFlow(load())
+    private val saved: RemoteSources? = try {
+        file.takeIf { it.length() <= SOURCES_MAX_BYTES }?.readText()?.let(::parseRemoteSourcesOrNull)
+    } catch (e: Exception) { null }
+    private val _state = MutableStateFlow(saved ?: RemoteSources.EMPTY)
     val state: StateFlow<RemoteSources> = _state
+    private var haveCopy = saved != null // a copy that does not parse counts as absent, so it is refetched at once
 
-    private fun load(): RemoteSources = try {
-        file.takeIf { it.length() <= SOURCES_MAX_BYTES }?.readText()?.let(::parseRemoteSourcesOrNull) ?: RemoteSources.EMPTY
-    } catch (e: Exception) { RemoteSources.EMPTY }
-
-    /** Refreshes when the copy is missing or older than 24 h. Never throws (except cancellation). */
+    /** Refreshes when the copy is missing, unusable or older than 6 h. Never throws (except cancellation). */
     suspend fun refresh() = lock.withLock {
         withContext(Dispatchers.IO) {
             try {
-                val have = file.isFile
+                val have = haveCopy
                 if (have && clock() - file.lastModified() < TTL_MS) return@withContext
                 val req = Request.Builder().url(url).apply {
                     if (have) etagFile.takeIf { it.isFile && it.length() < 256 }?.readText()?.takeIf { it.isNotBlank() }?.let { header("If-None-Match", it) }
@@ -117,7 +124,9 @@ class RemoteSourcesStore(
                             val text = body.utf8()
                             val parsed = parseRemoteSourcesOrNull(text) ?: throw IOException("invalid")
                             dir.mkdirs()
-                            File(dir, "sources.json.tmp").apply { writeText(text); renameTo(file) }
+                            val tmp = File(dir, "sources.json.tmp").apply { writeText(text) }
+                            if (!tmp.renameTo(file)) throw IOException("rename failed") // keeps the old TTL, so the next call retries
+                            haveCopy = true
                             file.setLastModified(clock())
                             val etag = res.header("ETag")
                             if (etag != null && etag.length < 256) etagFile.writeText(etag) else etagFile.delete()

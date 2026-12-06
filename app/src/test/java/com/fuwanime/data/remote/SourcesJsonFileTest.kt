@@ -15,8 +15,13 @@ class SourcesJsonFileTest {
         val text = file.readText()
         assertTrue(text.length < SOURCES_MAX_BYTES)
         assertNotNull(parseRemoteSourcesOrNull(text))
-        val keys = (com.squareup.moshi.Moshi.Builder().build().adapter(Map::class.java).fromJson(text)!!["sources"] as Map<*, *>).keys
-        assertEquals(ids, keys)
+        val entries = com.squareup.moshi.Moshi.Builder().build().adapter(Map::class.java).fromJson(text)!!["sources"] as Map<*, *>
+        assertEquals(ids, entries.keys)
+        entries.values.forEach { e ->
+            e as Map<*, *>
+            assertTrue(setOf("enabled", "minVersionCode", "baseUrl").containsAll(e.keys))
+            assertTrue(e["enabled"] is Boolean)
+        }
         val r = parseRemoteSources(text)
         ids.forEach { assertTrue(it, r.isEnabled(it, 0)); assertEquals(null, r.host(it)) }
     }

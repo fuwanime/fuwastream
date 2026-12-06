@@ -1,5 +1,8 @@
 package com.fuwanime.data.manga
 
+import com.fuwanime.R
+import com.fuwanime.util.UiText
+import com.fuwanime.util.UiTextException
 import com.fuwanime.util.runSuspendCatching
 import com.fuwanime.data.local.MangaChapterCacheEntity
 import com.fuwanime.data.local.MangaSourceLinkEntity
@@ -337,10 +340,17 @@ class MangaRepository(
             .awaitAll().filterNotNull().distinctBy { it.id }
     }
 
+    /** The source owning [anyId]; a killed one is never contacted (downloaded pages open before this is reached). */
+    private fun liveSource(anyId: String): MangaSource {
+        val s = sources.forId(anyId) ?: throw mangaNotFound()
+        if (!sources.isEnabled(s.id)) throw UiTextException(UiText(R.string.manga_source_disabled))
+        return s
+    }
+
     suspend fun detail(id: String): Manga = detailFlight.get(id) { loadDetail(id) }
 
     private suspend fun loadDetail(id: String): Manga {
-        return (sources.forId(id) ?: throw mangaNotFound()).detail(id)
+        return liveSource(id).detail(id)
     }
 
     /** [fresh] skips the "stored list is recent" shortcut, for callers that look for a chapter that may be new. */
@@ -359,7 +369,7 @@ class MangaRepository(
     }
 
     private suspend fun loadChapters(id: String): List<MangaChapter> {
-        return sources.forId(id)?.chapters(id).orEmpty()
+        return sources.forId(id)?.let { liveSource(id).chapters(id) }.orEmpty()
     }
 
     /** Release feed (best-effort). Comix removed; returns cached/empty if unavailable. */
@@ -376,7 +386,7 @@ class MangaRepository(
         if (forceRefresh) loadPages(chapterId) else pagesFlight.get(chapterId) { loadPages(chapterId) }
 
     private suspend fun loadPages(chapterId: String): List<String> {
-        return sources.forId(chapterId)?.pages(chapterId).orEmpty()
+        return sources.forId(chapterId)?.let { liveSource(chapterId).pages(chapterId) }.orEmpty()
     }
 
     /** Aggregated genre list from all anime/manga sources used by FuwaStream (deduped, cleaned). */
