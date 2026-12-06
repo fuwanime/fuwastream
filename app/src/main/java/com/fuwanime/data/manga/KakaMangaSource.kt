@@ -1,5 +1,6 @@
 package com.fuwanime.data.manga
 
+import com.fuwanime.util.runSuspendCatching
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -30,7 +31,7 @@ class KakaMangaSource(private val client: OkHttpClient) {
     private fun idFor(slug: String, base: String? = null) = if (base != null) "$KK_PREFIX$slug|$base" else "$KK_PREFIX$slug"
 
     private suspend fun get(url: String, referer: String? = null): String? = withContext(Dispatchers.IO) {
-        runCatching {
+        runSuspendCatching {
             val req = Request.Builder().url(url)
                 .header("User-Agent", UA)
                 .header("Accept-Language", "en-US,en;q=0.9")
@@ -67,7 +68,7 @@ class KakaMangaSource(private val client: OkHttpClient) {
     private suspend fun directBySlug(query: String): Manga? {
         val slug = slugify(query)
         if (slug.isBlank()) return null
-        return runCatching { detail(idFor(slug)) }.getOrNull()?.takeIf { it.title.isNotBlank() }
+        return runSuspendCatching { detail(idFor(slug)) }.getOrNull()?.takeIf { it.title.isNotBlank() }
     }
 
     suspend fun browse(page: Int = 1): MangaPage {
@@ -81,13 +82,9 @@ class KakaMangaSource(private val client: OkHttpClient) {
     }
 
     suspend fun find(names: List<String>): Manga? {
-        for (name in names.filter { it.isNotBlank() }.distinct().take(4)) {
-            val hit = runCatching { search(name) }.getOrNull()
-                ?.firstOrNull { sameTitle(name, it.title, it.altTitles) }
-            if (hit != null) return hit
-        }
+        firstHit(names, 4) { name -> search(name).firstOrNull { sameTitle(name, it.title, it.altTitles) } }?.let { return it }
         for (name in names.filter { it.isNotBlank() }.distinct().take(2)) {
-            val hit = runCatching { directBySlug(name) }.getOrNull()
+            val hit = runSuspendCatching { directBySlug(name) }.getOrNull()
             if (hit != null) return hit
         }
         return null
@@ -151,7 +148,7 @@ class KakaMangaSource(private val client: OkHttpClient) {
             for (b in (if (baseHint != null) listOf(baseHint) else mirrors)) candidates += "$b/manga/$slug"
         }
         for (url in candidates.distinct()) {
-            val ref = runCatching {
+            val ref = runSuspendCatching {
                 val u = java.net.URI(url)
                 "${u.scheme}://${u.host}/"
             }.getOrDefault(mirrors.first())
@@ -272,7 +269,7 @@ class KakaMangaSource(private val client: OkHttpClient) {
 
     @Suppress("UNCHECKED_CAST")
     internal fun parseChaptersApi(json: String, slug: String, base: String): List<MangaChapter> {
-        val root = runCatching { mapAdapter.fromJson(json) as? Map<String, Any?> }.getOrNull() ?: return emptyList()
+        val root = runSuspendCatching { mapAdapter.fromJson(json) as? Map<String, Any?> }.getOrNull() ?: return emptyList()
         if (root["success"] != true) return emptyList()
         val data = root["data"] as? Map<String, Any?> ?: return emptyList()
         val chapters = data["chapters"] as? List<*> ?: return emptyList()
