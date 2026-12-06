@@ -171,4 +171,7 @@
     <string name="watch_bookmark_delete_title">Hapus momen?</string>
     <string name="watch_bookmark_delete_msg">Momen “%1$s” akan dihapus.</string>
     <string name="watch_bookmark_deleted">Momen dihapus</string>
+    <string name="watch_pip">Gambar dalam gambar</string>
+    <string name="watch_speed_chip_cd">Kecepatan %1$s</string>
+    <string name="watch_quality_chip_cd">Kualitas %1$s</string>
 </resources>

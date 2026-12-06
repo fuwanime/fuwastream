@@ -25,7 +25,9 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +49,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,6 +90,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -846,7 +851,7 @@ private fun VideoSurface(
             Box(Modifier.fillMaxSize()) {
                 NetImage(placeholderUrl.ifBlank { placeholderFallback }, Modifier.fillMaxSize().sharedKey(thumbnailKey.takeIf { !exiting }))
                 // Keeps the white loading text legible on bright thumbnails.
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PILL_SCRIM)))
             }
         }
 
@@ -1019,6 +1024,7 @@ private fun VideoSurface(
                 onPrevious = onPrevious,
                 onBookmark = onBookmark,
                 onInteract = ::scheduleHide,
+                speedLabel = speedLabel(speed),
             )
         }
 
@@ -1086,19 +1092,27 @@ private fun VideoSurface(
             }
         }
         if (skip != null && skipButtonVisible(controlsVisible, fullscreen, locked)) {
-            OutlinedButton(
-                onClick = {
-                    player.seekSafely(skip.targetMs, playback)
-                    if (controlsVisible) scheduleHide()
-                },
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.55f), contentColor = Color.White),
+            val enter = remember { MutableTransitionState(false).apply { targetState = true } }
+            AnimatedVisibility(
+                visibleState = enter,
+                enter = fadeIn(tween(Motion.Short)) + slideInHorizontally(tween(Motion.Short)) { it / 2 },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = if (fullscreen) 32.dp else 12.dp, bottom = if (controlsVisible) 72.dp else 16.dp),
             ) {
-                Icon(Icons.Rounded.FastForward, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(skipLabel(skip)))
+                FilledTonalButton(
+                    onClick = {
+                        player.seekSafely(skip.targetMs, playback)
+                        if (controlsVisible) scheduleHide()
+                    },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.Black.copy(alpha = PILL_SCRIM), contentColor = Color.White),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Rounded.FastForward, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(skipLabel(skip)))
+                }
             }
         }
 
@@ -1170,6 +1184,7 @@ private fun Controls(
     onPrevious: () -> Unit,
     onBookmark: () -> Unit,
     onInteract: () -> Unit,
+    speedLabel: String,
 ) {
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     // The sleep chip ticks once a second while a deadline is armed; the wall clock keeps running across pauses.
@@ -1187,10 +1202,7 @@ private fun Controls(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    0f to Color.Black.copy(alpha = 0.7f),
-                    0.3f to Color.Black.copy(alpha = 0.25f),
-                    0.7f to Color.Black.copy(alpha = 0.25f),
-                    1f to Color.Black.copy(alpha = 0.75f),
+                    colorStops = scrimStops(fullscreen).map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }.toTypedArray(),
                 ),
             ),
     ) {
@@ -1237,7 +1249,7 @@ private fun Controls(
                 IconWithTooltip(stringResource(R.string.watch_lock_screen), Icons.Rounded.Lock, onLock, tint = Color.White)
             }
             if (pipSupported) {
-                IconWithTooltip("Picture-in-Picture", Icons.Rounded.PictureInPictureAlt, onEnterPip, tint = Color.White)
+                IconWithTooltip(stringResource(R.string.watch_pip), Icons.Rounded.PictureInPictureAlt, onEnterPip, tint = Color.White)
             }
             IconWithTooltip(stringResource(R.string.watch_bookmark_add), Icons.Rounded.BookmarkAdd, { onBookmark(); onInteract() }, tint = Color.White)
             IconWithTooltip(stringResource(R.string.watch_video_settings), Icons.Rounded.Settings, { onOpenSettings(); onInteract() }, tint = Color.White)
@@ -1250,11 +1262,11 @@ private fun Controls(
             horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 36.dp else 20.dp),
         ) {
             TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.watch_prev_episode), enabled = state.previous != null, onClick = { onPrevious(); onInteract() })
-            TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), onClick = { player.seekSafely(player.effectivePosition(playback) - 10_000, playback); onInteract() })
+            TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), onClick = { player.seekSafely(player.effectivePosition(playback) - 10_000L, playback); onInteract() })
             Surface(
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.18f),
-                modifier = Modifier.size(64.dp).clip(CircleShape).clickable {
+                color = Color.Black.copy(alpha = PILL_SCRIM),
+                modifier = Modifier.size(72.dp).clip(CircleShape).clickable {
                     if (player.isPlaying) player.pause() else {
                         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
                         player.play()
@@ -1267,11 +1279,11 @@ private fun Controls(
                         if (playback.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                         stringResource(if (playback.isPlaying) R.string.watch_pause else R.string.watch_play),
                         tint = Color.White,
-                        modifier = Modifier.size(38.dp),
+                        modifier = Modifier.size(44.dp),
                     )
                 }
             }
-            TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), onClick = { player.seekSafely(player.effectivePosition(playback) + 10_000, playback); onInteract() })
+            TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), onClick = { player.seekSafely(player.effectivePosition(playback) + 10_000L, playback); onInteract() })
             TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.watch_next_episode), enabled = state.next != null, onClick = { onNext(); onInteract() })
         }
 
@@ -1292,6 +1304,11 @@ private fun Controls(
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
+                OverlayChip(speedLabel, stringResource(R.string.watch_speed_chip_cd, speedLabel)) { onOpenSettings(); onInteract() }
+                state.source?.let { src ->
+                    val q = src.label()
+                    OverlayChip(q, stringResource(R.string.watch_quality_chip_cd, q)) { onOpenSettings(); onInteract() }
+                }
                 IconWithTooltip(
                     stringResource(if (fullscreen) R.string.watch_exit_fullscreen else R.string.watch_fullscreen),
                     if (fullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
@@ -1370,9 +1387,27 @@ private fun LockedLayer(showUnlock: Boolean, onTap: () -> Unit, onUnlock: () -> 
     }
 }
 
+private fun speedLabel(speed: Float) = "${speed}x".replace(".0x", "x")
+
+/** Labelled shortcut that opens the settings sheet, where speed and quality are changed. */
+@Composable
+private fun OverlayChip(label: String, description: String, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        shape = CircleShape,
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color.Black.copy(alpha = PILL_SCRIM), contentColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        modifier = Modifier.heightIn(min = 48.dp).padding(end = 4.dp).semantics { contentDescription = description },
+    ) { Text(label, style = MaterialTheme.typography.labelLarge) }
+}
+
 @Composable
 private fun TransportButton(icon: ImageVector, description: String, enabled: Boolean = true, onClick: () -> Unit) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(48.dp)) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(48.dp).background(Color.Black.copy(alpha = PILL_SCRIM), CircleShape),
+    ) {
         Icon(icon, description, tint = if (enabled) Color.White else Color.White.copy(alpha = 0.3f), modifier = Modifier.size(30.dp))
     }
 }
@@ -1384,7 +1419,7 @@ private fun SeekBubble(forward: Boolean, seconds: Int, modifier: Modifier) {
             .fillMaxHeight()
             .fillMaxWidth(0.35f)
             .clip(if (forward) RoundedCornerShape(topStartPercent = 50, bottomStartPercent = 50) else RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50))
-            .background(Color.White.copy(alpha = 0.12f)),
+            .background(Color.Black.copy(alpha = PILL_SCRIM)),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1705,7 +1740,7 @@ private fun PlayerSettingsSheet(
                 SheetTitle(stringResource(R.string.watch_speed))
                 LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(Speeds) { sp ->
-                        FilterChip(selected = sp == speed, onClick = { onSpeed(sp) }, label = { Text("${sp}x".replace(".0x", "x")) })
+                        FilledTonalToggleButton(checked = sp == speed, onCheckedChange = { onSpeed(sp) }) { Text(speedLabel(sp)) }
                     }
                 }
             }
