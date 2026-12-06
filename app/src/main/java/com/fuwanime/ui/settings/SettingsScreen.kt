@@ -505,7 +505,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ) {
                     EpisodeNotifyWorker.runNow(context)
                     ReleaseNotifyWorker.runNow(context)
-                    AppUpdateWorker.runNow(context)
+                    AppUpdateWorker.runNow(context, force = true)
                     say(res.getString(R.string.mine_notify_check_scheduled))
                 }
             }
