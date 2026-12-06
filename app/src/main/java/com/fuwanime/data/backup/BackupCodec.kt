@@ -79,6 +79,7 @@ object BackupCodec {
         "anime_link" to "derived cache, not exported (AniList lookup, refetched on demand)",
         "source_stats" to "device-local source reliability, not exported",
         "manga_source_link" to "derived cache, not exported (rebuilt by the manga source matcher)",
+        "library_update" to "derived from update checks, not exported (rebuilt by the next check)",
         "manga_chapter_cache" to "derived cache, not exported (refetched from the source)",
     )
 

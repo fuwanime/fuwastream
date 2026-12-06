@@ -14,6 +14,7 @@ import androidx.work.WorkerParameters
 import com.fuwanime.FuwaApp
 import com.fuwanime.R
 import com.fuwanime.data.local.CollectionStatus
+import com.fuwanime.data.local.LibraryUpdateEntity
 import com.fuwanime.data.local.TitleNotifyMode
 import com.fuwanime.data.manga.MangaChapter
 import com.fuwanime.data.manga.sourceRank
@@ -47,8 +48,8 @@ fun rotateCandidates(ids: List<String>, checkedAt: Map<String, Long>, cap: Int):
 
 /**
  * Checks the user's ongoing manga favourites for new chapters every few hours: capped, serial and spaced so
- * the sources are not hammered. The first check per title only records a baseline. Notifies and, when the
- * title opted in, queues the newest chapters for download (Wi-Fi only).
+ * the sources are not hammered. The first check per title only records a baseline. New chapters always land
+ * in the Updates feed; the title may also notify and, when it opted in, queue the newest chapters (Wi-Fi only).
  */
 class MangaUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -74,7 +75,6 @@ class MangaUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
                 TitleNotifyMode.OFF, TitleNotifyMode.FINAL_ONLY -> false
             }
             val autoDownload = preference?.autoDownload == true
-            if (!notify && !autoDownload) continue
             if (i > 0) delay(SPACING_MS)
             runCatching {
                 val chapters = withTimeoutOrNull(TITLE_TIMEOUT_MS) { container.mangaRepository.chapters(id, fresh = true) }
@@ -85,6 +85,13 @@ class MangaUpdateWorker(context: Context, params: WorkerParameters) : CoroutineW
                 store.setMangaBaseline(id, newest)
                 val fresh = newChaptersSince(chapters, baseline)
                 val last = fresh.lastOrNull() ?: return@runCatching
+                val now = System.currentTimeMillis()
+                container.libraryRepository.recordUpdates(
+                    fresh.map { c ->
+                        val n = chapterNumber(c)!!
+                        LibraryUpdateEntity("MANGA:${c.id}", "MANGA", id, fav.title, fav.coverUrl.orEmpty(), episodeLabelText(n), n, now, false)
+                    },
+                )
                 if (notify) {
                     notifier.notifyNewChapter(id, fav.title, last.id, episodeLabelText(chapterNumber(last)!!))
                     notified += fav.title

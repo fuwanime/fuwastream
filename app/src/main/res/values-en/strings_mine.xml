@@ -303,4 +303,8 @@
     <string name="storage_clear_downloads_confirm">Downloads in the app storage will be deleted and must be downloaded again.</string>
     <string name="storage_clear_cache_confirm">This data is downloaded or rebuilt when needed.</string>
     <string name="storage_cleared">Cleared</string>
+    <string name="updates_title">Updates</string>
+    <string name="updates_empty">No new episodes or chapters from your collection yet.</string>
+    <string name="updates_mark_seen">Mark all as read</string>
+    <string name="updates_clear">Clear list</string>
 </resources>

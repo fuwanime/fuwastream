@@ -27,6 +27,7 @@ import com.fuwanime.R
 import com.fuwanime.data.Anime
 import com.fuwanime.data.Episode
 import com.fuwanime.data.local.FavoriteEntity
+import com.fuwanime.data.local.LibraryUpdateEntity
 import com.fuwanime.data.local.TitleNotifyMode
 import com.fuwanime.util.localizedContext
 import android.content.res.Resources
@@ -58,7 +59,6 @@ class EpisodeNotifyWorker(context: Context, params: WorkerParameters) : Coroutin
                     TitleNotifyMode.ALL, TitleNotifyMode.FINAL_ONLY -> true
                     TitleNotifyMode.DEFAULT -> prefs.notifyNewEpisodes
                 }
-                if (!notifyEnabled && !autoDownload) return@runCatching
                 // Skip finished shows before spending a request, except FINAL_ONLY which must see
                 // the finished detail once to announce the last episode. Old favourites may carry a
                 // blank status, and an upcoming title keeps that status in the library after it starts
@@ -95,6 +95,11 @@ class EpisodeNotifyWorker(context: Context, params: WorkerParameters) : Coroutin
                 if (autoDownload) container.settingsStore.setEpisodeDownloadBaseline(fav.animeId, newest.sortKey)
                 val shouldNotify = baseline != null && newest.sortKey > baseline + 0.001
                 val shouldDownload = autoDownload && downloadBaseline != null && newest.sortKey > downloadBaseline + 0.001
+                if (shouldNotify && finished) {
+                    container.libraryRepository.recordUpdates(
+                        listOf(LibraryUpdateEntity("ANIME:${newest.id}", "ANIME", fav.animeId, fav.title, fav.poster, newest.number, newest.sortKey, System.currentTimeMillis(), false)),
+                    )
+                }
                 if (shouldNotify && notifyEnabled && finished) {
                     notifier.notifyNewEpisode(fav, newest)
                     notified += fav.title
