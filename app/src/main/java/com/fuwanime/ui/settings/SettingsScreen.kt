@@ -136,6 +136,7 @@ import com.fuwanime.data.notify.EpisodeNotifier
 import com.fuwanime.data.notify.EpisodeNotifyWorker
 import com.fuwanime.data.notify.NotificationAccess
 import com.fuwanime.data.notify.ReleaseNotifyWorker
+import com.fuwanime.data.notify.MangaUpdateWorker
 import com.fuwanime.data.notify.AppUpdateWorker
 import com.fuwanime.data.notify.notificationAccess
 import com.fuwanime.data.notify.openNotificationSettings
@@ -370,6 +371,16 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ) { vm.update { setHideMature(it) } }
             }
 
+            item {
+                val incognito by vm.store.incognito.collectAsStateWithLifecycle(false)
+                SwitchRow(
+                    Icons.Rounded.VisibilityOff,
+                    stringResource(R.string.incognito_title),
+                    stringResource(R.string.incognito_desc) + "\n" + stringResource(R.string.incognito_note),
+                    incognito,
+                ) { vm.update { setIncognito(it) } }
+            }
+
             item { Group(stringResource(R.string.mine_group_player)) }
             item {
                 val qualityLabels = mapOf(
@@ -520,6 +531,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ) {
                     EpisodeNotifyWorker.runNow(context)
                     ReleaseNotifyWorker.runNow(context)
+                    MangaUpdateWorker.runNow(context)
                     AppUpdateWorker.runNow(context, force = true)
                     say(res.getString(R.string.mine_notify_check_scheduled))
                 }

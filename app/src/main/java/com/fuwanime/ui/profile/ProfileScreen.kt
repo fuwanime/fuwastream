@@ -1,4 +1,5 @@
 package com.fuwanime.ui.profile
+import com.fuwanime.ui.components.readableWidth
 import com.fuwanime.ui.components.FuwaLinearProgress
 
 import androidx.annotation.StringRes
@@ -131,7 +132,7 @@ fun ProfileRoute(onBack: () -> Unit) {
         var editing by remember { mutableStateOf(false) }
         val displayName = p.name.ifBlank { stringResource(R.string.profile_default_name) }
         LazyColumn(
-            Modifier.fillMaxWidth(),
+            Modifier.readableWidth(),
             contentPadding = PaddingValues(top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp, start = 16.dp, end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

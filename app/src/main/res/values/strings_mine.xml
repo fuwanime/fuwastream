@@ -297,4 +297,12 @@
     <string name="storage_clear_downloads_confirm">Unduhan di penyimpanan aplikasi akan dihapus dan harus diunduh lagi.</string>
     <string name="storage_clear_cache_confirm">Data ini akan diunduh atau dibuat ulang saat dibutuhkan.</string>
     <string name="storage_cleared">Dihapus</string>
+    <string name="incognito_title">Mode samaran</string>
+    <string name="incognito_desc">Riwayat tontonan, bacaan, pencarian, XP, dan misi tidak disimpan selama mode ini aktif</string>
+    <string name="incognito_badge">Samaran</string>
+    <string name="incognito_note">Tetap disimpan: favorit, penanda, dan unduhan. Notifikasi pemutar tetap menampilkan judul. Tekan lencana untuk mematikan.</string>
+    <string name="updates_title">Pembaruan</string>
+    <string name="updates_empty">Belum ada episode atau chapter baru dari koleksimu.</string>
+    <string name="updates_mark_seen">Tandai semua dibaca</string>
+    <string name="updates_clear">Hapus daftar</string>
 </resources>

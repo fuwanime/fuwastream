@@ -10,6 +10,7 @@ import com.fuwanime.data.backup.newBorders
 import com.fuwanime.data.backup.newCounted
 import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.CountedEntity
+import com.fuwanime.data.local.LibraryUpdateEntity
 import com.fuwanime.data.local.NovelProgressEntity
 import com.fuwanime.data.local.ProfileEntity
 import com.fuwanime.data.local.QuestEntity
@@ -39,13 +40,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Everything the user owns locally: favourites, watch progress and recent searches. */
-class LibraryRepository(private val db: FuwaDatabase) {
+class LibraryRepository(private val db: FuwaDatabase, private val incognito: IncognitoGate = NeverIncognito) {
     private val favorites = db.favoriteDao()
     private val history = db.watchHistoryDao()
     private val searches = db.searchHistoryDao()
     private val daily = db.watchDailyDao()
     private val links = db.animeLinkDao()
     private val mangaFavorites = db.mangaFavoriteDao()
+    private val updateDao = db.libraryUpdateDao()
     private val mangaHistory = db.mangaHistoryDao()
     private val preferences = db.contentPreferenceDao()
     private val profile = db.profileDao()
@@ -109,6 +111,12 @@ class LibraryRepository(private val db: FuwaDatabase) {
     }
 
     suspend fun saveProgress(anime: Anime, episode: Episode, positionMs: Long, durationMs: Long) {
+        if (!shouldRecord(incognito())) return
+        writeProgress(anime, episode, positionMs, durationMs)
+    }
+
+    /** Ungated write: automatic progress goes through [saveProgress], explicit user marks come straight here. */
+    private suspend fun writeProgress(anime: Anime, episode: Episode, positionMs: Long, durationMs: Long) {
         history.upsert(
             WatchHistoryEntity(
                 episodeId = episode.id,
@@ -129,7 +137,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
     /** Manual progress uses a stable synthetic duration; playback later replaces it with the real duration. */
     suspend fun markEpisode(anime: Anime, episode: Episode, watched: Boolean) {
         if (!watched) return history.deleteEpisode(episode.id)
-        saveProgress(anime, episode, positionMs = 1_000, durationMs = 1_000)
+        writeProgress(anime, episode, positionMs = 1_000, durationMs = 1_000)
     }
 
     suspend fun markEpisodes(anime: Anime, episodes: List<Episode>, watched: Boolean) = db.withTransaction {
@@ -193,7 +201,9 @@ class LibraryRepository(private val db: FuwaDatabase) {
     val watchDaily: Flow<List<WatchDailyEntity>> = daily.observeAll()
 
     /** Adds [ms] of real playing time to today's total. */
-    suspend fun addWatchTime(ms: Long) = daily.addWatchTime(epochDay(System.currentTimeMillis()), ms)
+    suspend fun addWatchTime(ms: Long) {
+        if (shouldRecord(incognito())) daily.addWatchTime(epochDay(System.currentTimeMillis()), ms)
+    }
 
     suspend fun removeFromHistory(animeId: String) = history.deleteAnime(animeId)
     suspend fun clearHistory() = history.clear()
@@ -202,7 +212,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
 
     suspend fun addSearch(query: String) {
         val q = query.trim()
-        if (q.length >= 2) searches.upsert(SearchHistoryEntity(q, System.currentTimeMillis()))
+        if (q.length >= 2 && shouldRecord(incognito())) searches.upsert(SearchHistoryEntity(q, System.currentTimeMillis()))
     }
 
     suspend fun removeSearch(query: String) = searches.delete(query)
@@ -241,6 +251,21 @@ class LibraryRepository(private val db: FuwaDatabase) {
 
     suspend fun deleteBookmark(id: Long) = bookmarks.delete(id)
 
+    /** The Updates feed, newest first, and how many rows the user has not seen yet. */
+    val updates: Flow<List<LibraryUpdateEntity>> = updateDao.observeAll()
+    val unseenUpdateCount: Flow<Int> = updateDao.observeUnseenCount()
+
+    /** Adds feed rows (a row found again keeps its seen flag) and keeps only the newest [keep]. */
+    suspend fun recordUpdates(rows: List<LibraryUpdateEntity>, keep: Int = 200) {
+        if (rows.isEmpty()) return
+        updateDao.insertAll(rows)
+        updateDao.trim(keep)
+    }
+
+    suspend fun markUpdatesSeen() = updateDao.markAllSeen()
+
+    suspend fun clearUpdates() = updateDao.clear()
+
     /** Deletes every locally stored personal row; used by "Hapus semua data". */
     suspend fun clearAll() = db.withTransaction {
         favorites.clear()
@@ -257,6 +282,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
         db.savedSearchFilterDao().clear()
         db.mangaCacheDao().clearLinks()
         db.mangaCacheDao().clearChapters()
+        updateDao.clear()
         bookmarks.clear()
         profile.clearProfile()
         profile.clearQuests()

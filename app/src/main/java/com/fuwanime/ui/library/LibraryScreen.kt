@@ -58,6 +58,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
@@ -153,6 +156,9 @@ class LibraryViewModel(
         library.continueWatching(500).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val favorites: StateFlow<List<FavoriteEntity>?> =
         library.favoriteList.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val unseenUpdates: StateFlow<Int> =
+        library.unseenUpdateCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     val favoriteSort: StateFlow<FavoriteSort> =
         settings.favoriteSort.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FavoriteSort.ADDED)
@@ -256,6 +262,7 @@ fun LibraryRoute(
     onPlayDownload: (DownloadEntity) -> Unit,
     onStats: () -> Unit,
     onSettings: () -> Unit,
+    onUpdates: () -> Unit,
     onMangaClick: (String) -> Unit,
     onQrSend: () -> Unit = {},
     onQrReceive: () -> Unit = {},
@@ -271,6 +278,7 @@ fun LibraryRoute(
     val watched by vm.watched.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
     val week by vm.week.collectAsStateWithLifecycle()
+    val unseenUpdates by vm.unseenUpdates.collectAsStateWithLifecycle()
     val lists by vm.lists.collectAsStateWithLifecycle()
     val listItems by vm.listItems.collectAsStateWithLifecycle()
     val animePreferences by vm.animePreferences.collectAsStateWithLifecycle()
@@ -322,6 +330,9 @@ fun LibraryRoute(
                 Text(stringResource(R.string.common_tab_library), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                 if (pager.currentPage == 0 && collectionTab == TAB_HISTORY && !history.isNullOrEmpty()) {
                     IconButton(onClick = { confirmClear = true }) { Icon(Icons.Rounded.DeleteSweep, stringResource(R.string.mine_clear_history)) }
+                }
+                BadgedBox(badge = { if (unseenUpdates > 0) Badge() }) {
+                    IconWithTooltip(stringResource(R.string.updates_title), Icons.Rounded.NewReleases, onUpdates)
                 }
                 IconWithTooltip(stringResource(R.string.mine_qr_transfer), Icons.Rounded.QrCode2, { transferChooser = true })
                 IconWithTooltip(stringResource(R.string.mine_settings), Icons.Rounded.Settings, onSettings)

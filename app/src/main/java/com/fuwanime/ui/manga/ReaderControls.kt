@@ -40,4 +40,4 @@ fun sliderValueForPage(page: Int, pageCount: Int): Float =
     page.coerceIn(0, (pageCount - 1).coerceAtLeast(0)).toFloat()
 
 /** Right-to-left reading puts page 1 on the right, so the slider is mirrored to match the pager. */
-fun sliderReversed(mode: ReaderMode): Boolean = mode == ReaderMode.RIGHT_TO_LEFT
+fun sliderReversed(mode: ReaderMode): Boolean = mode.isRtl()

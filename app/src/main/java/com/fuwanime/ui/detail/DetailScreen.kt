@@ -30,6 +30,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.fuwanime.util.loadBitmap
 import com.fuwanime.ui.components.readableWidth
+import com.fuwanime.ui.navigation.twoPaneDetail
 import com.fuwanime.ui.components.frostedStyle
 import dev.chrisbanes.haze.hazeSource
 import com.fuwanime.ui.components.frosted
@@ -63,6 +64,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -297,11 +299,8 @@ private fun DetailScreen(
         // The poster only flies in. Flying back on close crossed over the other posters on its way down to its card.
         val exiting = rememberIsExiting()
         val linkHeader = headerShown && !(entering && listState.isScrollInProgress)
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(bottom = 32.dp),
-            modifier = Modifier.fillMaxHeight().readableWidth().hazeSource(hazeState),
-        ) {
+        val infoFailed = anime == null && state.infoError != null
+        val infoItems: LazyListScope.() -> Unit = infoItems@{
             // Once the header is scrolled away, closing just fades instead of flying a poster in from off-screen.
             item(key = "header") {
                 Header(anime, origin.takeIf { linkHeader && !exiting }, entryKey, linkBackdrop = linkHeader, episodeCount = state.latestEpisode, tint = headerTint)
@@ -309,7 +308,7 @@ private fun DetailScreen(
 
             if (anime == null && state.infoError != null) {
                 item { ErrorState(state.infoError, vm::loadInfo) }
-                return@LazyColumn
+                return@infoItems
             }
 
             if (anime != null) {
@@ -579,7 +578,8 @@ private fun DetailScreen(
                     }
                 }
             }
-
+        }
+        val episodeItems: LazyListScope.() -> Unit = {
             item(key = "epHeader") {
                 Box(Modifier.navEnter(220)) { EpisodeHeader(state, vm) }
             }
@@ -644,6 +644,36 @@ private fun DetailScreen(
                     }
                 }
             }
+        
+        }
+        val config = LocalConfiguration.current
+        if (twoPaneDetail(config.screenWidthDp, config.screenHeightDp)) {
+            // Wide windows: info on the left, the long episode list on the right, each scrolling on its own.
+            val episodeListState = rememberLazyListState()
+            Row(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = 32.dp),
+                    modifier = Modifier.width(DETAIL_INFO_PANE_WIDTH).fillMaxHeight().hazeSource(hazeState),
+                    content = infoItems,
+                )
+                if (!infoFailed) {
+                    LazyColumn(
+                        state = episodeListState,
+                        contentPadding = PaddingValues(top = 64.dp, bottom = 32.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight().hazeSource(hazeState),
+                    ) { episodeItems() }
+                }
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(bottom = 32.dp),
+                modifier = Modifier.fillMaxHeight().readableWidth().hazeSource(hazeState),
+            ) {
+                infoItems()
+                if (!infoFailed) episodeItems()
+            }
         }
 
         val solid by remember {
@@ -681,6 +711,9 @@ private fun DetailScreen(
     }
     }
 }
+
+/** Left pane of the two-pane detail; the poster inside stays whole at its own aspect ratio. */
+private val DETAIL_INFO_PANE_WIDTH = 400.dp
 
 /** Header scroll offset beyond which the poster no longer flies back on close. */
 private const val HEADER_LINK_MAX_OFFSET_PX = 600

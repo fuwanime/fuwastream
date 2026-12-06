@@ -1,5 +1,7 @@
 package com.fuwanime.ui.components
 
+import com.fuwanime.ui.navigation.WidthClass
+import com.fuwanime.ui.navigation.contentMaxWidthDp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
@@ -32,7 +34,7 @@ fun frostedStyle(): HazeStyle {
 }
 
 /** Caps reading screens at 840dp, centred, so tablets don't stretch lines across the whole width. */
-fun Modifier.readableWidth(): Modifier = fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = 840.dp)
+fun Modifier.readableWidth(): Modifier = fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = contentMaxWidthDp(WidthClass.MEDIUM).dp)
 
 /** Blur is a luxury: off when the user asked for less transparency, on low-RAM devices, and before Android 12 (no real blur). */
 fun blurEnabled(reduceTransparency: Boolean, isLowRamDevice: Boolean, sdkInt: Int): Boolean =

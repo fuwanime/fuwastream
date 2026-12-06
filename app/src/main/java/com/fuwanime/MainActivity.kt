@@ -19,7 +19,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.fuwanime.crash.CrashReportDialog
+import com.fuwanime.ui.components.IncognitoBadge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
@@ -153,11 +161,23 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         } else if (confirmed) {
-                            FuwaNavHost(
-                                nav = nav,
-                                initialTarget = pendingTarget.value,
-                                onInitialTargetConsumed = { pendingTarget.value = null },
-                            )
+                            androidx.compose.foundation.layout.Box {
+                                FuwaNavHost(
+                                    nav = nav,
+                                    initialTarget = pendingTarget.value,
+                                    onInitialTargetConsumed = { pendingTarget.value = null },
+                                )
+                                val incognito by store.incognito.collectAsStateWithLifecycle(initialValue = false)
+                                if (incognito) {
+                                    IncognitoBadge(
+                                        onTurnOff = { scope.launch { store.setIncognito(false) } },
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .windowInsetsPadding(WindowInsets.statusBars)
+                                            .padding(end = 8.dp, top = 2.dp),
+                                    )
+                                }
+                            }
                             if (showWhatsNew && crashReport == null) {
                                 WhatsNewDialog { scope.launch { store.setLastSeenVersionCode(BuildConfig.VERSION_CODE) } }
                             }

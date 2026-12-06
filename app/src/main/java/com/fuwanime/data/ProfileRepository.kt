@@ -33,7 +33,7 @@ data class ProfileUi(
 data class Claimed(val xp: Long, val borderId: String)
 
 /** Local profile, XP, quests and borders. Everything is on-device; there is no account. */
-class ProfileRepository(private val db: FuwaDatabase) {
+class ProfileRepository(private val db: FuwaDatabase, private val incognito: IncognitoGate = NeverIncognito) {
     private val dao = db.profileDao()
 
     private val _levelUps = MutableSharedFlow<Int>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -77,7 +77,7 @@ class ProfileRepository(private val db: FuwaDatabase) {
      * [ProfileRules.WATCH_XP_INTERVAL_MS], and the watch-time quest in whole seconds.
      */
     suspend fun recordWatch(ms: Long) {
-        if (ms <= 0) return
+        if (ms <= 0 || !shouldRecord(incognito())) return
         val change = db.withTransaction {
             ensureRows()
             val before = dao.xp() ?: 0L
@@ -96,7 +96,12 @@ class ProfileRepository(private val db: FuwaDatabase) {
     /** Counts [chapterId] once, however many pages are turned past the finish threshold. */
     suspend fun onChapterRead(chapterId: String) = countOnce("ch:$chapterId", ProfileRules.QUEST_READ_CHAPTERS)
 
-    private suspend fun countOnce(key: String, questId: String) = db.withTransaction {
+    private suspend fun countOnce(key: String, questId: String) {
+        // counted_items would otherwise list every episode and chapter opened.
+        if (shouldRecord(incognito())) countOnceNow(key, questId)
+    }
+
+    private suspend fun countOnceNow(key: String, questId: String) = db.withTransaction {
         ensureRows()
         if (dao.markCounted(CountedEntity(key)) == -1L) return@withTransaction
         val quest = checkNotNull(ProfileRules.quest(questId))
