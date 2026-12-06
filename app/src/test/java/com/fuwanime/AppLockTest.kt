@@ -3,6 +3,7 @@ package com.fuwanime
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
 import com.fuwanime.data.AppLock
+import com.fuwanime.data.appContentVisible
 import com.fuwanime.data.lockAvailable
 import com.fuwanime.data.shouldLock
 import org.junit.Assert.assertEquals
@@ -21,6 +22,12 @@ class AppLockTest {
     @Test fun disabledNeverLocks() {
         assertFalse(shouldLock(false, false, 0, 999_999, grace, false))
         assertFalse(shouldLock(false, true, 0, 999_999, grace, false))
+    }
+
+    @Test fun contentHiddenOnlyWhileLockedOutsidePip() {
+        assertTrue(appContentVisible(false, false))
+        assertFalse(appContentVisible(true, false))
+        assertTrue(appContentVisible(true, true))
     }
 
     @Test fun staysLockedUntilUnlocked() = assertTrue(shouldLock(true, true, null, 0, grace, false))

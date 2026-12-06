@@ -27,7 +27,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.fuwanime.data.appContentVisible
 import com.fuwanime.data.local.ThemeMode
+import androidx.navigation.compose.rememberNavController
 import com.fuwanime.ui.legal.AgeGateScreen
 import com.fuwanime.ui.legal.FirstRunScreen
 import com.fuwanime.ui.legal.WhatsNewAction
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity() {
             }
 
             val locked by appLock.locked.collectAsStateWithLifecycle()
+            val nav = rememberNavController()
             val tick by promptTick
             LaunchedEffect(locked, tick) {
                 if (locked && !pip.isInPip.value) lifecycle.withResumed { lockAuth.promptUnlock() }
@@ -139,31 +142,34 @@ class MainActivity : ComponentActivity() {
 
             FuwaTheme(current) {
                 CompositionLocalProvider(LocalPipController provides pip, LocalAppLock provides appLock, LocalAppLockAuth provides lockAuth) {
-                    if (confirmed && showFirstRun) {
-                        FirstRunScreen(store) {
-                            // fresh install: remember the version without showing "Yang baru"
-                            scope.launch {
-                                if (whatsNewAction(BuildConfig.VERSION_CODE, null, fresh = true) == WhatsNewAction.SilentMark) {
-                                    store.completeFirstRun(BuildConfig.VERSION_CODE)
+                    if (appContentVisible(locked, pip.isInPip.value)) {
+                        if (confirmed && showFirstRun) {
+                            FirstRunScreen(store) {
+                                // fresh install: remember the version without showing "Yang baru"
+                                scope.launch {
+                                    if (whatsNewAction(BuildConfig.VERSION_CODE, null, fresh = true) == WhatsNewAction.SilentMark) {
+                                        store.completeFirstRun(BuildConfig.VERSION_CODE)
+                                    }
                                 }
                             }
+                        } else if (confirmed) {
+                            FuwaNavHost(
+                                nav = nav,
+                                initialTarget = pendingTarget.value,
+                                onInitialTargetConsumed = { pendingTarget.value = null },
+                            )
+                            if (showWhatsNew && crashReport == null) {
+                                WhatsNewDialog { scope.launch { store.setLastSeenVersionCode(BuildConfig.VERSION_CODE) } }
+                            }
+                            crashReport?.let { r ->
+                                CrashReportDialog(r) { crashReport = null; scope.launch(Dispatchers.IO) { crashStore.markSeen() } }
+                            }
+                        } else {
+                            AgeGateScreen(
+                                onConfirm = { scope.launch { store.confirmAge() } },
+                                onExit = { finish() },
+                            )
                         }
-                    } else if (confirmed) {
-                        FuwaNavHost(
-                            initialTarget = pendingTarget.value,
-                            onInitialTargetConsumed = { pendingTarget.value = null },
-                        )
-                        if (showWhatsNew && crashReport == null) {
-                            WhatsNewDialog { scope.launch { store.setLastSeenVersionCode(BuildConfig.VERSION_CODE) } }
-                        }
-                        crashReport?.let { r ->
-                            CrashReportDialog(r) { crashReport = null; scope.launch(Dispatchers.IO) { crashStore.markSeen() } }
-                        }
-                    } else {
-                        AgeGateScreen(
-                            onConfirm = { scope.launch { store.confirmAge() } },
-                            onExit = { finish() },
-                        )
                     }
                     // Not drawn in the PiP window, so a video playing there is never hidden.
                     if (locked && !pip.isInPip.value) LockOverlay { lockAuth.promptUnlock() }

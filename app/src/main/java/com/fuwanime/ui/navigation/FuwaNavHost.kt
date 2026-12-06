@@ -251,8 +251,12 @@ private fun NavHostController.navigateTab(route: String) = navigate(route) {
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun FuwaNavHost(initialTarget: LaunchTarget? = null, onInitialTargetConsumed: () -> Unit = {}) {
-    val nav = rememberNavController()
+fun FuwaNavHost(
+    initialTarget: LaunchTarget? = null,
+    onInitialTargetConsumed: () -> Unit = {},
+    // Hoisted by the activity so the back stack survives the host leaving composition while locked.
+    nav: androidx.navigation.NavHostController = rememberNavController(),
+) {
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
     val currentTab = Tab.entries.firstOrNull { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }

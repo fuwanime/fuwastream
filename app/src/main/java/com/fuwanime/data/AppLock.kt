@@ -21,6 +21,12 @@ fun shouldLock(enabled: Boolean, lockedNow: Boolean, backgroundedAtMs: Long?, no
 }
 
 /**
+ * App content (nav host, dialogs, sheets) is only composed while unlocked, so no separate window can
+ * show above the cover or be read by TalkBack. The PiP window never draws the cover, so it keeps its content.
+ */
+fun appContentVisible(locked: Boolean, inPip: Boolean): Boolean = !locked || inPip
+
+/**
  * Combined biometric+credential authenticators are unsupported on API 29 and below, where the library
  * reports "not supported"; there a secured lock screen is the fallback ([deviceSecure]).
  */
