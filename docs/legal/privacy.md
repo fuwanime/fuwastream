@@ -1,65 +1,94 @@
 # Kebijakan Privasi FuwaStream
 
-Terakhir diperbarui: 22 November 2026
+Terakhir diperbarui: 6 Desember 2026
 
 ## Ringkasan
 
-FuwaStream tidak memiliki akun, server, iklan, maupun pelacak. Semua data yang kamu buat di
-aplikasi ini disimpan di perangkatmu sendiri dan tidak pernah dikirim ke pengembang.
+FuwaStream tidak memiliki akun, server, iklan, maupun pelacak milik FuwaStream sendiri, dan tidak
+mengirim data apa pun ke pengembang. Data yang kamu buat disimpan di perangkatmu. Namun aplikasi ini
+mengambil konten dari banyak situs pihak ketiga, dan fitur terjemahan manga mengunggah gambar halaman
+ke layanan MangaTranslate lewat akun sekali pakai yang dibuat otomatis (lihat bagian koneksi di bawah).
 
 ## Data yang disimpan di perangkat
 
-- Riwayat tontonan beserta posisi dan durasi episode (untuk "Lanjutkan Nonton").
-- Daftar anime favorit.
-- Riwayat pencarian (maksimal 12 entri terakhir).
-- Pengaturan aplikasi: tema, kualitas video, kualitas unduhan, opsi pemutar.
-- File episode yang diunduh untuk ditonton offline.
+- Riwayat tontonan, posisi episode, penanda posisi pemutaran, dan statistik menonton.
+- Favorit, riwayat, dan progres anime, manga, serta novel; koleksi; filter pencarian tersimpan;
+  riwayat pencarian (maksimal 12 entri).
+- Profil, XP, misi, dan bingkai yang dibuka.
+- Pengaturan aplikasi, tautan anime ke AniList (cache), dan statistik sumber.
+- File yang diunduh: episode, chapter manga, dan berkas CBZ.
+- Hasil terjemahan manga (cache halaman).
+- File akun penerjemah: email sekali pakai, kata sandi, dan kunci API akun MangaTranslate yang dibuat
+  otomatis oleh aplikasi.
+- Cache gambar dan cache katalog.
+- Cookie dan penyimpanan lokal pemutar trailer (WebView).
 
-Data ini tersimpan di database lokal (Room) dan penyimpanan privat aplikasi (DataStore).
-Tidak ada satu pun yang dikirim ke pengembang.
+Semua ini berada di database lokal (Room), penyimpanan privat aplikasi, atau folder unduhan yang
+dipilih pengguna. Tidak ada satu pun yang dikirim ke pengembang.
 
 ## Data yang tidak dikumpulkan
 
-- Tidak ada akun, email, nomor telepon, atau nama pengguna.
+- Tidak ada akun FuwaStream, email, nomor telepon, atau nama pengguna yang diisi pengguna.
 - Tidak ada analitik, pelacakan perilaku, iklan, maupun SDK yang memprofilkan pengguna.
 - Tidak ada laporan crash otomatis.
-- Aplikasi bukan browser umum. Untuk katalog manga Comix, WebView tersembunyi memuat origin
-  `comix.ws` agar dapat memanggil modul API situs tersebut; situs dapat menyimpan cookie/local
-  storage di dalam WebView itu. Tidak ada halaman yang ditampilkan dan tidak ada data yang dikirim
-  ke pengembang.
+- Cookie: pemutar trailer memuat YouTube atau Dailymotion di WebView dengan JavaScript. Situs itu dapat
+  menyimpan cookie dan data lokal di perangkat. Data itu tetap di perangkat, dikecualikan dari
+  cadangan, dan dihapus oleh "Hapus semua data".
 
 ## Koneksi ke layanan pihak ketiga
 
-Agar dapat menampilkan konten, aplikasi terhubung langsung dari perangkat ke:
+Aplikasi terhubung langsung dari perangkat ke situs berikut. Alamat IP dan User-Agent terlihat oleh
+setiap situs yang dihubungi.
 
-| Layanan | Tujuan | Data yang terlihat oleh layanan |
-| --- | --- | --- |
-| `xyz-api.animein.net` | Katalog anime, jadwal, poster, tautan aliran video | Alamat IP, User-Agent, permintaan katalog |
-| `api.shngm.io` | Katalog dan chapter manga Shinigami | Alamat IP, User-Agent, permintaan katalog |
-| `api.komiku.org` | Katalog dan chapter manga Komiku | Alamat IP, User-Agent, permintaan katalog |
-| `rawkuma.net` + `cdn.rawkuma.com` | Katalog, chapter raw Jepang, dan gambar manga Rawkuma | Alamat IP, User-Agent, permintaan katalog/gambar |
-| `comix.ws` + CDN gambar | Katalog, chapter, dan gambar manga Comix | Alamat IP, User-Agent, cookie/local storage WebView |
-| `api.github.com` | Pemeriksaan versi baru aplikasi | Alamat IP, User-Agent |
-| Server model ML Kit (Google) | Unduh model terjemahan sekali pakai | Alamat IP, User-Agent |
+| Kelompok | Domain |
+| --- | --- |
+| Sumber anime dan video | `animein.net` (katalog di `xyz-api.animein.net`), `kuramanime.ing`, `animekompi.sbs`, `rajadonghua.com`, `pixeldrain.com`, `blogger.com` |
+| Sumber manga dan novel | `shinigami.io`, `shngm.io`, `shngm.id`, `shinigami.gg`, `komiku.org`, `komiku.to`, `rawkuma.net`, `webtoons.com`, `katamanga.com`, `kakamanga.com`, `natomanga.com`, `nelomanga.com`, `mangapark.cc`, `ranahnovel.com` |
+| Metadata dan lewati intro | `anilist.co`, `aniskip.com` |
+| DNS-over-HTTPS | `dns.google` |
+| Terjemahan manga (unggah gambar dan email sekali pakai) | `mangatranslate.com`, `akunlama.com` |
+| Pembaruan aplikasi | `github.com`, `githubusercontent.com` |
+| Pemutar trailer (WebView) | `youtube.com`, `youtube-nocookie.com`, `google.com`, `gstatic.com`, `googlevideo.com`, `ytimg.com`, `dailymotion.com`, `dm.com`, `dmcdn.net`, `youtu.be` |
+| CDN gambar | `pstatic.net`, `rawkuma.com` |
 
-OCR dan terjemahan berjalan sepenuhnya di perangkat setelah model diunduh; gambar dan teks chapter
-tidak dikirim ke layanan mana pun.
+Situs sumber konten dapat menyajikan video dan gambar dari server lain yang alamatnya baru diketahui
+saat aplikasi berjalan.
 
-Pengembang tidak menerima, menyimpan, atau menjual data tersebut. Penggunaan layanan pihak
-ketiga tunduk pada kebijakan privasi masing-masing layanan.
+**Terjemahan manga memakai layanan cloud, bukan di perangkat.** Saat pengguna menerjemahkan chapter,
+gambar halaman manga diunggah ke server MangaTranslate dan hasilnya diunduh kembali. Agar bisa memakai
+layanan itu, aplikasi membuat akun MangaTranslate sendiri secara otomatis dengan kotak masuk email
+sekali pakai dari `akunlama.com` (email akun itu berakhiran `@akunlama.com`, kotak masuknya dapat
+dibaca publik). Aplikasi juga mengarahkan pembuatan akun dan panggilan terjemahan lewat proxy HTTP
+publik milik pihak lain. Operator proxy dapat melihat alamat IP, situs tujuan, dan waktunya, tetapi
+tidak isi lalu lintas HTTPS. Tidak ada yang dikirim jika terjemahan tidak dipakai.
+
+Pencarian alamat (DNS) untuk beberapa situs manga dikirim lewat DNS-over-HTTPS ke `dns.google`
+(Google), sehingga nama situs itu terlihat oleh Google. Sebagian koneksi memakai HTTP tanpa enkripsi
+(cleartext) karena sumber atau proxy tertentu hanya menyediakannya.
+
+Pengembang tidak menerima, menyimpan, atau menjual data tersebut. Penggunaan layanan pihak ketiga
+tunduk pada kebijakan privasi masing-masing layanan.
 
 ## Izin aplikasi
 
 | Izin | Kegunaan | Wajib? |
 | --- | --- | --- |
-| `INTERNET` | Mengambil katalog dan memutar video | Ya |
+| `INTERNET` | Mengambil katalog, memutar video, terjemahan | Ya |
 | `ACCESS_NETWORK_STATE` | Mendeteksi Wi-Fi vs data seluler (kualitas video, aturan unduh) | Ya |
-| `POST_NOTIFICATIONS` | Notifikasi episode baru dan progres unduhan | Tidak (opsional) |
+| `POST_NOTIFICATIONS` | Notifikasi episode/chapter baru, pembaruan, progres unduhan dan terjemahan | Tidak (opsional) |
+| `FOREGROUND_SERVICE` | Dasar untuk layanan latar di bawah | Ya |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Audio saat layar mati atau aplikasi di latar | Ya, untuk audio latar |
+| `FOREGROUND_SERVICE_DATA_SYNC` | Unduhan dan terjemahan manga di latar | Ya, untuk unduhan |
+| `WAKE_LOCK` | Menjaga perangkat aktif saat memutar atau mengunduh | Ya |
+| `REQUEST_INSTALL_PACKAGES` | Membuka pemasang sistem untuk memasang pembaruan yang diunduh di aplikasi | Ya, untuk pembaruan dalam aplikasi |
+| `CAMERA` | Memindai kode QR untuk transfer data antarperangkat (hanya di layar itu) | Tidak (opsional) |
 
-## Cadangan perangkat
+## Cadangan dan transfer
 
-Jika cadangan otomatis Android aktif, data lokal aplikasi dapat ikut dicadangkan oleh layanan
-cadangan Google sesuai setelan perangkat. Cadangan diatur oleh sistem operasi, bukan aplikasi.
+Aplikasi punya cadangan harian sendiri ke folder yang dipilih pengguna, dan transfer antarperangkat
+lewat kode QR di layar, tanpa server. Jika cadangan otomatis Android aktif, data lokal aplikasi dapat
+ikut dicadangkan oleh Google sesuai setelan perangkat; berkas unduhan, file akun penerjemah, dan data
+WebView dikecualikan dari cadangan itu.
 
 ## Anak-anak
 
@@ -68,14 +97,20 @@ pribadi apa pun dari siapa pun, termasuk anak-anak.
 
 ## Keamanan
 
-Data tersimpan di penyimpanan privat aplikasi yang dilindungi sandbox Android. Tidak ada
-transmisi data pribadi ke server pengembang karena server tersebut tidak ada.
+Data tersimpan di penyimpanan privat aplikasi yang dilindungi sandbox Android. Tidak ada data pribadi
+yang dikirim ke server pengembang karena server tersebut tidak ada. Pengecualian yang perlu diketahui:
+gambar halaman manga yang diterjemahkan dikirim ke MangaTranslate, akun otomatisnya memakai email
+publik sekali pakai, dan proxy publik dapat melihat metadata koneksi.
 
 ## Hak dan penghapusan data
 
-Data dapat dihapus kapan saja di aplikasi: **Pengaturan → Data → Hapus semua data**.
-Tindakan ini menghapus favorit, riwayat tontonan, riwayat pencarian, pengaturan, dan file
-unduhan secara permanen. Menghapus aplikasi juga menghapus seluruh datanya.
+Data dapat dihapus kapan saja di aplikasi: **Pengaturan → Data → Hapus semua data**. Tindakan ini
+menghapus permanen dari perangkat: favorit, riwayat, progres, koleksi, profil, pengaturan, file
+unduhan (episode, manga, CBZ), file akun penerjemah, cache gambar/katalog/terjemahan, serta cookie dan
+data WebView; pekerjaan latar dibatalkan dan izin folder dilepas. Tindakan ini tidak menghapus berkas
+cadangan di folder yang dipilih pengguna sendiri dan tidak menghapus akun MangaTranslate di server
+mereka. Menghapus aplikasi menghapus data privat aplikasi, tetapi tidak menghapus berkas cadangan dan
+unduhan yang disimpan ke folder pilihan pengguna.
 
 ## Perubahan kebijakan
 

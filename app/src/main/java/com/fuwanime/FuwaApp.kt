@@ -71,12 +71,16 @@ class AppContainer(private val app: Application) {
     val networkStatus = NetworkStatus().also { it.start(app) }
 
     /** API-only client with the 50 MB disk cache; images keep [httpClient] and Coil's own cache. */
-    private val apiHttpClient = apiCacheClient(
-        httpClient,
-        runCatching { Cache(app.cacheDir.resolve("api_cache"), 50L * 1024 * 1024) }.getOrNull(),
-        networkStatus,
-    )
+    private val apiCache: Cache? = runCatching { Cache(app.cacheDir.resolve("api_cache"), 50L * 1024 * 1024) }.getOrNull()
+    private val apiHttpClient = apiCacheClient(httpClient, apiCache, networkStatus)
     private val database = FuwaDatabase.create(app)
+
+    /** First step of "Hapus semua data": stops jobs that would write data back. */
+    suspend fun cancelDataJobs() = com.fuwanime.data.cancelDataJobs(app)
+
+    /** Last step of "Hapus semua data": database, credential files, caches, WebView data and folder grants. */
+    suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache)
+
     val settingsStore = SettingsStore(app)
     val libraryRepository = LibraryRepository(database)
     val collectionListRepository = CollectionListRepository(database)

@@ -141,6 +141,8 @@ class SettingsViewModel(
     private val mangaDownloads: MangaDownloadRepository,
     val backup: BackupRepository,
     private val refreshHomeSurfaces: () -> Unit = {},
+    private val cancelJobs: suspend () -> Unit = {},
+    private val wipeLocalState: suspend () -> Unit = {},
 ) : ViewModel() {
     val backupPrefs: StateFlow<BackupPrefs?> = store.backup.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -150,12 +152,17 @@ class SettingsViewModel(
     fun clearHistory() = viewModelScope.launch { library.clearHistory() }
     fun clearSearches() = viewModelScope.launch { library.clearSearches() }
 
-    /** Deletes favourites, history, searches, downloads (anime and manga) and preferences — everything local. */
+    /**
+     * Deletes everything local: jobs are cancelled first, downloads are cleared while their rows still exist,
+     * then database, preferences (age confirmation kept), credentials, caches, WebView data and folder grants.
+     * The user's own backup file in their picked folder is never deleted.
+     */
     fun deleteAllData(onDone: () -> Unit = {}) = viewModelScope.launch {
+        cancelJobs()
         downloads.clearAll()
         mangaDownloads.clearAll()
-        library.clearAll()
         store.clearUserData()
+        wipeLocalState()
         refreshHomeSurfaces()
         onDone()
     }
@@ -165,7 +172,7 @@ class SettingsViewModel(
 @Composable
 fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfile: () -> Unit, onQrSend: () -> Unit = {}, onQrReceive: () -> Unit = {}) {
     val vm: SettingsViewModel = fuwaViewModel { c, _ ->
-        SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c::refreshHomeSurfaces)
+        SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c::refreshHomeSurfaces, c::cancelDataJobs, c::wipeLocalState)
     }
     val s by vm.settings.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
