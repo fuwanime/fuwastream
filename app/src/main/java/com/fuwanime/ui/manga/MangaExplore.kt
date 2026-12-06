@@ -1,5 +1,6 @@
 package com.fuwanime.ui.manga
 
+import com.fuwanime.ui.motion.OpenManga
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import com.fuwanime.ui.components.GenreSheet
@@ -326,13 +327,13 @@ fun MangaFilterBar(state: MangaExploreState, vm: MangaExploreViewModel) {
 }
 
 @Composable
-fun MangaResultsGrid(state: MangaExploreState, vm: MangaExploreViewModel, onMangaClick: (String) -> Unit, topPad: Dp) {
+fun MangaResultsGrid(state: MangaExploreState, vm: MangaExploreViewModel, onMangaClick: OpenManga, topPad: Dp) {
     // A new first page starts with a fresh grid state, so it opens at the top.
     key(state.generation) { MangaResultsGridBody(state, vm, onMangaClick, topPad) }
 }
 
 @Composable
-private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewModel, onMangaClick: (String) -> Unit, topPad: Dp) {
+private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewModel, onMangaClick: OpenManga, topPad: Dp) {
     val gridState = rememberLazyGridState()
     val last by remember { derivedStateOf { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
     LaunchedEffect(last, state.results.size, state.total) {
@@ -375,7 +376,7 @@ private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewM
                     }
                 }
                 items(state.results, key = { it.id }) { m ->
-                    PosterCard(m.toPoster(), onClick = { onMangaClick(m.id) }, modifier = Modifier.animateItem(), caption = status(m.status))
+                    PosterCard(m.toPoster(), onClick = { onMangaClick(m.id, "manga-explore") }, modifier = Modifier.animateItem(), caption = status(m.status), sharedOrigin = "manga-explore")
                 }
                 if (state.loadingMore || (!state.endReached && state.error == null)) {
                     item(span = { GridItemSpan(maxLineSpan) }) {

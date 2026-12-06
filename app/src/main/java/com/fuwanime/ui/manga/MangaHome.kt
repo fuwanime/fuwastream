@@ -1,5 +1,6 @@
 package com.fuwanime.ui.manga
 
+import com.fuwanime.ui.motion.OpenManga
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -111,7 +112,7 @@ fun LazyListScope.mangaHomeItems(
     state: MangaHomeState,
     topPad: Dp,
     onRetry: () -> Unit,
-    onMangaClick: (String) -> Unit,
+    onMangaClick: OpenManga,
     onRead: (mangaId: String, chapterId: String) -> Unit,
     /** Row between the Comix shelves and the Indonesian ones (genre shortcuts). */
     middle: (@Composable () -> Unit)? = null,
@@ -128,7 +129,7 @@ fun LazyListScope.mangaHomeItems(
             val labels = state.continueReading.associate { it.mangaId to it.chapterLabel }
             val chapterOf = state.continueReading.associate { it.mangaId to it.chapterId }
             MangaSection(R.string.manga_home_continue) {
-                PosterRow(posters, loading = false, onClick = { a -> chapterOf[a.id]?.let { onRead(a.id, it) } ?: onMangaClick(a.id) }, caption = { labels[it.id] })
+                PosterRow(posters, loading = false, onClick = { a -> chapterOf[a.id]?.let { onRead(a.id, it) } ?: onMangaClick(a.id, "manga-continue") }, caption = { labels[it.id] }, origin = "manga-continue")
             }
         }
     }
@@ -145,7 +146,7 @@ fun LazyListScope.mangaHomeItems(
     shelf(R.string.manga_home_komiku, "mKomiku", state.komiku, onRetry, onMangaClick)
 }
 
-private fun LazyListScope.shelf(title: Int, key: String, shelf: MangaShelf, onRetry: () -> Unit, onMangaClick: (String) -> Unit) {
+private fun LazyListScope.shelf(title: Int, key: String, shelf: MangaShelf, onRetry: () -> Unit, onMangaClick: OpenManga) {
     if (shelf.error != null && shelf.items.isEmpty()) {
         item(key = key) { MangaSection(title) { ErrorState(shelf.error, onRetry) } }
     } else {
@@ -153,7 +154,7 @@ private fun LazyListScope.shelf(title: Int, key: String, shelf: MangaShelf, onRe
             val status = mangaStatusLabel()
             val byId = shelf.items.associateBy { it.id }
             MangaSection(title) {
-                PosterRow(shelf.items.map { it.toPoster() }, shelf.loading, { onMangaClick(it.id) }, caption = { a -> byId[a.id]?.let { status(it.status) } })
+                PosterRow(shelf.items.map { it.toPoster() }, shelf.loading, { onMangaClick(it.id, "manga-$key") }, caption = { a -> byId[a.id]?.let { status(it.status) } }, origin = "manga-$key")
             }
         }
     }

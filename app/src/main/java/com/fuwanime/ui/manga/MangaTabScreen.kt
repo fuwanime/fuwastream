@@ -1,5 +1,6 @@
 package com.fuwanime.ui.manga
 
+import com.fuwanime.ui.motion.OpenManga
 import androidx.annotation.StringRes
 import com.fuwanime.ui.components.SectionHeader
 import com.fuwanime.data.manga.MangaTag
@@ -56,7 +57,7 @@ import com.fuwanime.util.fuwaViewModel
 /** The Manga tab: search and filters on top; shelves (Lanjut baca, Populer, Terbaru) until a search or filter is active. */
 @Composable
 fun MangaTabScreen(
-    onMangaClick: (String) -> Unit,
+    onMangaClick: OpenManga,
     onRead: (mangaId: String, chapterId: String) -> Unit,
     @StringRes headerRes: Int = R.string.manga_tab,
     onSettings: (() -> Unit)? = null,

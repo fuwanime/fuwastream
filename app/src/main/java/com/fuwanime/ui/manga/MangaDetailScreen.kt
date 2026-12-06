@@ -1,5 +1,8 @@
 package com.fuwanime.ui.manga
 
+import com.fuwanime.ui.motion.sharedKey
+import com.fuwanime.ui.motion.sharedPosterKey
+import androidx.compose.ui.layout.ContentScale
 import androidx.activity.compose.ReportDrawnWhen
 import com.fuwanime.util.perfSpan
 import com.fuwanime.ui.components.rememberDownloadGate
@@ -307,7 +310,7 @@ class MangaDetailViewModel(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: String, chapterId: String) -> Unit, onGenre: (String) -> Unit) {
+fun MangaDetailRoute(mangaId: String, origin: String?, onBack: () -> Unit, onRead: (mangaId: String, chapterId: String) -> Unit, onGenre: (String) -> Unit) {
     val vm: MangaDetailViewModel = fuwaViewModel(key = "manga-$mangaId") { c, _ -> MangaDetailViewModel(mangaId, c.mangaRepository, c.mangaLibrary, c.mangaDownloads, c.collectionListRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
     ReportDrawnWhen { state.chapters != null }
@@ -376,6 +379,7 @@ fun MangaDetailRoute(mangaId: String, onBack: () -> Unit, onRead: (mangaId: Stri
                     item(key = "header") {
                         Header(
                             manga = manga,
+                            origin = origin,
                             favorite = state.favorite,
                             onCollection = { collectionOpen = true },
                             onNotification = { notificationOpen = true },
@@ -605,12 +609,14 @@ internal fun chapterLabel(c: MangaChapter): String =
     c.number?.let { stringResource(R.string.manga_chapter_number, it) } ?: c.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.manga_chapter_oneshot)
 
 @Composable
-private fun Header(manga: Manga, favorite: Boolean, onCollection: () -> Unit, onNotification: () -> Unit) {
+private fun Header(manga: Manga, origin: String?, favorite: Boolean, onCollection: () -> Unit, onNotification: () -> Unit) {
     Row(Modifier.statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 52.dp), verticalAlignment = Alignment.Bottom) {
         NetImage(
             manga.coverUrl.orEmpty(),
-            Modifier.width(120.dp).aspectRatio(0.7f).clip(RoundedCornerShape(12.dp)),
+            // 2:3 like the card it flies from; Fit keeps the whole cover visible.
+            Modifier.width(120.dp).aspectRatio(2f / 3f).sharedKey(origin?.let { sharedPosterKey(manga.id, it) }).clip(RoundedCornerShape(12.dp)),
             contentDescription = manga.title,
+            contentScale = ContentScale.Fit,
         )
         Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(manga.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
