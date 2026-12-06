@@ -27,9 +27,10 @@ internal val WIPE_FILES = listOf("mangatranslate_accounts.json", "ismanga_accoun
 internal val WIPE_CACHE_DIRS = listOf("mangatranslate", "ismanga", "cbz", "share", "update", "WebView")
 
 /** Deletes the credential files and cache directories listed above. Never touches the user's own backup or picked folders. */
-fun deleteAppFiles(filesDir: File, cacheDir: File) {
+fun deleteAppFiles(filesDir: File, cacheDir: File, noBackupDir: File) {
     WIPE_FILES.forEach { File(filesDir, it).delete() }
     WIPE_CACHE_DIRS.forEach { File(cacheDir, it).deleteRecursively() }
+    File(noBackupDir, com.fuwanime.crash.CRASH_DIR).deleteRecursively()
 }
 
 internal fun clearImageCaches(loader: ImageLoader) {
@@ -44,7 +45,7 @@ internal fun clearImageCaches(loader: ImageLoader) {
 suspend fun wipeLocalState(context: Context, db: FuwaDatabase, apiCache: Cache?, mangaCache: Cache?, readerImageLoader: ImageLoader? = null) {
     withContext(Dispatchers.IO) {
         db.clearAllTables()
-        deleteAppFiles(context.filesDir, context.cacheDir)
+        deleteAppFiles(context.filesDir, context.cacheDir, context.noBackupFilesDir)
         // Downloads the repositories no longer track, and manga left under the other storage root.
         File(context.filesDir, "manga").deleteRecursively()
         context.getExternalFilesDir(null)?.let { File(it, "manga").deleteRecursively() }

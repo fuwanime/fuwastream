@@ -261,4 +261,12 @@
 
     <string name="mine_hide_mature">Hide 18+ content</string>
     <string name="mine_hide_mature_desc">Adult anime and manga stay out of search until the age filter is set to Adult</string>
+    <string name="crash_title">The app stopped unexpectedly</string>
+    <string name="crash_body">The last crash report is stored only on your device and had personal data removed. You decide whether to share it; nothing is sent automatically.</string>
+    <string name="crash_share">Share report</string>
+    <string name="crash_open_issue">Open GitHub issue</string>
+    <string name="crash_dismiss">Close</string>
+    <string name="crash_report_title">Report a problem</string>
+    <string name="crash_report_desc">Open a GitHub issue with version and device info. Nothing is sent automatically.</string>
+    <string name="crash_copied">Full report copied. Paste it into the GitHub issue.</string>
 </resources>

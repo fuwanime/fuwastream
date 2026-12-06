@@ -255,4 +255,12 @@
 
     <string name="mine_hide_mature">隐藏 18+ 内容</string>
     <string name="mine_hide_mature_desc">成人动画和漫画不会出现在搜索中，除非将年龄筛选设为成人</string>
+    <string name="crash_title">应用意外停止</string>
+    <string name="crash_body">最近一次崩溃报告仅保存在你的设备上，并已移除个人信息。是否分享由你决定，不会自动发送任何内容。</string>
+    <string name="crash_share">分享报告</string>
+    <string name="crash_open_issue">打开 GitHub issue</string>
+    <string name="crash_dismiss">关闭</string>
+    <string name="crash_report_title">反馈问题</string>
+    <string name="crash_report_desc">打开带有版本和设备信息的 GitHub issue。不会自动发送任何内容。</string>
+    <string name="crash_copied">完整报告已复制，请粘贴到 GitHub issue 中。</string>
 </resources>

@@ -15,6 +15,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.fuwanime.crash.CrashReportDialog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -84,6 +89,13 @@ class MainActivity : ComponentActivity() {
                 if (confirmed) requestNotificationPermissionIfNeeded()
             }
 
+            // A crash report is offered once, and only after the age gate is cleared.
+            val crashStore = (application as FuwaApp).crashStore
+            var crashReport by remember { mutableStateOf<String?>(null) }
+            LaunchedEffect(confirmed) {
+                if (confirmed) crashReport = withContext(Dispatchers.IO) { crashStore.pending() }
+            }
+
             FuwaTheme(current) {
                 CompositionLocalProvider(LocalPipController provides pip) {
                     if (confirmed) {
@@ -91,6 +103,9 @@ class MainActivity : ComponentActivity() {
                             initialTarget = pendingTarget.value,
                             onInitialTargetConsumed = { pendingTarget.value = null },
                         )
+                        crashReport?.let { r ->
+                            CrashReportDialog(r) { crashReport = null; scope.launch(Dispatchers.IO) { crashStore.markSeen() } }
+                        }
                     } else {
                         AgeGateScreen(
                             onConfirm = { scope.launch { store.confirmAge() } },

@@ -255,4 +255,12 @@
 
     <string name="mine_hide_mature">Sembunyikan kandungan 18+</string>
     <string name="mine_hide_mature_desc">Anime dan manga dewasa tidak muncul dalam carian sehingga penapis umur ditukar ke Dewasa</string>
+    <string name="crash_title">Aplikasi berhenti secara tiba-tiba</string>
+    <string name="crash_body">Laporan ranap terakhir disimpan pada peranti anda sahaja dan data peribadi telah dibuang. Anda yang memutuskan sama ada mahu berkongsi; tiada apa dihantar secara automatik.</string>
+    <string name="crash_share">Kongsi laporan</string>
+    <string name="crash_open_issue">Buka isu GitHub</string>
+    <string name="crash_dismiss">Tutup</string>
+    <string name="crash_report_title">Laporkan masalah</string>
+    <string name="crash_report_desc">Buka isu GitHub dengan maklumat versi dan peranti. Tiada apa dihantar secara automatik.</string>
+    <string name="crash_copied">Laporan penuh disalin. Tampal dalam isu GitHub.</string>
 </resources>
