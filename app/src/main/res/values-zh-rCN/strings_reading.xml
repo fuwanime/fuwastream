@@ -9,4 +9,19 @@
     <string name="reading_library_title">阅读收藏</string>
     <string name="reading_library_subtitle">继续阅读和收藏的作品</string>
     <string name="reading_tab_light_novel">轻小说</string>
+    <string name="novel_back">返回</string>
+    <string name="novel_load_failed">加载失败</string>
+    <string name="novel_chapter_load_failed">章节加载失败</string>
+    <string name="novel_search_hint">搜索轻小说</string>
+    <string name="novel_empty">没有找到轻小说。</string>
+    <string name="novel_detail_title">小说详情</string>
+    <string name="novel_continue_reading">从第 %1$d 章继续阅读</string>
+    <string name="novel_chapter_count">共 %1$d 章</string>
+    <string name="novel_no_chapters">暂无章节。</string>
+    <string name="novel_chapter_number">第 %1$d 章</string>
+    <string name="novel_chapter_empty">本章为空。</string>
+    <string name="novel_prev_chapter">← 第 %1$d 章</string>
+    <string name="novel_next_chapter">第 %1$d 章 →</string>
+    <string name="novel_font_smaller">缩小字体</string>
+    <string name="novel_font_larger">放大字体</string>
 </resources>

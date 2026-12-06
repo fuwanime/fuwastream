@@ -9,4 +9,19 @@
     <string name="reading_library_title">Koleksi Bacaan</string>
     <string name="reading_library_subtitle">Teruskan membaca dan judul kegemaran</string>
     <string name="reading_tab_light_novel">Novel ringan</string>
+    <string name="novel_back">Kembali</string>
+    <string name="novel_load_failed">Gagal dimuatkan</string>
+    <string name="novel_chapter_load_failed">Gagal memuatkan bab</string>
+    <string name="novel_search_hint">Cari novel ringan</string>
+    <string name="novel_empty">Tiada novel ringan.</string>
+    <string name="novel_detail_title">Butiran novel</string>
+    <string name="novel_continue_reading">Teruskan baca dari Bab %1$d</string>
+    <string name="novel_chapter_count">%1$d bab</string>
+    <string name="novel_no_chapters">Belum ada bab.</string>
+    <string name="novel_chapter_number">Bab %1$d</string>
+    <string name="novel_chapter_empty">Bab ini kosong.</string>
+    <string name="novel_prev_chapter">← Bab %1$d</string>
+    <string name="novel_next_chapter">Bab %1$d →</string>
+    <string name="novel_font_smaller">Kecilkan</string>
+    <string name="novel_font_larger">Besarkan</string>
 </resources>
