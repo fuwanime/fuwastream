@@ -1025,7 +1025,6 @@ private fun VideoSurface(
                 onBookmark = onBookmark,
                 onInteract = ::scheduleHide,
                 speedLabel = speedLabel(speed),
-                seekStepSeconds = settings.doubleTapSeekSeconds,
             )
         }
 
@@ -1186,7 +1185,6 @@ private fun Controls(
     onBookmark: () -> Unit,
     onInteract: () -> Unit,
     speedLabel: String,
-    seekStepSeconds: Int,
 ) {
     var scrubbing by remember { mutableStateOf<Float?>(null) }
     // The sleep chip ticks once a second while a deadline is armed; the wall clock keeps running across pauses.
@@ -1264,7 +1262,7 @@ private fun Controls(
             horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 36.dp else 20.dp),
         ) {
             TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.watch_prev_episode), enabled = state.previous != null, onClick = { onPrevious(); onInteract() })
-            TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), onClick = { player.seekSafely(player.effectivePosition(playback) - seekStepSeconds * 1_000L, playback); onInteract() })
+            TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), onClick = { player.seekSafely(player.effectivePosition(playback) - 10_000L, playback); onInteract() })
             Surface(
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = PILL_SCRIM),
@@ -1285,7 +1283,7 @@ private fun Controls(
                     )
                 }
             }
-            TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), onClick = { player.seekSafely(player.effectivePosition(playback) + seekStepSeconds * 1_000L, playback); onInteract() })
+            TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), onClick = { player.seekSafely(player.effectivePosition(playback) + 10_000L, playback); onInteract() })
             TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.watch_next_episode), enabled = state.next != null, onClick = { onNext(); onInteract() })
         }
 
