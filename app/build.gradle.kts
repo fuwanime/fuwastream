@@ -88,7 +88,8 @@ android {
     buildConfig = true
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
-  sourceSets["test"].assets.srcDir("$projectDir/schemas")
+  // Robolectric reads the merged variant assets, not the test source set; debug only, so release APKs stay untouched.
+  sourceSets["debug"].assets.srcDir("$projectDir/schemas")
   dependenciesInfo {
     includeInApk = false
   }
