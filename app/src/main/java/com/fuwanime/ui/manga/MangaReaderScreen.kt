@@ -7,7 +7,10 @@ import com.fuwanime.data.manga.isMangaParkId
 import com.fuwanime.data.manga.isRawkumaId
 import com.fuwanime.data.manga.isWebtoonId
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Context
+import android.net.ConnectivityManager
+import android.os.PowerManager
 import android.content.ContextWrapper
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -33,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -86,6 +90,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -114,6 +119,7 @@ import androidx.lifecycle.viewModelScope
 import com.fuwanime.FuwaApp
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
+import com.fuwanime.util.runSuspendCatching
 import com.fuwanime.R
 import com.fuwanime.data.local.MangaDownloadState
 import com.fuwanime.data.local.ReaderMode
@@ -311,6 +317,15 @@ class MangaReaderViewModel(
         }
     }
 
+    private var prefetchedId: String? = null
+
+    /** Fetches the next chapter's page list through the repository coalescer, so a quick tap on Next joins it. Null if already done or failed. */
+    suspend fun prefetchNext(next: MangaChapter): List<String>? {
+        if (prefetchedId == next.id) return null
+        prefetchedId = next.id
+        return runSuspendCatching { repo.pages(next.id) }.getOrNull().also { if (it == null) prefetchedId = null }
+    }
+
     fun refreshPages() {
         val chapter = _state.value.chapter ?: return
         _translation.value = ChapterTranslationState()
@@ -465,7 +480,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
-@OptIn(FlowPreview::class)
+@OptIn(FlowPreview::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -533,7 +548,11 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 val readable = remember(state.chapters) { state.chapters.filter { it.externalUrl == null && it.pages > 0 } }
                 val next = nextChapter(readable, chapter.id)
                 val previous = previousChapter(readable, chapter.id)
-                val listState = rememberLazyListState(initialFirstVisibleItemIndex = if (startPage == 0) 0 else startPage + 1)
+                val screenHeightDp = LocalConfiguration.current.screenHeightDp
+                val listState = rememberLazyListState(
+                    initialFirstVisibleItemIndex = if (startPage == 0) 0 else startPage + 1,
+                    cacheWindow = remember(screenHeightDp) { LazyLayoutCacheWindow(ahead = (screenHeightDp * 1.5f).dp, behind = (screenHeightDp * 0.5f).dp) },
+                )
                 val pagerState = rememberPagerState(initialPage = startPage) { pages.size + if (next != null) 1 else 0 }
                 var openingNext by remember(chapter.id) { mutableStateOf(false) }
                 val openNext = {
@@ -580,6 +599,26 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 }
                 LaunchedEffect(chapter.id, readerMode) {
                     snapshotFlow { currentPage }.distinctUntilChanged().debounce(1_000).collect { vm.saveProgress(chapter, it, pages.size, label) }
+                }
+                val readerLoader = remember(ctx) { (ctx.applicationContext as FuwaApp).container.readerImageLoader }
+                val preloader = remember(chapter.id, ctx) {
+                    val lowRam = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice
+                    ReaderPreloader(
+                        ahead = preloadAhead(lowRam),
+                        enabled = {
+                            !(ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isPowerSaveMode &&
+                                (ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).restrictBackgroundStatus !=
+                                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+                        },
+                        enqueue = { url -> readerLoader.enqueue(preloadRequest(ctx, url)).let { d -> { d.dispose() } } },
+                    )
+                }
+                DisposableEffect(preloader) { onDispose { preloader.cancelAll() } }
+                LaunchedEffect(preloader, pages, readerMode, next?.id) {
+                    snapshotFlow { currentPage }.distinctUntilChanged().collect { page ->
+                        preloader.update(pages, page)
+                        if (next != null && shouldPrefetchNext(page, pages.size, true)) vm.prefetchNext(next)?.let(preloader::warm)
+                    }
                 }
                 val latestPage by rememberUpdatedState(currentPage)
                 DisposableEffect(Unit) { onDispose { vm.saveProgress(chapter, latestPage, pages.size, label) } }
@@ -708,6 +747,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     } else {
                         HorizontalPager(
                             state = pagerState,
+                            beyondViewportPageCount = 1,
                             reverseLayout = readerMode == ReaderMode.RIGHT_TO_LEFT,
                             modifier = Modifier.fillMaxSize(),
                             key = { "${chapter.id}-$it" },
