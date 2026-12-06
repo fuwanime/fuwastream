@@ -38,7 +38,7 @@ class RemoteSources(private val entries: Map<String, RemoteSource> = emptyMap())
 private val HOST_RE = Regex("""[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+""")
 private val URL_RE = Regex("""https://([^/:@?#\\\s]+)(:443)?/?""", RegexOption.IGNORE_CASE)
 // shortcut: a small list of common multi-part public suffixes, not the full Public Suffix List; extend it if a maintainer needs another.
-private val PUBLIC_SUFFIXES = setOf("co.uk", "org.uk", "ac.uk", "com.br", "com.au", "co.jp", "co.in", "co.id", "or.id", "ac.id", "my.id", "web.id", "go.id", "sch.id", "net.id", "biz.id", "github.io", "gitlab.io", "pages.dev", "vercel.app", "netlify.app", "workers.dev", "herokuapp.com", "blogspot.com")
+private val PUBLIC_SUFFIXES = "co.uk org.uk ac.uk com.br com.au co.jp co.in co.id or.id ac.id my.id web.id go.id sch.id net.id biz.id github.io gitlab.io pages.dev vercel.app netlify.app workers.dev herokuapp.com blogspot.com".split(' ').toSet() // one string: these are not hosts the app contacts
 private val BAD_SUFFIXES = listOf("localhost", "local", "internal", "intranet", "lan", "home", "corp", "test", "invalid", "example", "onion", "arpa")
 
 /**

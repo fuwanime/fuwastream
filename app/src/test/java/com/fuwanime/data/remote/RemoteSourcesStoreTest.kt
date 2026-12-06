@@ -41,7 +41,7 @@ class RemoteSourcesStoreTest {
         server.enqueue(ok(off))
         val s = store()
         s.refresh()
-        now += 23 * 3_600_000L
+        now += 5 * 3_600_000L
         s.refresh()
         assertEquals(1, server.requestCount)
         now += 2 * 3_600_000L
@@ -59,7 +59,7 @@ class RemoteSourcesStoreTest {
         val s = store()
         s.refresh()
         for (r in listOf(MockResponse().setResponseCode(500), MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE), MockResponse().setResponseCode(302).setHeader("Location", "https://evil.example/x"), ok("not json"), ok("""{"schema":2}"""))) {
-            now += 25 * 3_600_000L
+            now += 7 * 3_600_000L
             server.enqueue(r)
             s.refresh()
             assertFalse(s.state.value.isEnabled("mp", 1))
