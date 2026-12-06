@@ -1,0 +1,37 @@
+{
+ "chapters": [
+  {
+   "image_chapter": false,
+   "num": 1,
+   "premium_locked": false,
+   "published": true,
+   "source_only": false,
+   "title": "Pegawai Negeri - 1",
+   "translated": true,
+   "unlock_at": null,
+   "wait_state": "none"
+  },
+  {
+   "image_chapter": false,
+   "num": 2,
+   "premium_locked": false,
+   "published": true,
+   "source_only": false,
+   "title": "Pegawai Negeri - 2",
+   "translated": true,
+   "unlock_at": null,
+   "wait_state": "none"
+  },
+  {
+   "image_chapter": false,
+   "num": 3,
+   "premium_locked": false,
+   "published": true,
+   "source_only": false,
+   "title": "Pegawai Negeri - 3",
+   "translated": true,
+   "unlock_at": null,
+   "wait_state": "none"
+  }
+ ]
+}

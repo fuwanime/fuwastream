@@ -12,10 +12,10 @@ import java.io.IOException
  * `.chapter-content`. Everything is best-effort — a missing element yields an empty field
  * rather than throwing, so one bad page never blanks the whole list.
  */
-class NovelSource(private val client: OkHttpClient) {
+class NovelSource(private val client: OkHttpClient, private val base: String = BASE) {
 
     private suspend fun get(path: String): String = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(BASE + path).header("User-Agent", UA)
+        val req = Request.Builder().url(base + path).header("User-Agent", UA)
             .header("Accept-Language", "id,en;q=0.8").build()
         client.newCall(req).execute().use { res ->
             val body = res.body?.string().orEmpty()
@@ -40,12 +40,12 @@ class NovelSource(private val client: OkHttpClient) {
             slug = slug,
             title = title,
             cover = abs(firstMatch(html, """src="(/static/covers/[^"]+)"""")),
-            synopsis = strip(firstMatch(html, """class="summary-text"[^>]*>(.*?)</""")),
-            genres = (firstMatch(html, """class="novel-genre-tags"[^>]*>(.*?)</""") ?: "")
+            synopsis = strip(firstMatch(html, """class="summary-text"[^>]*>(.*?)</div>""")),
+            genres = (firstMatch(html, """class="novel-genre-tags"[^>]*>(.*?)</div>""") ?: "").replace("</a>", ",")
                 .split(',', '|')
                 .map { strip(it).trim() }
                 .filter { it.isNotEmpty() },
-            status = strip(firstMatch(html, """class="[^"]*status[^"]*"[^>]*>(.*?)</""")),
+            status = strip(firstMatch(html, """class="[^"]*status[^"]*"[^>]*>(.*?)</""") ?: firstMatch(html, """>Status</span>\s*<span>(.*?)</span>""")),
         )
     }
 
@@ -91,14 +91,17 @@ class NovelSource(private val client: OkHttpClient) {
         for (m in SLUG.findAll(html)) {
             val slug = m.groupValues[1]
             if (!seen.add(slug)) continue
-            val window = html.substring(m.range.first, minOf(html.length, m.range.first + 900))
+            // The title and cover sit before the link inside the card, so read the whole card when there is one.
+            val card = html.lastIndexOf(CARD, m.range.first)
+            val window = if (card < 0) html.substring(m.range.first, minOf(html.length, m.range.first + 900))
+            else html.substring(card, html.indexOf(CARD, card + 1).takeIf { it > 0 } ?: minOf(html.length, card + 4000))
             out += Novel(
                 slug = slug,
                 title = strip(firstMatch(window, """class="(?:new-title|card-heading)[^"]*"[^>]*>(.*?)</"""))
                     .ifBlank { slug.replace('-', ' ') },
                 cover = abs(firstMatch(window, """src="(/static/covers/[^"]+)"""")),
                 synopsis = strip(firstMatch(window, """class="[^"]*card-synopsis[^"]*"[^>]*>(.*?)</""")),
-                genres = strip(firstMatch(window, """class="[^"]*card-genres[^"]*"[^>]*>(.*?)</"""))
+                genres = strip(firstMatch(window, """class="[^"]*card-genres[^"]*"[^>]*>(.*?)</div>""")?.replace("</a>", ","))
                     .split(',').map { it.trim() }.filter { it.isNotEmpty() },
             )
         }
@@ -106,7 +109,7 @@ class NovelSource(private val client: OkHttpClient) {
     }
 
     private fun abs(path: String?): String =
-        if (path.isNullOrBlank()) "" else if (path.startsWith("http")) path else BASE + path
+        if (path.isNullOrBlank()) "" else if (path.startsWith("http")) path else base + path
 
     private fun firstMatch(html: String, pattern: String): String? =
         Regex(pattern, RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)
@@ -134,13 +137,14 @@ class NovelSource(private val client: OkHttpClient) {
 
     private fun decode(s: String): String = s
         .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-        .replace("&quot;", "\"").replace("&#39;", "'").replace("&#x27;", "'").replace("&hellip;", "…")
+        .replace("&quot;", "\"").replace("&#34;", "\"").replace("&#39;", "'").replace("&#x27;", "'").replace("&hellip;", "…")
 
     private fun enc(s: String): String = java.net.URLEncoder.encode(s, "UTF-8")
 
     companion object {
         const val BASE = "https://ranahnovel.com"
         private const val UA = "Mozilla/5.0 (Linux; Android 10)"
+        private const val CARD = "class=\"card novel-card"
         private val SLUG = Regex("""href="/novel/([^/"?]+)"""")
     }
 }

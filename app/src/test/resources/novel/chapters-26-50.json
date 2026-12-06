@@ -1,0 +1,26 @@
+{
+ "chapters": [
+  {
+   "image_chapter": false,
+   "num": 26,
+   "premium_locked": false,
+   "published": true,
+   "source_only": false,
+   "title": "Pegawai Negeri - 26",
+   "translated": true,
+   "unlock_at": null,
+   "wait_state": "none"
+  },
+  {
+   "image_chapter": false,
+   "num": 27,
+   "premium_locked": false,
+   "published": true,
+   "source_only": false,
+   "title": "Pegawai Negeri - 27",
+   "translated": true,
+   "unlock_at": null,
+   "wait_state": "none"
+  }
+ ]
+}
