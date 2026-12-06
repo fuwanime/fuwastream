@@ -13,7 +13,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.ConcurrentHashMap
 
 /** RELEVANCE only makes sense together with a title query. */
 enum class MangaOrder { POPULAR, LATEST, RELEVANCE }
@@ -221,35 +228,58 @@ class MangaRepository(
     }
 
     /** Every chapter of [manga] on every source, all languages. Fails only if every source fails. */
-    suspend fun mergedChapters(manga: Manga): List<MangaChapter> = mergedCache[manga.id] ?: mergedFlight.get(manga.id) { loadMerged(manga) }
+    suspend fun mergedChapters(manga: Manga): List<MangaChapter> =
+        mergedCache[manga.id] ?: mergedFlight.get(manga.id) { mergedChaptersFlow(manga).last().chapters }
 
-    private suspend fun loadMerged(manga: Manga): List<MangaChapter> = coroutineScope {
-        val found = sources(manga)
-        val results = found.mapIndexed { i, m ->
-            async {
-                runSuspendCatching {
-                    if (i == 0) ownChapterCache[m.id] ?: withTimeoutOrNull(PRIMARY_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }
-                        ?: throw java.io.IOException("Chapters unavailable")
-                    else withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty()
+    /**
+     * The merge as it grows: the opened source first, then each other source as its lookup and chapters arrive.
+     * The last emission is what [mergedChapters] returns; throws if the opened source failed and nothing was found.
+     */
+    fun mergedChaptersFlow(manga: Manga): Flow<MergeProgress> {
+        mergedCache[manga.id]?.let { return flowOf(MergeProgress(it, 1, 1)) }
+        return flow {
+            val names = listOf(manga.title) + manga.altTitles.filter { n -> n.count(Char::isLetterOrDigit) >= 5 }
+            val knownIds = ConcurrentHashMap.newKeySet<String>().apply { add(manga.id) }
+            fun other(skip: Boolean, find: suspend () -> Manga?): (suspend () -> List<MangaChapter>)? = if (skip) null else ({
+                val m = runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { find() } }.getOrNull()
+                if (m == null) emptyList() else {
+                    knownIds += m.id
+                    withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty()
+                }
+            })
+            val others = listOfNotNull(
+                other(isShinigamiId(manga.id)) { shinigami?.find(names) },
+                other(isKomikuId(manga.id)) { komiku?.find(names) },
+                other(isWebtoonId(manga.id)) { webtoon?.find(names) },
+                other(isKakaMangaId(manga.id)) { kakaManga?.find(names) },
+                other(isMangaParkId(manga.id)) { mangaPark?.find(names) },
+                other(isRawkumaId(manga.id) || !manga.allowsRawkuma()) { rawkuma?.find(names) },
+            )
+            val primary: suspend () -> List<MangaChapter> = {
+                ownChapterCache[manga.id] ?: (withTimeoutOrNull(PRIMARY_CHAPTERS_TIMEOUT_MS) { chapters(manga.id) }
+                    ?: throw java.io.IOException("Chapters unavailable")).also { if (it.isNotEmpty()) ownChapterCache[manga.id] = it }
+            }
+            var last: MergeProgress? = null
+            emitAll(progressiveMerge(primary, others).onEach { last = it })
+            val done = checkNotNull(last)
+            if (done.chapters.isNotEmpty()) { mergedCache[manga.id] = done.chapters; return@flow }
+            // Nothing yet: actively discover alternatives by title.
+            val altNames = (listOf(manga.title) + manga.altTitles).filter { it.isNotBlank() }.distinct()
+            val alts = findAlternatives(altNames, includeRaw = manga.allowsRawkuma()).filter { it.id !in knownIds }
+            if (alts.isNotEmpty()) {
+                val extra = coroutineScope {
+                    alts.map { m -> async { runSuspendCatching { withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty() } } }
+                        .awaitAll().flatMap { it.getOrDefault(emptyList()) }
+                }
+                if (extra.isNotEmpty()) {
+                    mergedCache[manga.id] = extra
+                    emit(MergeProgress(extra, done.total, done.total))
+                    return@flow
                 }
             }
-        }.awaitAll()
-        val merged = results.flatMap { it.getOrDefault(emptyList()) }
-        if (merged.isNotEmpty()) return@coroutineScope merged.also { mergedCache[manga.id] = it }
-        // Primary yielded nothing: actively discover alternatives by title.
-        if (results.firstOrNull()?.isFailure == true || merged.isEmpty()) {
-            val names = (listOf(manga.title) + manga.altTitles).filter { it.isNotBlank() }.distinct()
-            val knownIds = found.mapTo(HashSet()) { it.id }
-            val alts = findAlternatives(names, includeRaw = manga.allowsRawkuma()).filter { it.id !in knownIds }
-            if (alts.isNotEmpty()) {
-                val extra = alts.map { m ->
-                    async { runSuspendCatching { withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty() } }
-                }.awaitAll().flatMap { it.getOrDefault(emptyList()) }
-                if (extra.isNotEmpty()) return@coroutineScope extra.also { mergedCache[manga.id] = it }
-            }
+            done.primaryError?.let { throw it }
+            mergedCache[manga.id] = done.chapters
         }
-        if (results.all { it.isFailure }) throw (results.first().exceptionOrNull() ?: notFound())
-        merged.also { mergedCache[manga.id] = it }
     }
 
     fun clearMerged(mangaId: String) {
@@ -260,13 +290,6 @@ class MangaRepository(
 
     /** The merged list when it is already known, so a reopened title shows at once. */
     fun cachedMerged(mangaId: String): List<MangaChapter>? = mergedCache[mangaId]
-
-    /**
-     * The opened title's own chapters, shown while the other sources are still being searched;
-     * [mergedChapters] reuses them instead of asking that source twice.
-     */
-    suspend fun ownChapters(id: String): List<MangaChapter> =
-        withTimeoutOrNull(PRIMARY_CHAPTERS_TIMEOUT_MS) { chapters(id) }.orEmpty().also { if (it.isNotEmpty()) ownChapterCache[id] = it }
 
     private suspend fun findAlternatives(names: List<String>, includeRaw: Boolean = true): List<Manga> = coroutineScope {
         val lookups = buildList<suspend () -> Manga?> {

@@ -220,21 +220,15 @@ class MangaDetailViewModel(
             }
             remote.value = Remote(manga = manga, chapters = repo.cachedMerged(id))
             if (remote.value.chapters != null) return@launch
-            // Searching the other sources can take seconds; show this source's chapters meanwhile.
-            val early = launch {
-                val own = runCatching { repo.ownChapters(id) }.getOrDefault(emptyList())
-                if (own.isNotEmpty() && remote.value.chapters == null) remote.value = remote.value.copy(chapters = own)
-            }
             try {
-                // Every source's chapters, every language; the screen picks one language and the best source per chapter.
-                val merged = repo.mergedChapters(manga)
-                early.cancel()
-                remote.value = remote.value.copy(chapters = merged)
+                // Every source's chapters, every language; chapters appear as each source answers.
+                repo.mergedChaptersFlow(manga).collect { p ->
+                    if (p.chapters.isNotEmpty() || p.complete) remote.value = remote.value.copy(chapters = p.chapters)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // The merge failed, but this source's own chapters may already be on screen; keep them.
-                early.join()
+                // The merge failed, but some chapters may already be on screen; keep them.
                 if (!remote.value.chapters.isNullOrEmpty()) return@launch
                 val offline = downloadRepo.offline(id)
                 remote.value = if (offline.isNotEmpty()) remote.value.copy(chapters = offline) else remote.value.copy(chaptersError = e.friendlyText())
