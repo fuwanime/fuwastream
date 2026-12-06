@@ -81,6 +81,9 @@ import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SplitButton
+import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.FilledTonalIconButton
@@ -339,42 +342,106 @@ private fun DetailScreen(
                 ) {
                     val target: Episode? = resume?.let { Episode(it.episodeId, it.episodeNumber, it.episodeTitle, it.episodeThumbnail) }
                         ?: state.firstEpisode
-                    Button(
-                        // The header backdrop flies into the video area.
-                        onClick = {
-                            if (anime != null && target != null) {
-                                onPlay(anime, target, sharedBackdropKey(anime.id, entryKey), anime.backdrop)
+                    val colors = tint?.let { t ->
+                        val container = lighten(t.toArgb())
+                        ButtonDefaults.buttonColors(containerColor = Color(container), contentColor = Color(onColorFor(container)))
+                    } ?: ButtonDefaults.buttonColors()
+                    val label = detailActionLabel(resume?.episodeNumber, target?.number)
+                    var menu by remember { mutableStateOf(false) }
+                    var qualityMenu by remember { mutableStateOf(false) }
+                    val preferredQuality by vm.preferredQuality.collectAsStateWithLifecycle()
+                    SplitButton(
+                        modifier = Modifier.weight(1f),
+                        leadingButton = {
+                            SplitButtonDefaults.LeadingButton(
+                                // The header backdrop flies into the video area.
+                                onClick = {
+                                    if (anime != null && target != null) {
+                                        onPlay(anime, target, sharedBackdropKey(anime.id, entryKey), anime.backdrop)
+                                    }
+                                },
+                                enabled = anime != null && target != null,
+                                colors = colors,
+                                // min, not fixed: two lines of text at 200% font must not be clipped.
+                                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, null)
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        when (label) {
+                                            is DetailActionLabel.Continue -> stringResource(R.string.watch_continue_ep, label.number)
+                                            is DetailActionLabel.Watch -> stringResource(R.string.watch_watch_ep, label.number)
+                                            DetailActionLabel.Loading -> stringResource(R.string.watch_loading_episodes)
+                                        },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    resume?.takeUnless { it.isFinished }?.let { remainingLabel(LocalContext.current.resources, it.positionMs, it.durationMs) }?.let {
+                                        Text(it, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0.75f))
+                                    }
+                                }
                             }
                         },
-                        enabled = anime != null && target != null,
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        colors = tint?.let { t ->
-                            val container = lighten(t.toArgb())
-                            ButtonDefaults.buttonColors(containerColor = Color(container), contentColor = Color(onColorFor(container)))
-                        } ?: ButtonDefaults.buttonColors(),
-                        // min, not fixed: two lines of text at 200% font must not be clipped.
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp),
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, null)
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                when {
-                                    resume != null -> stringResource(R.string.watch_continue_ep, resume.episodeNumber)
-                                    target != null -> stringResource(R.string.watch_watch_ep, target.number)
-                                    else -> stringResource(R.string.watch_loading_episodes)
-                                },
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            resume?.takeUnless { it.isFinished }?.let { remainingLabel(LocalContext.current.resources, it.positionMs, it.durationMs) }?.let {
-                                Text(it, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(0.75f))
+                        trailingButton = {
+                            Box {
+                                val moreActions = stringResource(R.string.detail_more_actions_cd)
+                                SplitButtonDefaults.TrailingButton(
+                                    checked = menu || qualityMenu,
+                                    onCheckedChange = { menu = it },
+                                    colors = colors,
+                                    modifier = Modifier.heightIn(min = 52.dp).semantics { contentDescription = moreActions },
+                                ) {
+                                    SplitButtonDefaults.TrailingIcon(checked = menu || qualityMenu)
+                                }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    splitMenuItems(
+                                        hasTarget = target != null,
+                                        hasDownload = target != null && downloads[target.id] != null,
+                                        hasProgress = resume != null,
+                                        finished = resume?.isFinished == true,
+                                    ).forEach { item ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        when (item) {
+                                                            SplitMenuItem.Download -> R.string.watch_download
+                                                            SplitMenuItem.Restart -> R.string.ux_restart
+                                                            SplitMenuItem.MarkWatched -> R.string.ux_mark_watched
+                                                            SplitMenuItem.MarkUnwatched -> R.string.ux_mark_unwatched
+                                                            SplitMenuItem.DefaultQuality -> R.string.mine_default_quality
+                                                        },
+                                                    ),
+                                                )
+                                            },
+                                            onClick = {
+                                                menu = false
+                                                when (item) {
+                                                    SplitMenuItem.Download -> target?.let { t -> gate { vm.download(t) } }
+                                                    SplitMenuItem.Restart -> target?.let(vm::restartEpisode)
+                                                    SplitMenuItem.MarkWatched -> target?.let { vm.markEpisode(it, true) }
+                                                    SplitMenuItem.MarkUnwatched -> target?.let { vm.markEpisode(it, false) }
+                                                    SplitMenuItem.DefaultQuality -> qualityMenu = true
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+                                DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
+                                    listOf(360, 480, 720, 1080).forEach { q ->
+                                        DropdownMenuItem(
+                                            text = { Text("${q}p") },
+                                            leadingIcon = { RadioButton(selected = q == preferredQuality, onClick = null) },
+                                            onClick = { qualityMenu = false; vm.setPreferredQuality(q) },
+                                        )
+                                    }
+                                }
                             }
-                        }
-                    }
+                        },
+                    )
                     Spacer(Modifier.width(12.dp))
                     FilledTonalIconButton(
                         onClick = { collectionDialog = true },
@@ -526,7 +593,12 @@ private fun DetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(state.ranges, key = { it.page }) { r ->
-                            TagChip(r.label.text(), onClick = { vm.selectPage(r.page) }, selected = r.page == state.selectedPage)
+                            FilterChip(
+                                selected = r.page == state.selectedPage,
+                                onClick = { vm.selectPage(r.page) },
+                                label = { Text(r.label.text(), maxLines = 1) },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                            )
                         }
                     }
                 }

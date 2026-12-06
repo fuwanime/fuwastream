@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -90,6 +91,13 @@ class DetailViewModel(
 ) : ViewModel() {
 
     val animeId: String = checkNotNull(saved["animeId"])
+
+    val preferredQuality: StateFlow<Int> =
+        settings.settings.map { it.preferredQuality }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 720)
+
+    fun setPreferredQuality(height: Int) {
+        viewModelScope.launch { settings.setPreferredQuality(height) }
+    }
 
     private val _state = MutableStateFlow(DetailUiState(anime = repo.cachedAnime(animeId)))
     val state: StateFlow<DetailUiState> = _state.asStateFlow()
