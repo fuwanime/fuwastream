@@ -1,6 +1,6 @@
 <resources>
     <string name="source_status_title">Status sumber</string>
-    <string name="source_status_desc">Keadaan setiap sumber manga, disimpan pada peranti ini</string>
+    <string name="source_status_desc">Keadaan setiap sumber manga</string>
     <string name="source_status_ok">Baik</string>
     <string name="source_status_failed">Gagal</string>
     <string name="source_status_disabled">Dimatikan pembangun</string>

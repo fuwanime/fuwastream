@@ -9,9 +9,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -61,6 +65,8 @@ class MangaRepository(
     private val store: MangaCacheStore? = null,
     /** Called once per source call (lookup, chapters, pages) with the source id; feeds the local "Status sumber" screen. */
     private val onOutcome: suspend (sourceId: String, success: Boolean) -> Unit = { _, _ -> },
+    /** While false, failures say nothing about the source and are not recorded. */
+    private val isOnline: () -> Boolean = { true },
 ) {
     private val findFlight = Coalescer<String, Manga?>(scope)
     private val mergedFlight = Coalescer<String, List<MangaChapter>>(scope)
@@ -245,7 +251,7 @@ class MangaRepository(
                     LinkDecision.Search -> {
                         // Shared per source+title, so Detail and Reader do not each send their own lookup burst.
                         // null = timed out, Result failure = threw: neither is stored as "no match".
-                        val r = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { runSuspendCatching { findFlight.get("$prefix${manga.id}") { tracked(source.id) { source.find(names) } } } }
+                        val r = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { runSuspendCatching { findFlight.get("$prefix${manga.id}") { tracked(source.id, LOOKUP_TIMEOUT_MS) { source.find(names) } } } }
                         if (r == null || r.isFailure) threw.set(true)
                         val m = r?.getOrNull()
                         if (r != null && r.isSuccess) {
@@ -344,7 +350,7 @@ class MangaRepository(
     }
 
     private suspend fun loadChapters(id: String): List<MangaChapter> {
-        return sources.forId(id)?.let { s -> tracked(s.id) { s.chapters(id) } }.orEmpty()
+        return sources.forId(id)?.let { s -> tracked(s.id, PRIMARY_CHAPTERS_TIMEOUT_MS) { s.chapters(id) } }.orEmpty()
     }
 
     /** Release feed (best-effort). Comix removed; returns cached/empty if unavailable. */
@@ -369,11 +375,29 @@ class MangaRepository(
         .filter { mature() || !isMatureAnimeGenre(it) }
         .map { name -> MangaTag(id = name, name = name, group = "genre") }
 
-    /** Runs a source call and reports success or failure; cancellation is rethrown and not reported. */
-    private suspend fun <T> tracked(sourceId: String, block: suspend () -> T): T {
-        val r = runSuspendCatching { block() }
-        runSuspendCatching { onOutcome(sourceId, r.isSuccess) }
+    /**
+     * Runs a source call and reports its outcome in [scope], off the caller's path (see [sourceOutcome]). A call longer than
+     * [timeoutMs] is cut and counts as a failure; the caller sees an IOException unless it was cancelled from outside.
+     */
+    private suspend fun <T> tracked(sourceId: String, timeoutMs: Long? = null, block: suspend () -> T): T {
+        val r = try {
+            Result.success(if (timeoutMs == null) block() else withTimeout(timeoutMs) { block() })
+        } catch (e: TimeoutCancellationException) {
+            report(sourceId, Result.failure<T>(e))
+            if (!currentCoroutineContext().isActive) throw e
+            throw java.io.IOException("Source timed out", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Result.failure(e)
+        }
+        report(sourceId, r)
         return r.getOrThrow()
+    }
+
+    private fun report(sourceId: String, r: Result<*>) {
+        val ok = sourceOutcome(r, isOnline()) ?: return
+        scope.launch { runSuspendCatching { onOutcome(sourceId, ok) } }
     }
 
     private companion object {
@@ -387,5 +411,19 @@ class MangaRepository(
         /** Cloudflare sometimes stalls Rawkuma; never hold the other sources' results for it. */
         const val RAWKUMA_TIMEOUT_MS = 12_000L
         const val RELEASES_TTL_MS = 30 * 60_000L
+    }
+}
+
+/**
+ * What one source call says about the source: true worked, false broke, null says nothing. Offline or an unresolvable host
+ * is the phone, not the source; an empty chapter or page list means the parser broke; a search with no hit is neutral.
+ */
+internal fun sourceOutcome(r: Result<Any?>, online: Boolean): Boolean? {
+    r.exceptionOrNull()?.let { return if (!online || it is java.net.UnknownHostException) null else false }
+    val v = r.getOrNull()
+    return when {
+        v == null -> null
+        v is Collection<*> && v.isEmpty() -> false
+        else -> true
     }
 }

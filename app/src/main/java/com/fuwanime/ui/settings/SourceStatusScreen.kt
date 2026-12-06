@@ -34,6 +34,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fuwanime.R
 import com.fuwanime.data.LibraryRepository
+import com.fuwanime.data.local.SettingsStore
 import com.fuwanime.data.manga.MangaSources
 import com.fuwanime.data.manga.SourceState
 import com.fuwanime.data.manga.SourceStatusRow
@@ -43,13 +44,19 @@ import com.fuwanime.util.fuwaViewModel
 import kotlinx.coroutines.launch
 
 /** Reads the local source_stats table once; nothing here touches the network. */
-class SourceStatusViewModel(private val library: LibraryRepository, private val sources: MangaSources) : ViewModel() {
-    var rows by mutableStateOf<List<SourceStatusRow>>(emptyList())
+class SourceStatusViewModel(private val library: LibraryRepository, private val settings: SettingsStore, private val sources: MangaSources) : ViewModel() {
+    private val ids = sources.all.map { it.id }
+
+    /** Registry rows at once (as "not used yet"), replaced by the real ones when the reads finish; see [loading]. */
+    var rows by mutableStateOf(sourceStatusRows(ids, emptyList(), emptyMap(), 0, sources::isEnabled))
+        private set
+    var loading by mutableStateOf(true)
         private set
 
     init {
         viewModelScope.launch {
-            rows = sourceStatusRows(sources.all.map { it.id }, library.sourceStats(), sources::isEnabled)
+            rows = sourceStatusRows(ids, library.sourceStats(), settings.sourceLastOutcomes(), System.currentTimeMillis(), sources::isEnabled)
+            loading = false
         }
     }
 }
@@ -57,7 +64,7 @@ class SourceStatusViewModel(private val library: LibraryRepository, private val 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourceStatusRoute(onBack: () -> Unit) {
-    val vm: SourceStatusViewModel = fuwaViewModel { c, _ -> SourceStatusViewModel(c.libraryRepository, c.mangaSources) }
+    val vm: SourceStatusViewModel = fuwaViewModel { c, _ -> SourceStatusViewModel(c.libraryRepository, c.settingsStore, c.mangaSources) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -76,7 +83,7 @@ fun SourceStatusRoute(onBack: () -> Unit) {
             contentPadding = PaddingValues(top = padding.calculateTopPadding(), bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            items(vm.rows, key = { it.id }) { SourceRow(it) }
+            items(vm.rows, key = { it.id }) { SourceRow(it, vm.loading) }
             item {
                 Text(
                     stringResource(R.string.source_status_note),
@@ -90,7 +97,7 @@ fun SourceStatusRoute(onBack: () -> Unit) {
 }
 
 @Composable
-private fun SourceRow(row: SourceStatusRow) {
+private fun SourceRow(row: SourceStatusRow, loading: Boolean) {
     val (label, bg, fg) = when (row.state) {
         SourceState.OK -> Triple(R.string.source_status_ok, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         SourceState.FAILED -> Triple(R.string.source_status_failed, MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
@@ -109,7 +116,7 @@ private fun SourceRow(row: SourceStatusRow) {
         } else null,
         trailingContent = {
             Surface(color = bg, contentColor = fg, shape = RoundedCornerShape(50)) {
-                Text(stringResource(label), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                Text(if (loading) "…" else stringResource(label), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
             }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

@@ -1,6 +1,6 @@
 <resources>
     <string name="source_status_title">Source status</string>
-    <string name="source_status_desc">How each manga source has been doing, kept on this device</string>
+    <string name="source_status_desc">How each manga source has been doing</string>
     <string name="source_status_ok">OK</string>
     <string name="source_status_failed">Failing</string>
     <string name="source_status_disabled">Disabled by developer</string>
