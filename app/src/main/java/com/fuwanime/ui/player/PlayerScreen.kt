@@ -449,6 +449,7 @@ fun PlayerRoute(
             // Only once the loaded item is this episode's source does the duration belong to it.
             if (segmentSourceReady(playback.firstFrame, player.currentMediaItem?.localConfiguration?.uri?.toString(), state.source?.url)) {
                 vm.onDurationKnown(state.episode.id, playback.duration)
+                vm.onProgressTick(playback.position, playback.duration)
             }
             delay(250)
         }

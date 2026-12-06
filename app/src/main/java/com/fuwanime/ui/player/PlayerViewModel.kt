@@ -22,6 +22,7 @@ import com.fuwanime.data.reliabilityKey
 import com.fuwanime.data.smartOrder
 import com.fuwanime.data.AnimeRepository
 import com.fuwanime.data.Episode
+import com.fuwanime.data.EpisodeStream
 import com.fuwanime.data.LibraryRepository
 import com.fuwanime.data.OpMark
 import com.fuwanime.data.nextLowerThan
@@ -201,6 +202,23 @@ class PlayerViewModel(
         }
     }
 
+    private var prefetched: PreResolved<EpisodeStream>? = null
+    private var prefetchKey: String? = null
+
+    /** Resolves the next episode's stream near the end so "next" starts without the serial lookup. Never touches state. */
+    fun onProgressTick(positionMs: Long, durationMs: Long) {
+        val s = _state.value
+        val next = s.next ?: return
+        val now = System.currentTimeMillis()
+        // A stale result frees the key again; a failed or running one keeps it, so there is no retry storm.
+        val doneFor = prefetchKey?.takeIf { prefetched?.fresh(now, it) != false }
+        if (!shouldPreResolve(positionMs, durationMs, next.id, doneFor, s.offline)) return
+        prefetchKey = next.id
+        viewModelScope.launch {
+            repo.stream(next.id).onSuccess { prefetched = PreResolved(next.id, it, System.currentTimeMillis()) }
+        }
+    }
+
     fun play(episode: Episode) {
         loadJob?.cancel()
         failedUrls.clear()
@@ -213,7 +231,9 @@ class PlayerViewModel(
         loadJob = viewModelScope.launch {
             val resumeAt = library.savedPosition(episode.id)
             if (playOffline(episode, resumeAt)) return@launch
-            var stream = repo.stream(episode.id).getOrElse { e ->
+            val pre = prefetched?.takeIf { it.fresh(System.currentTimeMillis(), episode.id) }?.value
+            prefetched = null
+            var stream = pre ?: repo.stream(episode.id).getOrElse { e ->
                 _state.update { it.copy(loading = false, error = e.friendlyText()) }
                 return@launch
             }

@@ -1,6 +1,7 @@
 package com.fuwanime.data
 
 import com.fuwanime.R
+import com.fuwanime.ui.player.firstSuccess
 import com.fuwanime.util.UiText
 import com.fuwanime.util.UiTextException
 import androidx.annotation.StringRes
@@ -32,6 +33,9 @@ enum class SortOrder(val apiValue: String, @StringRes val label: Int) {
  * (e.g. a poster tapped on Home) while the full payload loads.
  */
 /** [cachedApi] answers from the disk cache only (see ForceCache); it backs the cache-first read on Beranda. */
+/** Overall cap for the fallback lookup so a dead mirror cannot hold the player spinner. */
+private const val ALTERNATE_TIMEOUT_MS = 12_000L
+
 class AnimeRepository(
     private val api: AnimeApiService,
     private val cachedApi: AnimeApiService = api,
@@ -310,24 +314,25 @@ class AnimeRepository(
         val key = titleKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
         if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
-        val matches: List<Pair<String, List<Anime>>> = listOfNotNull(
-            kuramanime?.takeIf { enabled("kr") }?.let { kr -> "kr" to runCatching { kr.search(title) }.getOrDefault(emptyList()) },
-            animekompi?.takeIf { enabled("ak") }?.let { ak -> "ak" to runCatching { ak.search(title) }.getOrDefault(emptyList()) },
-        )
-        for ((source, candidates) in matches) {
-            for (candidate in candidates.filter { titleKey(it.title) == key }) {
-                val episodes = when (source) {
-                    "kr" -> runCatching { kuramanime?.episodes(candidate.id).orEmpty() }.getOrDefault(emptyList())
-                    else -> runCatching { animekompi?.episodes(candidate.id).orEmpty() }.getOrDefault(emptyList())
-                }
-                val episode = episodes.firstOrNull { episodeKey(it.number) == number } ?: continue
-                val stream = when (source) {
-                    "kr" -> runCatching { kuramanime?.stream(episode.id) }.getOrNull()
-                    else -> runCatching { animekompi?.stream(episode.id) }.getOrNull()
-                }
-                if (stream != null && stream.sources.isNotEmpty()) return@io stream
+        // One branch per catalogue, run in parallel: the first valid stream wins (kr before ak on a tie).
+        suspend fun branch(
+            search: suspend (String) -> List<Anime>,
+            episodes: suspend (String) -> List<Episode>,
+            stream: suspend (String) -> EpisodeStream?,
+        ): EpisodeStream? {
+            for (candidate in runCatching { search(title) }.getOrDefault(emptyList()).filter { titleKey(it.title) == key }) {
+                val episode = runCatching { episodes(candidate.id) }.getOrDefault(emptyList())
+                    .firstOrNull { episodeKey(it.number) == number } ?: continue
+                val s = runCatching { stream(episode.id) }.getOrNull()
+                if (s != null && s.sources.isNotEmpty()) return s
             }
+            return null
         }
+        val branches = listOfNotNull<suspend () -> EpisodeStream?>(
+            kuramanime?.takeIf { enabled("kr") }?.let { kr -> { branch(kr::search, kr::episodes, kr::stream) } },
+            animekompi?.takeIf { enabled("ak") }?.let { ak -> { branch(ak::search, ak::episodes, ak::stream) } },
+        )
+        firstSuccess(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
         throw IOException("No alternate source")
     }
 

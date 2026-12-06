@@ -1,0 +1,67 @@
+package com.fuwanime.ui.player
+
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NextPrefetchTest {
+    private val dur = 24 * 60_000L
+    private fun should(pos: Long, d: Long = dur, next: String? = "n", done: String? = null, off: Boolean = false) =
+        shouldPreResolve(pos, d, next, done, off)
+
+    @Test fun noNextOfflineDoneOrUnknownDuration() {
+        assertFalse(should(dur - 1_000, next = null))
+        assertFalse(should(dur - 1_000, off = true))
+        assertFalse(should(dur - 1_000, done = "n"))
+        assertFalse(should(100, d = 0))
+    }
+
+    @Test fun ninetySecondWindow() {
+        assertFalse(should(dur - 91_000))
+        assertTrue(should(dur - 89_000))
+    }
+
+    @Test fun shortEpisodeUsesProgressOnly() {
+        val d = 2 * 60_000L
+        assertFalse(should(d * 80 / 100, d = d))
+        assertTrue(should(d * 86 / 100, d = d))
+    }
+
+    @Test fun ttlWithFakeClock() {
+        val p = PreResolved("n", "x", atMs = 1_000)
+        assertTrue(p.fresh(1_000 + PRERESOLVE_TTL_MS - 1, "n"))
+        assertFalse(p.fresh(1_000 + PRERESOLVE_TTL_MS, "n"))
+        assertFalse(p.fresh(1_000, "other"))
+    }
+
+    @Test fun fasterBranchWinsAndLoserIsCancelled() = runTest {
+        var loserFinished = false
+        val r = firstSuccess<String>(
+            12_000,
+            { delay(5_000); loserFinished = true; "slow" },
+            { delay(1_000); "fast" },
+        )
+        assertEquals("fast", r)
+        assertEquals(1_000, currentTime)
+        assertFalse(loserFinished)
+    }
+
+    @Test fun tieGoesToEarlierBranch() = runTest {
+        assertEquals("kr", firstSuccess<String>(12_000, { delay(10); "kr" }, { delay(10); "ak" }))
+    }
+
+    @Test fun failedOrNullBranchIsSkipped() = runTest {
+        assertEquals("ok", firstSuccess<String>(12_000, { error("boom") }, { delay(100); null }, { delay(500); "ok" }))
+        assertNull(firstSuccess<String>(12_000, { null }, { error("x") }))
+    }
+
+    @Test fun timeoutReturnsNull() = runTest {
+        assertNull(firstSuccess<String>(12_000, { delay(20_000); "late" }))
+        assertEquals(12_000, currentTime)
+    }
+}
