@@ -883,68 +883,37 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 }
 
                 AnimatedVisibility(controls.visible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.TopCenter)) {
-                    Row(
-                        Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.75f)).statusBarsPadding().padding(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { touch(); onBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mine_back), tint = Color.White) }
-                        Column(Modifier.weight(1f)) {
-                            Text(state.manga?.title.orEmpty(), color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Row(
-                                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClickLabel = stringResource(R.string.manga_reader_pick)) { touch(); pickerOpen = true }.padding(vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                val translationSuffix = when {
-                                    translation.running && translation.total > 0 -> " · ID ${translation.done}/${translation.total}"
-                                    showingTranslated -> " · ID"
-                                    else -> ""
-                                }
-                                Text(label + translationSuffix, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                                Icon(Icons.Rounded.ArrowDropDown, null, tint = Color.White)
-                            }
-                        }
-                        IconButton(onClick = { touch(); previous?.let { vm.open(it.id) } }, enabled = previous != null) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.manga_reader_prev), tint = if (previous != null) Color.White else Color.White.copy(alpha = 0.3f))
-                        }
-                        IconButton(onClick = { touch(); next?.let { vm.open(it.id) } }, enabled = next != null) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.manga_reader_next), tint = if (next != null) Color.White else Color.White.copy(alpha = 0.3f))
-                        }
-                        if (translationAvailable) {
-                            IconButton(onClick = { if (showingTranslated) vm.showOriginal() else vm.translateCurrentChapter() }, enabled = !translation.running) {
-                                Icon(Icons.Rounded.Translate, stringResource(R.string.manga_reader_translate), tint = if (showingTranslated) MaterialTheme.colorScheme.primary else Color.White)
-                            }
-                        }
-                        IconButton(onClick = { touch(); settingsOpen = true }) { Icon(Icons.Rounded.Settings, stringResource(R.string.ux_reader_settings), tint = Color.White) }
+                    val translationSuffix = when {
+                        translation.running && translation.total > 0 -> " · ID ${translation.done}/${translation.total}"
+                        showingTranslated -> " · ID"
+                        else -> ""
                     }
+                    ReaderInfoPill(
+                        title = state.manga?.title.orEmpty(),
+                        chapterInfo = label + translationSuffix + " · " + stringResource(R.string.manga_reader_page, currentPage + 1, pages.size),
+                        onBack = { touch(); onBack() },
+                        onPick = { touch(); pickerOpen = true },
+                        translateTint = if (translationAvailable) (if (showingTranslated) MaterialTheme.colorScheme.primary else Color.White) else null,
+                        translateEnabled = !translation.running,
+                        onTranslate = { touch(); if (showingTranslated) vm.showOriginal() else vm.translateCurrentChapter() },
+                        modifier = Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
                 }
                 if (pickerOpen) ChapterPicker(readable, chapter.id, onPick = { pickerOpen = false; if (it != chapter.id) vm.open(it) }, onDismiss = { pickerOpen = false })
                 AnimatedVisibility(controls.visible, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.align(Alignment.BottomCenter)) {
-                    Column(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = 0.75f)).navigationBarsPadding().padding(4.dp)) {
-                        if (translationAvailable && !showingTranslated && !translation.running) {
-                            TextButton(onClick = { vm.translateCurrentChapter() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                                Icon(Icons.Rounded.Translate, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                                Text(stringResource(R.string.manga_reader_translate_chapter), color = Color.White, modifier = Modifier.padding(start = 6.dp))
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { touch(); previous?.let { vm.open(it.id) } }, enabled = previous != null) {
-                                Icon(Icons.Rounded.SkipPrevious, stringResource(R.string.manga_reader_prev), tint = if (previous != null) Color.White else Color.White.copy(alpha = 0.3f))
-                            }
-                            Text(stringResource(R.string.manga_reader_page, currentPage + 1, pages.size), color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                            IconButton(onClick = { touch(); next?.let { vm.open(it.id) } }, enabled = next != null) {
-                                Icon(Icons.Rounded.SkipNext, stringResource(R.string.manga_reader_next), tint = if (next != null) Color.White else Color.White.copy(alpha = 0.3f))
-                            }
-                        }
-                        if (pages.size > 1) {
-                            Slider(
-                                value = currentPage.toFloat(),
-                                onValueChange = { page -> scope.launch { if (readerMode == ReaderMode.WEBTOON) listState.scrollToItem(page.toInt() + 1) else pagerState.scrollToPage(page.toInt()) } },
-                                valueRange = 0f..(pages.size - 1).toFloat(),
-                                steps = (pages.size - 2).coerceAtLeast(0),
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                        }
-                    }
+                    ReaderToolbar(
+                        page = currentPage,
+                        pageCount = pages.size,
+                        reversed = sliderReversed(readerMode),
+                        hasPrev = previous != null,
+                        hasNext = next != null,
+                        onPage = { page -> scope.launch { if (readerMode == ReaderMode.WEBTOON) listState.scrollToItem(page + 1) else pagerState.scrollToPage(page) } },
+                        onInteract = ::touch,
+                        onPrev = { touch(); previous?.let { vm.open(it.id) } },
+                        onNext = { touch(); next?.let { vm.open(it.id) } },
+                        onSettings = { touch(); settingsOpen = true },
+                        modifier = Modifier.navigationBarsPadding().padding(bottom = 16.dp),
+                    )
                 }
                 if (settingsOpen) ReaderSettingsSheet(
                     selected = readerMode, onSelect = vm::setReaderMode,
