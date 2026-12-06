@@ -344,6 +344,7 @@ class MangaReaderViewModel(
     }
 
     fun saveProgress(chapterId: String, page: Int, pageCount: Int, chapterLabel: String) {
+        if (!_state.value.detailsLoaded()) return
         val manga = _state.value.manga ?: return
         val chapter = _state.value.run { chapter?.takeIf { it.id == chapterId } ?: readerChapter(chapters, chapterId, chapterLabel) }
         appScope.launch {
@@ -604,8 +605,9 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 DisposableEffect(Unit) { onDispose { vm.saveProgress(chapter.id, latestPage, pages.size, latestLabel) } }
 
                 // Auto-translate on chapter open when enabled
-                LaunchedEffect(chapter.id, translationAvailable, translationEnabled) {
-                    if (translationAvailable && translationEnabled && !showingTranslated && !translation.running) {
+                val detailsLoaded = state.detailsLoaded()
+                LaunchedEffect(chapter.id, translationAvailable, translationEnabled, detailsLoaded) {
+                    if (detailsLoaded && translationAvailable && translationEnabled && !showingTranslated && !translation.running) {
                         vm.translateCurrentChapter()
                     }
                 }
