@@ -8,6 +8,9 @@ import com.fuwanime.data.notify.newestAbove
 import com.fuwanime.data.notify.nextBaseline
 import com.fuwanime.data.notify.newChaptersSince
 import com.fuwanime.data.notify.rotateCandidates
+import com.fuwanime.data.notify.shouldCheckFavourite
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -55,5 +58,11 @@ class MangaUpdateRulesTest {
         assertEquals(10.0, nextBaseline(10.0, 8.0), 0.0)
         assertEquals(12.0, nextBaseline(10.0, 12.0), 0.0)
         assertEquals(8.0, nextBaseline(null, 8.0), 0.0)
+    }
+
+    @Test fun favouriteIsOnlyCheckedWhenSomethingUsesIt() {
+        assertFalse(shouldCheckFavourite(notifyEnabled = false, autoDownload = false))
+        assertTrue(shouldCheckFavourite(notifyEnabled = true, autoDownload = false))
+        assertTrue(shouldCheckFavourite(notifyEnabled = false, autoDownload = true))
     }
 }

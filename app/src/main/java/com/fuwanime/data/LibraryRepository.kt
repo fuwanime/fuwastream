@@ -10,6 +10,7 @@ import com.fuwanime.data.backup.newBorders
 import com.fuwanime.data.backup.newCounted
 import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.CountedEntity
+import com.fuwanime.data.local.LibraryUpdateEntity
 import com.fuwanime.data.local.NovelProgressEntity
 import com.fuwanime.data.local.ProfileEntity
 import com.fuwanime.data.local.QuestEntity
@@ -46,6 +47,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
     private val daily = db.watchDailyDao()
     private val links = db.animeLinkDao()
     private val mangaFavorites = db.mangaFavoriteDao()
+    private val updateDao = db.libraryUpdateDao()
     private val mangaHistory = db.mangaHistoryDao()
     private val preferences = db.contentPreferenceDao()
     private val profile = db.profileDao()
@@ -241,6 +243,21 @@ class LibraryRepository(private val db: FuwaDatabase) {
 
     suspend fun deleteBookmark(id: Long) = bookmarks.delete(id)
 
+    /** The Updates feed, newest first, and how many rows the user has not seen yet. */
+    val updates: Flow<List<LibraryUpdateEntity>> = updateDao.observeAll()
+    val unseenUpdateCount: Flow<Int> = updateDao.observeUnseenCount()
+
+    /** Adds feed rows (a row found again keeps its seen flag) and keeps only the newest [keep]. */
+    suspend fun recordUpdates(rows: List<LibraryUpdateEntity>, keep: Int = 200) {
+        if (rows.isEmpty()) return
+        updateDao.insertAll(rows)
+        updateDao.trim(keep)
+    }
+
+    suspend fun markUpdatesSeen() = updateDao.markAllSeen()
+
+    suspend fun clearUpdates() = updateDao.clear()
+
     /** Deletes every locally stored personal row; used by "Hapus semua data". */
     suspend fun clearAll() = db.withTransaction {
         favorites.clear()
@@ -257,6 +274,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
         db.savedSearchFilterDao().clear()
         db.mangaCacheDao().clearLinks()
         db.mangaCacheDao().clearChapters()
+        updateDao.clear()
         bookmarks.clear()
         profile.clearProfile()
         profile.clearQuests()

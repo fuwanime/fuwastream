@@ -76,7 +76,7 @@ class MangaCacheMigrationTest {
         db.mangaCacheDao().putLink(MangaSourceLinkEntity("sh:a", "km:", null, 1))
         db.mangaCacheDao().putChapters(MangaChapterCacheEntity("km:x", "[]", 2))
         assertNotNull(db.mangaCacheDao().link("sh:a", "km:"))
-        assertEquals(16, db.openHelper.writableDatabase.version)
+        assertEquals(17, db.openHelper.writableDatabase.version)
         db.close()
         context.deleteDatabase(name)
         Unit // JUnit needs a void test method
