@@ -110,6 +110,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -152,6 +153,7 @@ class SettingsViewModel(
     private val downloads: DownloadRepository,
     private val mangaDownloads: MangaDownloadRepository,
     val backup: BackupRepository,
+    val webDav: com.fuwanime.data.backup.WebDavSync,
     private val refreshHomeSurfaces: () -> Unit = {},
     private val cancelJobs: suspend () -> Unit = {},
     private val wipeLocalState: suspend () -> Unit = {},
@@ -184,7 +186,7 @@ class SettingsViewModel(
 @Composable
 fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfile: () -> Unit, onOpenSourceStatus: () -> Unit = {}, onOpenStorage: () -> Unit = {}, onQrSend: () -> Unit = {}, onQrReceive: () -> Unit = {}) {
     val vm: SettingsViewModel = fuwaViewModel { c, _ ->
-        SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c::refreshHomeSurfaces, c::cancelDataJobs, c::wipeLocalState)
+        SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c.webDavSync, c::refreshHomeSurfaces, c::cancelDataJobs, c::wipeLocalState)
     }
     val s by vm.settings.collectAsStateWithLifecycle()
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -276,6 +278,11 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
         if (!granted) say(res.getString(R.string.mine_backup_folder_unusable))
         else scope.launch { vm.store.setDownloadFolder(uri.toString()) }
     }
+    var showWebDav by remember { mutableStateOf(false) }
+    var webDavCfg by remember { mutableStateOf(com.fuwanime.data.backup.WebDavConfig()) }
+    val reloadWebDav = { scope.launch { webDavCfg = withContext(Dispatchers.IO) { vm.webDav.store.load() } }; Unit }
+    LaunchedEffect(Unit) { reloadWebDav() }
+    if (showWebDav) WebDavDialog(vm.webDav, onDismiss = { showWebDav = false }, onChanged = { reloadWebDav() }, say = say)
     var chooseLocation by remember { mutableStateOf(false) }
     if (chooseLocation) {
         AlertDialog(
@@ -589,6 +596,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                     }
                 }
                 item { ActionRow(Icons.Rounded.Restore, stringResource(R.string.mine_restore_file), stringResource(R.string.mine_restore_file_desc), restore) }
+                item { ActionRow(Icons.Rounded.Autorenew, stringResource(R.string.webdav_title), webDavStatusLabel(context, webDavCfg)) { showWebDav = true } }
                 item { ActionRow(Icons.Rounded.QrCode2, stringResource(R.string.mine_qr_send), stringResource(R.string.mine_qr_send_desc), onQrSend) }
                 item { ActionRow(Icons.Rounded.QrCodeScanner, stringResource(R.string.mine_qr_receive), stringResource(R.string.mine_qr_receive_desc), onQrReceive) }
             }

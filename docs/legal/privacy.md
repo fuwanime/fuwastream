@@ -57,6 +57,8 @@ GitHub melihat alamat IP dan User-Agent-mu seperti situs lain. Daftar itu bisa m
 sumber; situs pengganti menerima data yang sama seperti yang diterima sumber itu biasanya (alamat IP,
 User-Agent, Referer, dan judul atau kata kunci yang kamu cari).
 
+**Sinkronisasi WebDAV bersifat opsional dan nonaktif secara bawaan.** Jika kamu mengisi alamat server WebDAV sendiri (wajib https), aplikasi mengirim dan mengambil file cadangan (favorit, riwayat tonton, progres) ke server itu dengan nama pengguna dan kata sandi yang kamu isi. Server tersebut milikmu, bukan milik kami, dan file-nya tidak dienkripsi di sisi aplikasi. Kredensial disimpan di file privat yang tidak ikut cadangan dan dihapus oleh "Hapus semua data" (file di server tidak ikut terhapus). Penghapusan item tidak ikut tersinkron.
+
 **Terjemahan manga memakai layanan cloud, bukan di perangkat.** Saat pengguna menerjemahkan chapter,
 gambar halaman manga diunggah ke server MangaTranslate dan hasilnya diunduh kembali. Agar bisa memakai
 layanan itu, aplikasi membuat akun MangaTranslate sendiri secara otomatis dengan kotak masuk email

@@ -16,6 +16,9 @@ import com.fuwanime.data.manga.SH_API_HOST
 import com.fuwanime.data.remote.RemoteSourcesStore
 import kotlinx.coroutines.flow.first
 import com.fuwanime.data.backup.BackupWorker
+import com.fuwanime.data.backup.WebDavSync
+import com.fuwanime.data.backup.WebDavStore
+import com.fuwanime.data.backup.WebDavSyncWorker
 import com.fuwanime.data.backup.BackupRepository
 import android.app.Application
 import coil3.ImageLoader
@@ -68,6 +71,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.fuwanime.widget.HomeSurfaces
 import okhttp3.Cache
 import okhttp3.OkHttpClient
@@ -250,6 +254,11 @@ class AppContainer(private val app: Application) {
 
     /** Daily backup file in a folder the user picked; survives an uninstall. */
     val backupRepository by lazy { BackupRepository(app, libraryRepository, settingsStore) }
+    /** Own client: no catalogue headers, generous read timeout for the whole backup file, never follows redirects (the password must not leave the host). */
+    val webDavSync by lazy {
+        val http = metaHttpClient.newBuilder().followRedirects(false).followSslRedirects(false).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
+        WebDavSync(WebDavStore(app.filesDir.resolve("webdav_auth.json")), backupRepository, libraryRepository, http)
+    }
 }
 
 class FuwaApp : Application(), SingletonImageLoader.Factory {
@@ -273,6 +282,7 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
         container.appScope.launch {
             val backup = container.settingsStore.backup.first()
             if (backup.treeUri != null && backup.auto) BackupWorker.schedule(this@FuwaApp)
+            if (withContext(Dispatchers.IO) { container.webDavSync.store.load().periodic }) WebDavSyncWorker.schedule(this@FuwaApp)
         }
     }
 

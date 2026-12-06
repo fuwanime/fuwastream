@@ -1,0 +1,28 @@
+<resources>
+    <string name="webdav_title">Segerak WebDAV</string>
+    <string name="webdav_off">Mati</string>
+    <string name="webdav_never">Belum pernah disegerakkan</string>
+    <string name="webdav_last">Terakhir segerak: %1$s</string>
+    <string name="webdav_status">Status: %1$s</string>
+    <string name="webdav_disclosure">Pilihan. Sandaran (kegemaran, sejarah, kemajuan) dihantar ke pelayan WebDAV anda sendiri melalui https, tanpa penyulitan tambahan oleh aplikasi. Item yang dipadam pada satu telefon boleh muncul semula dari telefon lain (pemadaman tidak disegerakkan). Kata laluan disimpan dalam fail peribadi yang tidak termasuk dalam sandaran dan dipadam oleh \"Padam semua data\"; fail di pelayan kekal.</string>
+    <string name="webdav_url">Alamat pelayan (https)</string>
+    <string name="webdav_user">Nama pengguna</string>
+    <string name="webdav_password">Kata laluan aplikasi</string>
+    <string name="webdav_folder">Folder</string>
+    <string name="webdav_sync_settings">Segerakkan tetapan juga</string>
+    <string name="webdav_periodic">Segerak automatik setiap 12 jam (Wi-Fi sahaja)</string>
+    <string name="webdav_test">Uji sambungan</string>
+    <string name="webdav_sync_now">Segerak sekarang</string>
+    <string name="webdav_test_ok">Sambungan berjaya</string>
+    <string name="webdav_sync_ok">Segerak selesai</string>
+    <string name="webdav_err_https">Alamat mesti bermula dengan https://</string>
+    <string name="webdav_err_auth">Nama pengguna atau kata laluan salah</string>
+    <string name="webdav_err_forbidden">Pelayan menolak akses</string>
+    <string name="webdav_err_notfound">Alamat atau folder tidak ditemui</string>
+    <string name="webdav_err_conflict">Fail berubah pada peranti lain; cuba lagi</string>
+    <string name="webdav_err_redirect">Pelayan mengalihkan ke alamat lain; guna alamat akhir</string>
+    <string name="webdav_err_toolarge">Sandaran di pelayan terlalu besar</string>
+    <string name="webdav_err_corrupt">Fail di pelayan bukan sandaran yang sah</string>
+    <string name="webdav_err_toonew">Fail di pelayan dibuat oleh versi aplikasi yang lebih baharu</string>
+    <string name="webdav_err_other">Gagal: %1$s</string>
+</resources>
