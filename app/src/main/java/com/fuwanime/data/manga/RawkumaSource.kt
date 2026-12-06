@@ -22,16 +22,18 @@ class RawkumaSource(
     private val client: OkHttpClient,
     /** "Konten dewasa" setting: while off, Rawkuma's own listing hides explicit genres. */
     private val mature: suspend () -> Boolean = { true },
+    /** Validated replacement host from the remote sources file, or null for the compiled one. */
+    private val remoteHost: () -> String? = { null },
 ) : MangaSource {
     override val id = "rk"
     override val hosts = listOf("rawkuma.net", "rawkuma.com")
-    override val dohHosts get() = hosts
+    override val dohHosts get() = hosts + listOfNotNull(remoteHost())
 
     /** Raw Japanese manga: never offered for Manhwa/Manhua (unknown type still passes). */
     override fun accepts(manga: Manga) =
         manga.type == null || (!manga.type.equals("Manhwa", ignoreCase = true) && !manga.type.equals("Manhua", ignoreCase = true))
 
-    private val base = "https://rawkuma.net"
+    private val base get() = "https://${remoteHost() ?: "rawkuma.net"}"
     private val moshi = com.squareup.moshi.Moshi.Builder().build()
     private val mapAdapter = moshi.adapter(Map::class.java)
 
@@ -126,7 +128,7 @@ class RawkumaSource(
 
     internal fun parseList(html: String): List<Manga> {
         val out = LinkedHashMap<String, Manga>()
-        val titleRe = Regex("""(?s)<a[^>]+href="https://rawkuma\.net/manga/([^"/]+)/"[^>]*>\s*<h1[^>]*>(.*?)</h1>""")
+        val titleRe = Regex("""(?s)<a[^>]+href="${Regex.escape(base)}/manga/([^"/]+)/"[^>]*>\s*<h1[^>]*>(.*?)</h1>""")
         for (m in titleRe.findAll(html)) {
             val slug = m.groupValues[1]
             val title = htmlLine(m.groupValues[2])
@@ -151,7 +153,7 @@ class RawkumaSource(
 
     internal fun parseSearch(html: String): List<Manga> {
         val out = LinkedHashMap<String, Manga>()
-        val linkRe = Regex("""(?s)<a[^>]+href="https://rawkuma\.net/manga/([^"/]+)/"[^>]*>(.*?)</a>""")
+        val linkRe = Regex("""(?s)<a[^>]+href="${Regex.escape(base)}/manga/([^"/]+)/"[^>]*>(.*?)</a>""")
         for (m in linkRe.findAll(html)) {
             val slug = m.groupValues[1]
             if (slug in setOf("manga", "genre", "library")) continue
@@ -227,7 +229,7 @@ class RawkumaSource(
         for ((i, m) in starts.withIndex()) {
             val end = starts.getOrNull(i + 1)?.range?.first ?: minOf(html.length, m.range.first + 5_000)
             val block = html.substring(m.range.first, end)
-            val href = Regex("""href="(https://rawkuma\.net/manga/[^"/]+/chapter-[^"]+/?)"""")
+            val href = Regex("""href="(${Regex.escape(base)}/manga/[^"/]+/chapter-[^"]+/?)"""")
                 .find(block)?.groupValues?.get(1)?.trim() ?: continue
             val chapterSlug = href.trimEnd('/').substringAfterLast('/')
             val label = Regex("""<span>\s*Chapter\s*([^<]*)</span>""").find(block)?.groupValues?.get(1)?.trim()

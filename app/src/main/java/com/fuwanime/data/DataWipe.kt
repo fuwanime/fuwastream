@@ -24,7 +24,7 @@ import okhttp3.Cache
 
 /** Private files that hold credentials or translated pages; the Coil and API caches are cleared through their own APIs. */
 internal val WIPE_FILES = listOf("mangatranslate_accounts.json", "ismanga_accounts.json")
-internal val WIPE_CACHE_DIRS = listOf("mangatranslate", "ismanga", "cbz", "share", "update", "WebView")
+internal val WIPE_CACHE_DIRS = listOf("mangatranslate", "ismanga", "cbz", "share", "update", "sources", "WebView")
 
 /** Deletes the credential files and cache directories listed above. Never touches the user's own backup or picked folders. */
 fun deleteAppFiles(filesDir: File, cacheDir: File) {

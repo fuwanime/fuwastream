@@ -52,7 +52,8 @@ setiap situs yang dihubungi.
 | CDN gambar | `pstatic.net`, `rawkuma.com` |
 
 Situs sumber konten dapat menyajikan video dan gambar dari server lain yang alamatnya baru diketahui
-saat aplikasi berjalan.
+saat aplikasi berjalan. Daftar sumber manga yang aktif diambil dari GitHub (`raw.githubusercontent.com`)
+tanpa mengirim data pribadi.
 
 **Terjemahan manga memakai layanan cloud, bukan di perangkat.** Saat pengguna menerjemahkan chapter,
 gambar halaman manga diunggah ke server MangaTranslate dan hasilnya diunduh kembali. Agar bisa memakai

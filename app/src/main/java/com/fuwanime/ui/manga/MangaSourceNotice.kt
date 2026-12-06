@@ -27,7 +27,7 @@ import com.fuwanime.R
  * Shown when English manga sources are unreachable while Indonesian sources still work.
  */
 @Composable
-fun MangaSourceNotice(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun MangaSourceNotice(onRetry: (() -> Unit)?, modifier: Modifier = Modifier, message: Int = R.string.manga_source_catalog_down) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -48,17 +48,19 @@ fun MangaSourceNotice(onRetry: () -> Unit, modifier: Modifier = Modifier) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.manga_source_catalog_down),
+                    stringResource(message),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton(
-                    onClick = onRetry,
-                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.manga_source_catalog_retry),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                if (onRetry != null) {
+                    TextButton(
+                        onClick = onRetry,
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.manga_source_catalog_retry),
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }

@@ -38,17 +38,17 @@ class MangaRepository(
     private val appLanguage: () -> String,
     private val now: () -> Long = System::currentTimeMillis,
     /** Indonesian source; ids starting with "sh:" are routed there. */
-    private val shinigami: ShinigamiSource? = null,
+    shinigami: ShinigamiSource? = null,
     /** Indonesian source (large archive of older titles); ids starting with "km:". */
-    private val komiku: KomikuSource? = null,
+    komiku: KomikuSource? = null,
     /** Official source (originals + canvas in id/en); ids starting with "wt:". */
-    private val webtoon: WebtoonSource? = null,
+    webtoon: WebtoonSource? = null,
     /** English source (MangaKakalot/KakaManga network); ids start with "kk:". */
-    private val kakaManga: KakaMangaSource? = null,
+    kakaManga: KakaMangaSource? = null,
     /** English source (MangaPark); ids start with "mp:". */
-    private val mangaPark: MangaParkSource? = null,
+    mangaPark: MangaParkSource? = null,
     /** Raw Japanese manga source; ids start with "rk:". */
-    private val rawkuma: RawkumaSource? = null,
+    rawkuma: RawkumaSource? = null,
     /** Routing and merge registry; defaults to the typed sources above in rank order. */
     private val sources: MangaSources = MangaSources(listOfNotNull(shinigami, komiku, webtoon, kakaManga, mangaPark, rawkuma)),
     /** "Konten dewasa" setting: explicit genres stay out of the genre sheet while it is off. */
@@ -60,6 +60,23 @@ class MangaRepository(
     /** Room-backed source links and chapter lists that survive a restart; null keeps everything in memory. */
     private val store: MangaCacheStore? = null,
 ) {
+    // The typed sources below read as null while the maintainers' kill switch has a source off, so browse and search skip it.
+    private val shinigamiSrc = shinigami
+    private val komikuSrc = komiku
+    private val webtoonSrc = webtoon
+    private val kakaMangaSrc = kakaManga
+    private val mangaParkSrc = mangaPark
+    private val rawkumaSrc = rawkuma
+    private fun <T : MangaSource> T?.ifOn(): T? = this?.takeIf { sources.isEnabled(it.id) }
+    private val shinigami: ShinigamiSource? get() = shinigamiSrc.ifOn()
+    private val komiku: KomikuSource? get() = komikuSrc.ifOn()
+    private val webtoon: WebtoonSource? get() = webtoonSrc.ifOn()
+    private val kakaManga: KakaMangaSource? get() = kakaMangaSrc.ifOn()
+    private val mangaPark: MangaParkSource? get() = mangaParkSrc.ifOn()
+    private val rawkuma: RawkumaSource? get() = rawkumaSrc.ifOn()
+
+    /** False when the maintainers switched the source owning [anyId] off; stored chapters of it still open from disk. */
+    fun isSourceEnabled(anyId: String): Boolean = sources.forId(anyId)?.let { sources.isEnabled(it.id) } ?: true
     private val findFlight = Coalescer<String, Manga?>(scope)
     private val mergedFlight = Coalescer<String, List<MangaChapter>>(scope)
     private val detailFlight = Coalescer<String, Manga>(scope)

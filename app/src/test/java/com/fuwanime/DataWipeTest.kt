@@ -33,7 +33,7 @@ class DataWipeTest {
         val gone = listOf(
             File(files, "mangatranslate_accounts.json"), File(files, "ismanga_accounts.json"),
             File(cache, "mangatranslate/key/p_0000.png"), File(cache, "ismanga/c/p_0000.png"), File(cache, "cbz/c1/001.jpg"),
-            File(cache, "share/rekap.png"), File(cache, "update/fuwastream-update.apk"), File(cache, "WebView/Default/HTTP Cache/index"),
+            File(cache, "share/rekap.png"), File(cache, "update/fuwastream-update.apk"), File(cache, "sources/sources.json"), File(cache, "WebView/Default/HTTP Cache/index"),
         )
         gone.forEach { it.parentFile!!.mkdirs(); it.writeText("x") }
         val kept = File(cache, "unrelated/keep.txt").apply { parentFile!!.mkdirs(); writeText("x") }
