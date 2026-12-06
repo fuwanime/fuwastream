@@ -170,6 +170,24 @@ class AppContainer(private val app: Application) {
             }
             .build()
     }
+    /** Reader pages get their own disk and memory cache so a long chapter cannot evict library covers; no crossfade. Coil has no per-request disk cache, hence a second loader. */
+    val readerImageLoader: ImageLoader by lazy {
+        ImageLoader.Builder(app)
+            .components { add(OkHttpNetworkFetcherFactory(callFactory = { imageHttpClient })) }
+            .memoryCache { MemoryCache.Builder().maxSizePercent(app, 0.15).build() }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(app.cacheDir.resolve("reader_pages").toOkioPath())
+                    .maxSizeBytes(320L * 1024 * 1024)
+                    .build()
+            }
+            .crossfade(false)
+            .build()
+    }
+    fun clearReaderCache() {
+        readerImageLoader.memoryCache?.clear()
+        readerImageLoader.diskCache?.clear()
+    }
     val mangaRepository by lazy {
         MangaRepository(
             appLanguage = { app.resources.configuration.locales[0].language },
