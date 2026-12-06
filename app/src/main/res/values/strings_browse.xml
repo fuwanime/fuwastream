@@ -18,6 +18,8 @@
     <string name="browse_update_install">Update sekarang</string>
     <string name="browse_update_downloading">Mengunduh update…</string>
     <string name="browse_update_failed">Unduhan gagal. Cek koneksi lalu coba lagi.</string>
+    <string name="browse_update_verify_failed">File update tidak cocok dengan rilis resmi, jadi tidak dipasang. Coba lagi nanti.</string>
+    <string name="browse_update_signer_failed">File update tidak ditandatangani oleh kunci FuwaStream yang sama dengan aplikasi ini, jadi tidak dipasang.</string>
     <string name="browse_update_install_hint">Android akan menanyakan konfirmasi pemasangan. Data dan riwayat tetap aman.</string>
     <string name="browse_search">Cari</string>
     <string name="browse_settings">Pengaturan</string>

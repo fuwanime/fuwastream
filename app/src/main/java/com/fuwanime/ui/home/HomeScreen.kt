@@ -579,8 +579,14 @@ private fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewMode
                     else LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
                 else -> {
-                    if (install == HomeViewModel.Install.Failed) {
-                        Text(stringResource(R.string.browse_update_failed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    val failure = when (install) {
+                        HomeViewModel.Install.Failed -> R.string.browse_update_failed
+                        HomeViewModel.Install.DigestMismatch -> R.string.browse_update_verify_failed
+                        HomeViewModel.Install.SignerMismatch -> R.string.browse_update_signer_failed
+                        else -> null
+                    }
+                    if (failure != null) {
+                        Text(stringResource(failure), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                     Button(
                         onClick = onInstall,
