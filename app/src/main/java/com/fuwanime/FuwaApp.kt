@@ -145,7 +145,7 @@ class AppContainer(private val app: Application) {
                 val req = chain.request()
                 chain.proceed(
                     when {
-                        req.url.host == "api.shngm.io" -> req.newBuilder()
+                        req.url.host == "api.shinigami.io" -> req.newBuilder()
                             .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36")
                             .header("Accept", "application/json")
                             .build()

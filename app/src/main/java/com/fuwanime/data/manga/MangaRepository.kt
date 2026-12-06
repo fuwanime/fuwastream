@@ -41,6 +41,7 @@ class MangaRepository(
 ) {
     private val sourceCache = ConcurrentHashMap<String, List<Manga>>()
     private val mergedCache = ConcurrentHashMap<String, List<MangaChapter>>()
+    private val ownChapterCache = ConcurrentHashMap<String, List<MangaChapter>>()
     @Volatile private var releaseCache: Pair<Long, List<MangaRelease>>? = null
 
     /** Hide explicit titles while the 18+ switch is on. */
@@ -211,7 +212,7 @@ class MangaRepository(
         val results = found.mapIndexed { i, m ->
             async {
                 runCatching {
-                    if (i == 0) withTimeoutOrNull(PRIMARY_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }
+                    if (i == 0) ownChapterCache[m.id] ?: withTimeoutOrNull(PRIMARY_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }
                         ?: throw java.io.IOException("Chapters unavailable")
                     else withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty()
                 }
@@ -238,7 +239,18 @@ class MangaRepository(
     fun clearMerged(mangaId: String) {
         sourceCache.remove(mangaId)
         mergedCache.remove(mangaId)
+        ownChapterCache.remove(mangaId)
     }
+
+    /** The merged list when it is already known, so a reopened title shows at once. */
+    fun cachedMerged(mangaId: String): List<MangaChapter>? = mergedCache[mangaId]
+
+    /**
+     * The opened title's own chapters, shown while the other sources are still being searched;
+     * [mergedChapters] reuses them instead of asking that source twice.
+     */
+    suspend fun ownChapters(id: String): List<MangaChapter> =
+        withTimeoutOrNull(PRIMARY_CHAPTERS_TIMEOUT_MS) { chapters(id) }.orEmpty().also { if (it.isNotEmpty()) ownChapterCache[id] = it }
 
     private suspend fun findAlternatives(names: List<String>, includeRaw: Boolean = true): List<Manga> = coroutineScope {
         val lookups = buildList<suspend () -> Manga?> {

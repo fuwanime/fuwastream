@@ -20,6 +20,8 @@ private val DOH_DOMAINS = listOf(
     "comix.ws",
     "shngm.io",
     "shngm.id",
+    "shinigami.io",
+    "shinigami.gg",
     "komiku.org",
     "komiku.to",
     "rawkuma.net",

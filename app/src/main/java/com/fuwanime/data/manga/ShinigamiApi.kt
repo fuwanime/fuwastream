@@ -18,7 +18,11 @@ fun isShinigamiId(id: String): Boolean = id.startsWith(SH_PREFIX)
 private fun String.raw() = removePrefix(SH_PREFIX)
 
 @JsonClass(generateAdapter = true)
-data class ShMetaDto(@Json(name = "total_record") val totalRecord: Int = 0, @Json(name = "total_page") val totalPage: Int = 0)
+data class ShMetaDto(
+    @Json(name = "total_record") val totalRecord: Int = 0,
+    @Json(name = "total_page") val totalPage: Int = 0,
+    @Json(name = "has_next") val hasNext: Boolean = false,
+)
 
 @JsonClass(generateAdapter = true)
 data class ShListDto(@Json(name = "data") val data: List<ShMangaDto> = emptyList(), @Json(name = "meta") val meta: ShMetaDto = ShMetaDto())
@@ -123,8 +127,8 @@ fun ShMangaDto.alternatives(): List<String> = alternativeTitle.orEmpty().split('
 interface ShinigamiApi {
     @GET("v1/manga/list")
     suspend fun list(
-        @Query("page") page: Int,
-        @Query("page_size") pageSize: Int,
+        @Query("offset") offset: Int,
+        @Query("limit") limit: Int,
         @Query("sort") sort: String?,
         @Query("q") query: String?,
         @Query("format") format: String? = null,
@@ -136,8 +140,7 @@ interface ShinigamiApi {
     @GET("v1/chapter/{id}/list")
     suspend fun chapters(
         @Path("id") id: String,
-        @Query("page") page: Int,
-        @Query("page_size") pageSize: Int,
+        @Query("limit") limit: Int,
         @Query("sort_by") sortBy: String = "chapter_number",
         @Query("sort_order") sortOrder: String = "asc",
     ): ShChapterListDto
@@ -146,7 +149,10 @@ interface ShinigamiApi {
     suspend fun pages(@Path("id") chapterId: String): ShPagesDto
 
     companion object {
-        fun create(client: OkHttpClient, baseUrl: String = "https://api.shngm.io/"): ShinigamiApi = Retrofit.Builder()
+        // The old api.shngm.io host answers 502 since early December 2026.
+        const val BASE_URL = "https://api.shinigami.io/"
+
+        fun create(client: OkHttpClient, baseUrl: String = BASE_URL): ShinigamiApi = Retrofit.Builder()
             .baseUrl(baseUrl)
             .client(client)
             .addConverterFactory(MoshiConverterFactory.create())
@@ -158,30 +164,25 @@ interface ShinigamiApi {
 /** Shinigami calls for [MangaRepository]: browse, detail, chapters, pages, and finding a title there. */
 class ShinigamiSource(private val api: ShinigamiApi) {
     suspend fun browse(sort: String?, query: String?, page: Int = 1, format: String? = null): MangaPage {
-        val dto = api.list(page, PAGE_SIZE, sort, query?.trim()?.ifEmpty { null }, format)
-        return MangaPage(dto.data.map { it.toManga() }, dto.meta.totalRecord, (page - 1) * PAGE_SIZE)
+        val offset = (page - 1) * PAGE_SIZE
+        val dto = api.list(offset, PAGE_SIZE, sort, query?.trim()?.ifEmpty { null }, format)
+        // The API reports only whether more pages exist, not a total.
+        val total = if (dto.meta.hasNext) Int.MAX_VALUE else offset + dto.data.size
+        return MangaPage(dto.data.map { it.toManga() }, total, offset)
     }
 
     suspend fun detail(id: String): Manga? = api.detail(id.raw()).data?.toManga()
 
-    suspend fun chapters(id: String): List<MangaChapter> {
-        val all = ArrayList<MangaChapter>()
-        var page = 1
-        while (true) {
-            val dto = api.chapters(id.raw(), page, CHAPTER_PAGE)
-            all += dto.data.map { it.toChapter() }
-            if (dto.data.isEmpty() || page >= dto.meta.totalPage || page >= MAX_CHAPTER_PAGES) break
-            page++
-        }
-        return pickChapters(all, "id")
-    }
+    // shortcut: one request of up to MAX_CHAPTERS (the site's own limit); page with next_cursor if a title ever has more.
+    suspend fun chapters(id: String): List<MangaChapter> =
+        pickChapters(api.chapters(id.raw(), MAX_CHAPTERS).data.map { it.toChapter() }, "id")
 
     suspend fun pages(chapterId: String): List<String> = api.pages(chapterId.raw()).data?.toPageUrls().orEmpty()
 
     /** The Shinigami entry for a title (tries each name in order), or null. */
     suspend fun find(names: List<String>): Manga? {
         for (name in names.filter { it.isNotBlank() }.distinct().take(3)) {
-            val hit = runCatching { api.list(1, 10, null, name).data }.getOrNull()
+            val hit = runCatching { api.list(0, 10, null, name).data }.getOrNull()
                 ?.firstOrNull { sameTitle(name, it.title, it.alternatives()) }
             if (hit != null) return hit.toManga()
         }
@@ -190,7 +191,6 @@ class ShinigamiSource(private val api: ShinigamiApi) {
 
     private companion object {
         const val PAGE_SIZE = 30
-        const val CHAPTER_PAGE = 100
-        const val MAX_CHAPTER_PAGES = 30
+        const val MAX_CHAPTERS = 2000
     }
 }
