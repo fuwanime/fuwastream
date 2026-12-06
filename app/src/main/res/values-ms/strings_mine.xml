@@ -297,4 +297,12 @@
     <string name="storage_clear_downloads_confirm">Muat turun dalam storan aplikasi akan dipadam dan perlu dimuat turun semula.</string>
     <string name="storage_clear_cache_confirm">Data ini akan dimuat turun atau dibina semula apabila diperlukan.</string>
     <string name="storage_cleared">Dipadam</string>
+    <string name="incognito_title">Mod menyamar</string>
+    <string name="incognito_desc">Sejarah tontonan, bacaan, carian, XP dan misi tidak disimpan semasa mod ini aktif</string>
+    <string name="incognito_badge">Menyamar</string>
+    <string name="incognito_note">Masih disimpan: kegemaran, penanda dan muat turun. Pemberitahuan pemain masih memaparkan tajuk. Ketik lencana untuk mematikan.</string>
+    <string name="updates_title">Kemas kini</string>
+    <string name="updates_empty">Belum ada episod atau bab baharu daripada koleksi anda.</string>
+    <string name="updates_mark_seen">Tandakan semua dibaca</string>
+    <string name="updates_clear">Kosongkan senarai</string>
 </resources>

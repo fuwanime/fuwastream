@@ -31,4 +31,14 @@
     <string name="system_channel_app_updates_name">Pembaruan aplikasi</string>
     <string name="system_channel_app_updates_desc">Notifikasi saat versi baru FuwaStream tersedia</string>
     <string name="system_app_update_title">Pembaruan %1$s tersedia</string>
+    <string name="applock_title">Kunci aplikasi</string>
+    <string name="applock_desc">Minta sidik jari, wajah, atau kunci layar saat membuka aplikasi. Tampilan di aplikasi terbaru disembunyikan, jadi tangkapan layar juga diblokir. Notifikasi dan widget tetap menampilkan judul.</string>
+    <string name="applock_unavailable">Atur kunci layar atau daftarkan sidik jari di pengaturan sistem untuk mengaktifkan kunci aplikasi.</string>
+    <string name="applock_unlock">Buka kunci</string>
+    <string name="applock_prompt_title">FuwaStream terkunci</string>
+    <string name="applock_prompt_sub">Verifikasi untuk melanjutkan</string>
+    <string name="applock_enable_title">Aktifkan kunci aplikasi</string>
+    <string name="applock_grace_title">Kunci kembali setelah</string>
+    <string name="applock_grace_now">Setiap kali kembali</string>
+    <string name="applock_grace_seconds">%1$d detik</string>
 </resources>

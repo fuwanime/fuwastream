@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,9 +16,18 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.fuwanime.crash.CrashReportDialog
+import com.fuwanime.ui.components.IncognitoBadge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,13 +35,20 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.fuwanime.data.appContentVisible
 import com.fuwanime.data.local.ThemeMode
+import androidx.navigation.compose.rememberNavController
 import com.fuwanime.ui.legal.AgeGateScreen
 import com.fuwanime.ui.legal.FirstRunScreen
 import com.fuwanime.ui.legal.WhatsNewAction
 import com.fuwanime.ui.legal.WhatsNewDialog
 import com.fuwanime.ui.legal.shouldShowFirstRun
 import com.fuwanime.ui.legal.whatsNewAction
+import androidx.lifecycle.withResumed
+import com.fuwanime.ui.lock.AppLockAuth
+import com.fuwanime.ui.lock.LocalAppLock
+import com.fuwanime.ui.lock.LocalAppLockAuth
+import com.fuwanime.ui.lock.LockOverlay
 import com.fuwanime.ui.navigation.FuwaNavHost
 import com.fuwanime.ui.navigation.LaunchTarget
 import com.fuwanime.ui.navigation.Shortcuts
@@ -48,6 +66,10 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private lateinit var pip: PipController
+    private lateinit var lockAuth: AppLockAuth
+
+    /** Bumped on each return to the foreground while locked, so the unlock prompt opens again. */
+    private val promptTick = mutableIntStateOf(0)
 
     /** Where a notification, shortcut or widget tap wants to land; consumed once by the nav host. */
     private val pendingTarget = mutableStateOf<LaunchTarget?>(null)
@@ -64,6 +86,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pip = PipController(this)
+        val appLock = (application as FuwaApp).container.appLock
+        lockAuth = AppLockAuth(this, appLock)
+        // Hides the recents thumbnail and screenshots only while the lock is on; collected before the first frame.
+        lifecycleScope.launch {
+            appLock.enabled.collect { on ->
+                if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
         if (intent != null && isFreshLaunch(savedInstanceState != null, intent.flags)) pendingTarget.value = intent.launchTarget()
         val store = (application as FuwaApp).container.settingsStore
         val settingsFlow = store.settings
@@ -111,34 +141,58 @@ class MainActivity : ComponentActivity() {
                 if (confirmed) crashReport = withContext(Dispatchers.IO) { crashStore.pending() }
             }
 
+            val locked by appLock.locked.collectAsStateWithLifecycle()
+            val nav = rememberNavController()
+            val tick by promptTick
+            LaunchedEffect(locked, tick) {
+                if (locked && !pip.isInPip.value) lifecycle.withResumed { lockAuth.promptUnlock() }
+            }
+
             FuwaTheme(current) {
-                CompositionLocalProvider(LocalPipController provides pip) {
-                    if (confirmed && showFirstRun) {
-                        FirstRunScreen(store) {
-                            // fresh install: remember the version without showing "Yang baru"
-                            scope.launch {
-                                if (whatsNewAction(BuildConfig.VERSION_CODE, null, fresh = true) == WhatsNewAction.SilentMark) {
-                                    store.completeFirstRun(BuildConfig.VERSION_CODE)
+                CompositionLocalProvider(LocalPipController provides pip, LocalAppLock provides appLock, LocalAppLockAuth provides lockAuth) {
+                    if (appContentVisible(locked, pip.isInPip.value)) {
+                        if (confirmed && showFirstRun) {
+                            FirstRunScreen(store) {
+                                // fresh install: remember the version without showing "Yang baru"
+                                scope.launch {
+                                    if (whatsNewAction(BuildConfig.VERSION_CODE, null, fresh = true) == WhatsNewAction.SilentMark) {
+                                        store.completeFirstRun(BuildConfig.VERSION_CODE)
+                                    }
                                 }
                             }
+                        } else if (confirmed) {
+                            androidx.compose.foundation.layout.Box {
+                                FuwaNavHost(
+                                    nav = nav,
+                                    initialTarget = pendingTarget.value,
+                                    onInitialTargetConsumed = { pendingTarget.value = null },
+                                )
+                                val incognito by store.incognito.collectAsStateWithLifecycle(initialValue = false)
+                                if (incognito) {
+                                    IncognitoBadge(
+                                        onTurnOff = { scope.launch { store.setIncognito(false) } },
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .windowInsetsPadding(WindowInsets.statusBars)
+                                            .padding(end = 8.dp, top = 2.dp),
+                                    )
+                                }
+                            }
+                            if (showWhatsNew && crashReport == null) {
+                                WhatsNewDialog { scope.launch { store.setLastSeenVersionCode(BuildConfig.VERSION_CODE) } }
+                            }
+                            crashReport?.let { r ->
+                                CrashReportDialog(r) { crashReport = null; scope.launch(Dispatchers.IO) { crashStore.markSeen() } }
+                            }
+                        } else {
+                            AgeGateScreen(
+                                onConfirm = { scope.launch { store.confirmAge() } },
+                                onExit = { finish() },
+                            )
                         }
-                    } else if (confirmed) {
-                        FuwaNavHost(
-                            initialTarget = pendingTarget.value,
-                            onInitialTargetConsumed = { pendingTarget.value = null },
-                        )
-                        if (showWhatsNew && crashReport == null) {
-                            WhatsNewDialog { scope.launch { store.setLastSeenVersionCode(BuildConfig.VERSION_CODE) } }
-                        }
-                        crashReport?.let { r ->
-                            CrashReportDialog(r) { crashReport = null; scope.launch(Dispatchers.IO) { crashStore.markSeen() } }
-                        }
-                    } else {
-                        AgeGateScreen(
-                            onConfirm = { scope.launch { store.confirmAge() } },
-                            onExit = { finish() },
-                        )
                     }
+                    // Not drawn in the PiP window, so a video playing there is never hidden.
+                    if (locked && !pip.isInPip.value) LockOverlay { lockAuth.promptUnlock() }
                 }
             }
         }
@@ -150,8 +204,17 @@ class MainActivity : ComponentActivity() {
         intent.launchTarget()?.let { pendingTarget.value = it }
     }
 
+    override fun onStop() {
+        super.onStop()
+        (application as FuwaApp).container.appLock.onStopped(SystemClock.elapsedRealtime())
+    }
+
     override fun onStart() {
         super.onStart()
+        val appLock = (application as FuwaApp).container.appLock
+        // A restored or changed device may have no screen lock any more; never trap the user behind the cover.
+        if (appLock.enabled.value && !lockAuth.available()) appLock.setEnabled(false)
+        else if (appLock.onStarted(SystemClock.elapsedRealtime(), pip.isInPip.value) && !appLock.authenticating) promptTick.intValue++
         Shortcuts.publishFixed(this)
         AppUpdateWorker.runNow(this)
         // Gated by its own 6 h TTL, so a long-lived process still picks up a kill switch.

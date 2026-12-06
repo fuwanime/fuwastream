@@ -79,6 +79,7 @@ object BackupCodec {
         "anime_link" to "derived cache, not exported (AniList lookup, refetched on demand)",
         "source_stats" to "device-local source reliability, not exported",
         "manga_source_link" to "derived cache, not exported (rebuilt by the manga source matcher)",
+        "library_update" to "derived from update checks, not exported (rebuilt by the next check)",
         "manga_chapter_cache" to "derived cache, not exported (refetched from the source)",
     )
 
@@ -100,10 +101,10 @@ object BackupCodec {
 
 /** Bookkeeping keys that describe this install, not the user's choices, stay out of the backup. */
 fun isBackedUpSetting(key: String): Boolean =
-    key != "update_last_check_ms" && key != "update_dismissed_tag" && key != "home_last_open_ms" &&
+    key != "incognito" && !key.startsWith("app_lock_") && key != "update_last_check_ms" && key != "update_dismissed_tag" && key != "home_last_open_ms" &&
         key != "bookmark_hint_shown" && key != "first_run_done" && key != "last_seen_version_code" && key != "source_last_outcomes" &&
         !key.startsWith("notify_baseline_") && !key.startsWith("notify_release_") &&
-        !key.startsWith("notify_manga_") && !key.startsWith("download_baseline_") && !key.startsWith("backup_") && !key.startsWith("webdav_")
+        !key.startsWith("notify_manga_") && !key.startsWith("manga_checked_") && !key.startsWith("download_baseline_") && !key.startsWith("backup_") && key != "pin_airing" && !key.startsWith("webdav_")
 
 /**
  * A backup already in the folder is only replaced once this install has adopted the folder (restored from it, or
@@ -119,7 +120,7 @@ private val SETTING_TYPES = mapOf(
     "dynamic_color" to "boolean", "amoled_black" to "boolean", "reduce_transparency" to "boolean", "auto_play_next" to "boolean", "auto_pip" to "boolean",
     "download_wifi_only" to "boolean", "notify_new_episodes" to "boolean", "auto_skip_op" to "boolean",
     "notify_ongoing_anime" to "boolean", "notify_new_chapters" to "boolean",
-    "jump_ahead_button" to "boolean", "age_confirmed" to "boolean", "background_audio" to "boolean", "manga_data_saver" to "boolean", "manga_mature" to "boolean", "manga_translate" to "boolean", "manga_auto_scroll" to "boolean", "manga_keep_screen_on" to "boolean", "manga_tap_zones" to "string", "manga_filter" to "string", "manga_volume_keys" to "boolean", "manga_brightness" to "int",
+    "jump_ahead_button" to "boolean", "age_confirmed" to "boolean", "background_audio" to "boolean", "manga_data_saver" to "boolean", "manga_mature" to "boolean", "manga_translate" to "boolean", "manga_auto_scroll" to "boolean", "manga_keep_screen_on" to "boolean", "manga_tap_zones" to "string", "manga_filter" to "string", "manga_volume_keys" to "boolean", "manga_brightness" to "int", "manga_dual_cover_alone" to "boolean",
     "preferred_quality" to "int", "double_tap_seek_seconds" to "int", "download_quality" to "int", "mobile_data_quality" to "int",
 )
 private val SUPPORTED_TYPES = setOf("string", "boolean", "int", "long", "double")

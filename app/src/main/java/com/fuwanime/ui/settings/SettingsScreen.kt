@@ -72,7 +72,11 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import com.fuwanime.data.APP_LOCK_GRACE_OPTIONS
+import com.fuwanime.ui.lock.LocalAppLock
+import com.fuwanime.ui.lock.LocalAppLockAuth
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -133,6 +137,7 @@ import com.fuwanime.data.notify.EpisodeNotifier
 import com.fuwanime.data.notify.EpisodeNotifyWorker
 import com.fuwanime.data.notify.NotificationAccess
 import com.fuwanime.data.notify.ReleaseNotifyWorker
+import com.fuwanime.data.notify.MangaUpdateWorker
 import com.fuwanime.data.notify.AppUpdateWorker
 import com.fuwanime.data.notify.notificationAccess
 import com.fuwanime.data.notify.openNotificationSettings
@@ -373,6 +378,16 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ) { vm.update { setHideMature(it) } }
             }
 
+            item {
+                val incognito by vm.store.incognito.collectAsStateWithLifecycle(false)
+                SwitchRow(
+                    Icons.Rounded.VisibilityOff,
+                    stringResource(R.string.incognito_title),
+                    stringResource(R.string.incognito_desc) + "\n" + stringResource(R.string.incognito_note),
+                    incognito,
+                ) { vm.update { setIncognito(it) } }
+            }
+
             item { Group(stringResource(R.string.mine_group_player)) }
             item {
                 val qualityLabels = mapOf(
@@ -488,7 +503,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                     else vm.update { setNotifyOngoingAnime(false) }
                 }
             }
-            item {
+            if (BuildConfig.UPDATER) item {
                 SwitchRow(
                     Icons.Rounded.SystemUpdateAlt,
                     stringResource(R.string.mine_notify_app_updates),
@@ -523,6 +538,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ) {
                     EpisodeNotifyWorker.runNow(context)
                     ReleaseNotifyWorker.runNow(context)
+                    MangaUpdateWorker.runNow(context)
                     AppUpdateWorker.runNow(context, force = true)
                     say(res.getString(R.string.mine_notify_check_scheduled))
                 }
@@ -618,6 +634,38 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
 
             item { Group(stringResource(R.string.mine_group_legal)) }
             item {
+                val appLock = LocalAppLock.current
+                val lockAuth = LocalAppLockAuth.current
+                if (appLock != null && lockAuth != null) {
+                    val lockOn by appLock.enabled.collectAsStateWithLifecycle()
+                    val grace by appLock.graceSeconds.collectAsStateWithLifecycle()
+                    // Re-checked on return, e.g. after enrolling a fingerprint in system settings.
+                    var lockAvailable by remember { mutableStateOf(lockAuth.available()) }
+                    LifecycleResumeEffect(Unit) {
+                        lockAvailable = lockAuth.available()
+                        onPauseOrDispose { }
+                    }
+                    Column {
+                        SwitchRow(
+                            Icons.Rounded.Lock,
+                            stringResource(R.string.applock_title),
+                            stringResource(if (lockAvailable || lockOn) R.string.applock_desc else R.string.applock_unavailable),
+                            lockOn,
+                            enabled = lockAvailable || lockOn,
+                        ) { want ->
+                            // Turning it on needs a successful authentication first, so the user can always get back in.
+                            if (want) lockAuth.request(R.string.applock_enable_title, R.string.applock_prompt_sub) { appLock.setEnabled(true) }
+                            else appLock.setEnabled(false)
+                        }
+                        if (lockOn) {
+                            ChoiceRow(Icons.Rounded.Lock, stringResource(R.string.applock_grace_title), APP_LOCK_GRACE_OPTIONS, grace, {
+                                if (it == 0) res.getString(R.string.applock_grace_now) else res.getString(R.string.applock_grace_seconds, it)
+                            }) { appLock.setGraceSeconds(it) }
+                        }
+                    }
+                }
+            }
+            item {
                 ActionRow(Icons.Rounded.PrivacyTip, stringResource(R.string.mine_privacy_policy), stringResource(R.string.mine_privacy_policy_desc)) {
                     onOpenLegal("privacy")
                 }
@@ -671,7 +719,7 @@ private fun Group(title: String) {
 }
 
 @Composable
-private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = if (subtitle != null) {
@@ -679,9 +727,9 @@ private fun SwitchRow(icon: ImageVector, title: String, subtitle: String?, check
         } else null,
         leadingContent = { Icon(icon, null) },
         // The row is the one control (TalkBack reads it once); the Switch just shows the state.
-        trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        trailingContent = { Switch(checked = checked, onCheckedChange = null, enabled = enabled) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 8.dp),
+        modifier = Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(horizontal = 8.dp),
     )
 }
 

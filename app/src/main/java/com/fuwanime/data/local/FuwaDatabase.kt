@@ -187,8 +187,8 @@ interface DownloadDao {
 }
 
 @Database(
-    entities = [FavoriteEntity::class, WatchHistoryEntity::class, SearchHistoryEntity::class, DownloadEntity::class, WatchDailyEntity::class, AnimeLinkEntity::class, MangaFavoriteEntity::class, MangaHistoryEntity::class, MangaDownloadEntity::class, ContentPreferenceEntity::class, SourceStatEntity::class, ProfileEntity::class, QuestEntity::class, CountedEntity::class, BorderEntity::class, CollectionListEntity::class, CollectionItemEntity::class, SavedSearchFilterEntity::class, PlaybackBookmarkEntity::class, NovelProgressEntity::class, MangaSourceLinkEntity::class, MangaChapterCacheEntity::class],
-    version = 16,
+    entities = [FavoriteEntity::class, WatchHistoryEntity::class, SearchHistoryEntity::class, DownloadEntity::class, WatchDailyEntity::class, AnimeLinkEntity::class, MangaFavoriteEntity::class, MangaHistoryEntity::class, MangaDownloadEntity::class, ContentPreferenceEntity::class, SourceStatEntity::class, ProfileEntity::class, QuestEntity::class, CountedEntity::class, BorderEntity::class, CollectionListEntity::class, CollectionItemEntity::class, SavedSearchFilterEntity::class, PlaybackBookmarkEntity::class, NovelProgressEntity::class, MangaSourceLinkEntity::class, MangaChapterCacheEntity::class, LibraryUpdateEntity::class],
+    version = 17,
     exportSchema = true,
 )
 abstract class FuwaDatabase : RoomDatabase() {
@@ -209,6 +209,7 @@ abstract class FuwaDatabase : RoomDatabase() {
     abstract fun playbackBookmarkDao(): PlaybackBookmarkDao
     abstract fun novelProgressDao(): NovelProgressDao
     abstract fun mangaCacheDao(): MangaCacheDao
+    abstract fun libraryUpdateDao(): LibraryUpdateDao
 
     companion object {
         fun create(context: Context): FuwaDatabase =
@@ -218,7 +219,18 @@ abstract class FuwaDatabase : RoomDatabase() {
 
         /** Every step from 1 to the current version; a getter because the steps are declared below. */
         internal val ALL_MIGRATIONS: List<Migration>
-            get() = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
+            get() = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+
+        /** v17 adds the Updates feed (new episodes and chapters found by the update workers); nothing existing changes. */
+        internal val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `library_update` (`id` TEXT NOT NULL, `mediaType` TEXT NOT NULL, `contentId` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `poster` TEXT NOT NULL, `label` TEXT NOT NULL, `number` REAL NOT NULL, `foundAt` INTEGER NOT NULL, " +
+                        "`seen` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
+            }
+        }
 
         /** v16 adds the derived manga source-link and chapter-list caches; nothing existing changes. */
         internal val MIGRATION_15_16 = object : Migration(15, 16) {

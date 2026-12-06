@@ -1,5 +1,8 @@
 package com.fuwanime.data.novel
 
+import com.fuwanime.data.IncognitoGate
+import com.fuwanime.data.NeverIncognito
+import com.fuwanime.data.shouldRecord
 import com.fuwanime.data.local.NovelProgressDao
 import com.fuwanime.data.local.NovelProgressEntity
 import kotlinx.coroutines.flow.Flow
@@ -12,6 +15,7 @@ class NovelRepository(
     base: () -> String = { NovelSource.BASE },
     /** Maintainer kill switch ("nv"): a disabled source lists nothing; chapters already open still load. */
     private val enabled: () -> Boolean = { true },
+    private val incognito: IncognitoGate = NeverIncognito,
 ) {
 
     private val source = NovelSource(client, base)
@@ -25,15 +29,18 @@ class NovelRepository(
     val progress: Flow<List<NovelProgressEntity>> = progressDao.observeAll()
     fun progressFor(slug: String): Flow<NovelProgressEntity?> = progressDao.observe(slug)
 
-    suspend fun saveProgress(novel: Novel, chapter: NovelChapter) = progressDao.upsert(
-        NovelProgressEntity(
-            slug = novel.slug,
-            title = novel.title,
-            cover = novel.cover,
-            chapterNumber = chapter.number,
-            chapterTitle = chapter.title,
-        ),
-    )
+    suspend fun saveProgress(novel: Novel, chapter: NovelChapter) {
+        if (!shouldRecord(incognito())) return
+        progressDao.upsert(
+            NovelProgressEntity(
+                slug = novel.slug,
+                title = novel.title,
+                cover = novel.cover,
+                chapterNumber = chapter.number,
+                chapterTitle = chapter.title,
+            ),
+        )
+    }
 
     suspend fun removeProgress(slug: String) = progressDao.delete(slug)
 }

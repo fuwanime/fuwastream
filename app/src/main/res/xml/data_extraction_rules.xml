@@ -14,6 +14,8 @@
         <exclude domain="root" path="app_webview" />
         <!-- Manga downloads fall back here without external storage; same quota reason as external. -->
         <exclude domain="file" path="manga" />
+        <!-- App lock switch: device-bound. -->
+        <exclude domain="sharedpref" path="applock.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="external" path="." />
@@ -25,5 +27,7 @@
         <exclude domain="root" path="app_webview" />
         <!-- Manga downloads fall back here without external storage; same quota reason as external. -->
         <exclude domain="file" path="manga" />
+        <!-- App lock switch: device-bound. -->
+        <exclude domain="sharedpref" path="applock.xml" />
     </device-transfer>
 </data-extraction-rules>

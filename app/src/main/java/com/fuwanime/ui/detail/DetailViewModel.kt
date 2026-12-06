@@ -16,6 +16,10 @@ import com.fuwanime.data.local.CollectionListEntity
 import com.fuwanime.data.SeasonEntry
 import com.fuwanime.data.meta.AnimeLinkRepository
 import com.fuwanime.data.meta.AnimeMeta
+import com.fuwanime.data.notify.PinPlan
+import com.fuwanime.data.notify.PinnedAiring
+import com.fuwanime.data.notify.PinnedAiringScheduler
+import com.fuwanime.data.notify.planPin
 import com.fuwanime.data.manga.MangaRepository
 import com.fuwanime.data.rankSimilar
 import com.fuwanime.data.local.WatchHistoryEntity
@@ -146,6 +150,27 @@ class DetailViewModel(
 
     /** The screen navigated to the found manga; a later tap looks again (the result is cached by the sources). */
     fun mangaOpened() = _state.update { it.copy(mangaLookup = MangaLookup.Idle) }
+
+    /** True while this anime is the pinned airing countdown. */
+    val pinned: StateFlow<Boolean> =
+        settings.pinnedAiring.map { it?.animeId == animeId }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Explicit pin/unpin of the next episode's countdown; pinning replaces any earlier pin. */
+    fun togglePin(context: android.content.Context) {
+        val app = context.applicationContext
+        viewModelScope.launch {
+            if (pinned.value) return@launch PinnedAiringScheduler.unpin(app, settings)
+            val s = _state.value
+            val at = s.meta?.nextAiringAt
+            val episode = s.meta?.nextEpisode
+            val title = s.anime?.title
+            if (episode == null || title == null || planPin(at, System.currentTimeMillis()).let { it == PinPlan.Unknown || it == PinPlan.Past }) {
+                say(R.string.pin_airing_unavailable)
+                return@launch
+            }
+            PinnedAiringScheduler.pin(app, settings, PinnedAiring(animeId, title, episode, at!!))
+        }
+    }
 
     /** "Bukan anime ini?": hide AniList info (and AniSkip) for this anime from now on. */
     fun unlinkMeta() {

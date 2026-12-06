@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.os.Build
+import android.Manifest
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.fuwanime.R
@@ -30,6 +34,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.fuwanime.util.loadBitmap
 import com.fuwanime.ui.components.readableWidth
+import com.fuwanime.ui.navigation.twoPaneDetail
 import com.fuwanime.ui.components.frostedStyle
 import dev.chrisbanes.haze.hazeSource
 import com.fuwanime.ui.components.frosted
@@ -63,6 +68,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -297,11 +303,8 @@ private fun DetailScreen(
         // The poster only flies in. Flying back on close crossed over the other posters on its way down to its card.
         val exiting = rememberIsExiting()
         val linkHeader = headerShown && !(entering && listState.isScrollInProgress)
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(bottom = 32.dp),
-            modifier = Modifier.fillMaxHeight().readableWidth().hazeSource(hazeState),
-        ) {
+        val infoFailed = anime == null && state.infoError != null
+        val infoItems: LazyListScope.() -> Unit = infoItems@{
             // Once the header is scrolled away, closing just fades instead of flying a poster in from off-screen.
             item(key = "header") {
                 Header(anime, origin.takeIf { linkHeader && !exiting }, entryKey, linkBackdrop = linkHeader, episodeCount = state.latestEpisode, tint = headerTint)
@@ -309,7 +312,7 @@ private fun DetailScreen(
 
             if (anime == null && state.infoError != null) {
                 item { ErrorState(state.infoError, vm::loadInfo) }
-                return@LazyColumn
+                return@infoItems
             }
 
             if (anime != null) {
@@ -496,7 +499,16 @@ private fun DetailScreen(
                     }
                 }
                 state.meta?.let { meta ->
-                    item(key = "meta") { MetaRow(meta, Modifier.navEnter(170).padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
+                    item(key = "meta") {
+                        val pinned by vm.pinned.collectAsStateWithLifecycle()
+                        val context = LocalContext.current
+                        val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { vm.togglePin(context) }
+                        MetaRow(meta, pinned, {
+                            if (!pinned && notificationAccess(context) == NotificationAccess.PERMISSION_MISSING && Build.VERSION.SDK_INT >= 33) {
+                                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else vm.togglePin(context)
+                        }, Modifier.navEnter(170).padding(start = 20.dp, end = 20.dp, top = 12.dp))
+                    }
                 }
                 item(key = "synopsis") { Box(Modifier.navEnter(180)) { Synopsis(anime.synopsis) } }
                 item(key = "info") { Box(Modifier.navEnter(200)) { InfoGrid(anime, state.meta) } }
@@ -579,7 +591,8 @@ private fun DetailScreen(
                     }
                 }
             }
-
+        }
+        val episodeItems: LazyListScope.() -> Unit = {
             item(key = "epHeader") {
                 Box(Modifier.navEnter(220)) { EpisodeHeader(state, vm) }
             }
@@ -644,6 +657,36 @@ private fun DetailScreen(
                     }
                 }
             }
+        
+        }
+        val config = LocalConfiguration.current
+        if (twoPaneDetail(config.screenWidthDp, config.screenHeightDp)) {
+            // Wide windows: info on the left, the long episode list on the right, each scrolling on its own.
+            val episodeListState = rememberLazyListState()
+            Row(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(bottom = 32.dp),
+                    modifier = Modifier.width(DETAIL_INFO_PANE_WIDTH).fillMaxHeight().hazeSource(hazeState),
+                    content = infoItems,
+                )
+                if (!infoFailed) {
+                    LazyColumn(
+                        state = episodeListState,
+                        contentPadding = PaddingValues(top = 64.dp, bottom = 32.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight().hazeSource(hazeState),
+                    ) { episodeItems() }
+                }
+            }
+        } else {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(bottom = 32.dp),
+                modifier = Modifier.fillMaxHeight().readableWidth().hazeSource(hazeState),
+            ) {
+                infoItems()
+                if (!infoFailed) episodeItems()
+            }
         }
 
         val solid by remember {
@@ -681,6 +724,9 @@ private fun DetailScreen(
     }
     }
 }
+
+/** Left pane of the two-pane detail; the poster inside stays whole at its own aspect ratio. */
+private val DETAIL_INFO_PANE_WIDTH = 400.dp
 
 /** Header scroll offset beyond which the poster no longer flies back on close. */
 private const val HEADER_LINK_MAX_OFFSET_PX = 600
@@ -772,7 +818,7 @@ private fun Header(anime: Anime?, origin: String?, entryKey: String, linkBackdro
 
 /** Score, next-episode countdown and AniList tags; nothing here is interactive. */
 @Composable
-private fun MetaRow(meta: AnimeMeta, modifier: Modifier) {
+private fun MetaRow(meta: AnimeMeta, pinned: Boolean, onTogglePin: () -> Unit, modifier: Modifier) {
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             delay(60_000)
@@ -783,8 +829,23 @@ private fun MetaRow(meta: AnimeMeta, modifier: Modifier) {
         scoreLabel(meta.score),
         meta.nextAiringAt?.takeIf { it > now }?.let { at -> meta.nextEpisode?.let { airingLabel(LocalContext.current.resources, it, at, now) } },
     ) + meta.tags
-    if (chips.isEmpty()) return
+    val canPin = meta.nextEpisode != null && meta.nextAiringAt?.let { it > now } == true
+    if (chips.isEmpty() && !canPin) return
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (canPin) {
+            Surface(
+                onClick = onTogglePin,
+                shape = RoundedCornerShape(50),
+                color = if (pinned) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = if (pinned) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+            ) {
+                Text(
+                    stringResource(if (pinned) R.string.unpin_airing else R.string.pin_airing_action),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
         chips.forEach { text ->
             Surface(
                 shape = RoundedCornerShape(50),
