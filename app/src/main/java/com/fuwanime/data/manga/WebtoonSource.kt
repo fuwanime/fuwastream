@@ -199,11 +199,7 @@ class WebtoonSource(private val client: OkHttpClient) {
 
     /** The Webtoon entry for a title (tries each name), matched by normalised title. */
     suspend fun find(names: List<String>): Manga? {
-        for (name in names.filter { it.isNotBlank() }.distinct().take(3)) {
-            val hit = runSuspendCatching { search(name) }.getOrNull()?.firstOrNull { sameTitle(name, it.title, it.altTitles) }
-            if (hit != null) return hit
-        }
-        return null
+        return firstHit(names, 3) { name -> search(name).firstOrNull { sameTitle(name, it.title, it.altTitles) } }
     }
 
     suspend fun detail(id: String): Manga {
