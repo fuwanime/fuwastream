@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -264,6 +265,9 @@ class MangaReaderViewModel(
     fun setTapLayout(v: TapLayout) = viewModelScope.launch { settings.setMangaTapZones(v.name) }
     fun setReaderFilter(v: ReaderFilter) = viewModelScope.launch { settings.setMangaFilter(v.name) }
     fun setVolumeKeys(v: Boolean) = viewModelScope.launch { settings.setMangaVolumeKeys(v) }
+    val dualCoverAlone: StateFlow<Boolean> = settings.mangaDualCover
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+    fun setDualCoverAlone(v: Boolean) = viewModelScope.launch { settings.setMangaDualCover(v) }
     fun setBrightness(percent: Int) = viewModelScope.launch { settings.setMangaBrightness(percent.coerceIn(0, 100)) }
 
     val readerMode: StateFlow<ReaderMode> = library.preference(mangaId).map { pref ->
@@ -548,7 +552,11 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
         MangaReaderViewModel(mangaId, chapterId, c.mangaRepository, c.mangaLibrary, c.settingsStore, c.mangaDownloads, c.mangaTranslator, c.appScope, ctx.cacheDir, c.profileRepository, c::refreshHomeSurfaces, ctx.applicationContext)
     }
     val state by vm.state.collectAsStateWithLifecycle()
-    val readerMode by vm.readerMode.collectAsStateWithLifecycle()
+    val storedMode by vm.readerMode.collectAsStateWithLifecycle()
+    val dualCoverAlone by vm.dualCoverAlone.collectAsStateWithLifecycle()
+    val windowConfig = LocalConfiguration.current
+    val dualAvailable = dualPageActive(windowConfig.screenWidthDp, windowConfig.screenHeightDp)
+    val readerMode = effectiveReaderMode(storedMode, dualAvailable)
     val translation by vm.translation.collectAsStateWithLifecycle()
     val translationEnabled by vm.translationEnabled.collectAsStateWithLifecycle()
     val autoScrollEnabled by vm.autoScrollEnabled.collectAsStateWithLifecycle()
@@ -634,7 +642,13 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     initialFirstVisibleItemIndex = if (startPage == 0) 0 else startPage + 1,
                     cacheWindow = remember(screenHeightDp) { LazyLayoutCacheWindow(ahead = (screenHeightDp * 1.5f).dp, behind = (screenHeightDp * 0.5f).dp) },
                 )
-                val pagerState = rememberPagerState(initialPage = startPage) { pages.size + if (next != null) 1 else 0 }
+                // One pager item per screen: a spread in dual mode, a single page otherwise.
+                val units = remember(pages.size, readerMode.isDual(), dualCoverAlone) {
+                    if (readerMode.isDual()) spreads(pages.size, dualCoverAlone) else List(pages.size) { listOf(it) }
+                }
+                // The end card (pager item >= units.size) counts as the last page, like before.
+                val pageOfUnit = { unit: Int -> if (unit >= units.size) (pages.size - 1).coerceAtLeast(0) else units[unit].first() }
+                val pagerState = rememberPagerState(initialPage = spreadOfPage(startPage, units)) { units.size + if (next != null) 1 else 0 }
                 var openingNext by remember(chapter.id) { mutableStateOf(false) }
                 val openNext = {
                     if (!openingNext) {
@@ -657,25 +671,25 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         }
                     }
                 }
-                val currentPage by remember(readerMode, pages.size) {
+                val currentPage by remember(readerMode, pages.size, units) {
                     derivedStateOf {
                         if (readerMode == ReaderMode.WEBTOON) {
                             (listState.firstVisibleItemIndex - 1).coerceIn(0, (pages.size - 1).coerceAtLeast(0))
-                        } else pagerState.currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+                        } else pageOfUnit(pagerState.currentPage)
                     }
                 }
                 var lastPage by remember { mutableIntStateOf(startPage) }
                 var modeInitialized by remember { mutableStateOf(false) }
-                LaunchedEffect(readerMode) {
+                LaunchedEffect(readerMode, dualCoverAlone) {
                     if (modeInitialized) {
                         if (readerMode == ReaderMode.WEBTOON) listState.scrollToItem(lastPage + 1)
-                        else pagerState.scrollToPage(lastPage)
+                        else pagerState.scrollToPage(spreadOfPage(lastPage, units))
                     }
                     modeInitialized = true
                     snapshotFlow {
                         if (readerMode == ReaderMode.WEBTOON) {
                             (listState.firstVisibleItemIndex - 1).coerceIn(0, (pages.size - 1).coerceAtLeast(0))
-                        } else pagerState.currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+                        } else pageOfUnit(pagerState.currentPage)
                     }.drop(1).collect { lastPage = it }
                 }
                 val latestLabel by rememberUpdatedState(label)
@@ -700,7 +714,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     val scope = this
                     snapshotFlow { currentPage }.distinctUntilChanged().collect { page ->
                         // Webtoon: the lazy list cacheWindow already covers the next pages.
-                        if (readerMode == ReaderMode.WEBTOON) preloader.cancelAll() else preloader.update(pages, page)
+                        if (readerMode == ReaderMode.WEBTOON) preloader.cancelAll() else preloader.update(pages, units.getOrNull(spreadOfPage(page, units))?.last() ?: page)
                         if (next != null && shouldPrefetchNext(page, pages.size, true)) {
                             scope.launch { vm.prefetchNext(next)?.let(preloader::warm) }
                         }
@@ -752,7 +766,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 }
 
                 LaunchedEffect(chapter.id, readerMode, pagerState.settledPage, pages.size, next?.id) {
-                    if (readerMode != ReaderMode.WEBTOON && pagerState.settledPage >= pages.size) openNext()
+                    if (readerMode != ReaderMode.WEBTOON && pagerState.settledPage >= units.size) openNext()
                 }
 
                 // Page turn for tap zones and volume keys; at a chapter end it opens the next chapter like a tap does.
@@ -866,13 +880,25 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         HorizontalPager(
                             state = pagerState,
                             beyondViewportPageCount = 1,
-                            reverseLayout = readerMode == ReaderMode.RIGHT_TO_LEFT,
+                            reverseLayout = readerMode.isRtl(),
                             modifier = Modifier.fillMaxSize(),
                             key = { "${chapter.id}-$it" },
                         ) { page ->
-                            if (page >= pages.size) {
+                            if (page >= units.size) {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     EndCard(label, chapter, next, onNext = openNext)
+                                }
+                            } else if (readerMode.isDual()) {
+                                // Each side takes half the width and fits whole; a lone page stays centred at the same size.
+                                val spread = units[page]
+                                Row(Modifier.fillMaxSize()) {
+                                    if (spread.size == 1) Spacer(Modifier.weight(0.5f))
+                                    spreadOrder(readerMode.isRtl(), spread).forEach { i ->
+                                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                                            ReaderPage(url = pages[i], index = i, generation = state.generation, onDrawn = { if (i == startPage) onFirstPage() }, onFailed = vm::refreshPages, colorFilter = pageFilter)
+                                        }
+                                    }
+                                    if (spread.size == 1) Spacer(Modifier.weight(0.5f))
                                 }
                             } else {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -979,7 +1005,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         reversed = sliderReversed(readerMode),
                         hasPrev = previous != null,
                         hasNext = next != null,
-                        onPage = { page -> scope.launch { if (readerMode == ReaderMode.WEBTOON) listState.scrollToItem(page + 1) else pagerState.scrollToPage(page) } },
+                        onPage = { page -> scope.launch { if (readerMode == ReaderMode.WEBTOON) listState.scrollToItem(page + 1) else pagerState.scrollToPage(spreadOfPage(page, units)) } },
                         onInteract = ::touch,
                         onPrev = { touch(); previous?.let { vm.open(it.id) } },
                         onNext = { touch(); next?.let { vm.open(it.id) } },
@@ -988,7 +1014,8 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     )
                 }
                 if (settingsOpen) ReaderSettingsSheet(
-                    selected = readerMode, onSelect = vm::setReaderMode,
+                    selected = storedMode, onSelect = vm::setReaderMode,
+                    dualAvailable = dualAvailable, dualCoverAlone = dualCoverAlone, onDualCoverAloneChange = vm::setDualCoverAlone,
                     autoScrollEnabled = autoScrollEnabled,
                     onAutoScrollChange = vm::setAutoScrollEnabled,
                     keepScreenOn = keepScreenOn,
@@ -1120,6 +1147,7 @@ private fun ReaderPage(url: String, index: Int, generation: Int, onDrawn: () -> 
 @Composable
 private fun ReaderSettingsSheet(
     selected: ReaderMode, onSelect: (ReaderMode) -> Unit,
+    dualAvailable: Boolean, dualCoverAlone: Boolean, onDualCoverAloneChange: (Boolean) -> Unit,
     autoScrollEnabled: Boolean, onAutoScrollChange: (Boolean) -> Unit,
     keepScreenOn: Boolean, onKeepScreenOnChange: (Boolean) -> Unit,
     tapLayout: TapLayout, onTapLayoutChange: (TapLayout) -> Unit,
@@ -1134,16 +1162,25 @@ private fun ReaderSettingsSheet(
     ModalBottomSheet(onDismissRequest = onDismiss) {
       Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Text(stringResource(R.string.ux_reader_mode), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(20.dp))
-        ReaderMode.entries.forEach { mode ->
+        ReaderMode.entries.filter { !it.isDual() || dualAvailable || it == selected }.forEach { mode ->
             val label = when (mode) {
                 ReaderMode.WEBTOON -> R.string.ux_reader_webtoon
                 ReaderMode.SINGLE_PAGE -> R.string.ux_reader_single
                 ReaderMode.RIGHT_TO_LEFT -> R.string.ux_reader_rtl
+                ReaderMode.DUAL_PAGE -> R.string.ux_reader_dual
+                ReaderMode.DUAL_PAGE_RTL -> R.string.ux_reader_dual_rtl
             }
             Row(Modifier.fillMaxWidth().clickable { onSelect(mode); onDismiss() }.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(label), modifier = Modifier.weight(1f))
                 if (mode == selected) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
             }
+        }
+        if (dualAvailable) Row(
+            Modifier.fillMaxWidth().clickable { onDualCoverAloneChange(!dualCoverAlone) }.padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.ux_reader_dual_cover), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(checked = dualCoverAlone, onCheckedChange = onDualCoverAloneChange)
         }
         HorizontalDivider(Modifier.padding(horizontal = 20.dp))
         val autoScrollAvailable = selected == ReaderMode.WEBTOON

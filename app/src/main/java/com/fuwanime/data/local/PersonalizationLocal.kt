@@ -22,7 +22,7 @@ enum class CollectionStatus {
 }
 
 enum class TitleNotifyMode { DEFAULT, ALL, FINAL_ONLY, OFF }
-enum class ReaderMode { WEBTOON, SINGLE_PAGE, RIGHT_TO_LEFT }
+enum class ReaderMode { WEBTOON, SINGLE_PAGE, RIGHT_TO_LEFT, DUAL_PAGE, DUAL_PAGE_RTL }
 
 /**
  * Preferences that belong to one title, including titles not currently in the collection.

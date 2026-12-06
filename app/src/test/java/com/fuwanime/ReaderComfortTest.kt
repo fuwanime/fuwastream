@@ -76,6 +76,7 @@ class ReaderComfortTest {
         assertTrue(settingTypeAccepted("manga_tap_zones", "string"))
         assertTrue(settingTypeAccepted("manga_filter", "string"))
         assertTrue(settingTypeAccepted("manga_volume_keys", "boolean"))
+        assertTrue(settingTypeAccepted("manga_dual_cover_alone", "boolean"))
         assertTrue(settingTypeAccepted("manga_brightness", "int"))
         assertTrue(!settingTypeAccepted("manga_brightness", "string"))
     }
