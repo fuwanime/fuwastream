@@ -1,4 +1,5 @@
 package com.fuwanime.ui.schedule
+import com.fuwanime.ui.components.FuwaLoading
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +105,7 @@ fun ReadingScheduleRoute(onMangaClick: (String) -> Unit, onNovelClick: () -> Uni
             modifier = Modifier.fillMaxSize(),
         ) {
             when {
-                state.loading -> androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center))
+                state.loading -> FuwaLoading(Modifier.align(Alignment.Center))
                 state.error != null && state.items.isEmpty() ->
                     MessageState(Icons.Rounded.EventBusy, stringResource(R.string.reading_schedule_empty), message = null)
                 state.items.isEmpty() -> MessageState(Icons.Rounded.EventBusy, stringResource(R.string.reading_schedule_empty))

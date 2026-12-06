@@ -1,4 +1,5 @@
 package com.fuwanime.ui.player
+import com.fuwanime.ui.components.FuwaLoading
 
 import com.fuwanime.ui.components.rememberDownloadGate
 import com.fuwanime.util.text
@@ -88,7 +89,6 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalToggleButton
@@ -987,11 +987,11 @@ private fun VideoSurface(
         }
 
         if ((playback.buffering || playback.pendingSeek != null) && playback.error == null && !state.loading) {
-            CircularProgressIndicator(Modifier.align(Alignment.Center).size(48.dp), color = Color.White, strokeWidth = 3.dp)
+            FuwaLoading(Modifier.align(Alignment.Center).size(48.dp), color = Color.White)
         }
         if (state.loading) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp)
+                FuwaLoading(color = Color.White)
                 Spacer(Modifier.height(12.dp))
                 Text(stringResource(R.string.watch_msg_preparing_episode, state.episode.number), color = Color.White, style = MaterialTheme.typography.bodyMedium)
             }

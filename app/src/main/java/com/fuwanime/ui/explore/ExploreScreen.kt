@@ -1,4 +1,5 @@
 package com.fuwanime.ui.explore
+import com.fuwanime.ui.components.FuwaLoading
 
 import com.fuwanime.ui.components.GenreSheet
 import com.fuwanime.ui.components.GenreChip
@@ -586,7 +587,7 @@ private fun ResultsGrid(
             if (state.loadingMore || (!state.endReached && state.error == null)) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                        FuwaLoading(Modifier.size(28.dp))
                     }
                 }
             }

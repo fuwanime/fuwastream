@@ -1,4 +1,5 @@
 package com.fuwanime.ui.novel
+import com.fuwanime.ui.components.FuwaLoading
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -63,7 +64,7 @@ fun NovelReaderRoute(slug: String, number: Int, onNavigate: (Int) -> Unit, onBac
     }) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             when {
-                loading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                loading -> FuwaLoading(Modifier.align(Alignment.Center))
                 error != null -> Text(error!!, Modifier.padding(24.dp).align(Alignment.Center))
                 text.isBlank() -> Text(stringResource(R.string.novel_chapter_empty), Modifier.padding(24.dp).align(Alignment.Center))
                 else -> Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp)) {

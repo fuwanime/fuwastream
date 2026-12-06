@@ -1,4 +1,5 @@
 package com.fuwanime.ui.detail
+import com.fuwanime.ui.components.FuwaLoading
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -116,7 +116,7 @@ fun TrailerPlayerRoute(
         ) {
             val s = streams
             when {
-                !resolved -> CircularProgressIndicator(Modifier.size(36.dp), color = Color.White)
+                !resolved -> FuwaLoading(Modifier.size(36.dp), color = Color.White)
                 s != null && !mediaFailed -> TrailerExoPlayer(
                     streams = s,
                     onConfirmed = { confirmedPlaying = true },

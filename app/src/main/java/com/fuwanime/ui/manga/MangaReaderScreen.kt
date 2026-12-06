@@ -1,4 +1,5 @@
 package com.fuwanime.ui.manga
+import com.fuwanime.ui.components.FuwaLinearProgress
 
 import android.app.Activity
 import android.app.ActivityManager
@@ -53,7 +54,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
@@ -830,7 +830,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         Text(stringResource(R.string.manga_reader_translating_chapter), color = Color.White, style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(6.dp))
                         if (translation.total > 0) {
-                            LinearProgressIndicator(
+                            FuwaLinearProgress(
                                 progress = { (translation.done.toFloat() / translation.total.coerceAtLeast(1)).coerceIn(0f, 1f) },
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -846,7 +846,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         } else {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            FuwaLinearProgress(Modifier.fillMaxWidth())
                         }
                         Spacer(Modifier.height(3.dp))
                         Text(
