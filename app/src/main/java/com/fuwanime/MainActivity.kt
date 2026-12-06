@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.fuwanime.crash.CrashReportDialog
@@ -31,6 +34,11 @@ import com.fuwanime.ui.legal.WhatsNewAction
 import com.fuwanime.ui.legal.WhatsNewDialog
 import com.fuwanime.ui.legal.shouldShowFirstRun
 import com.fuwanime.ui.legal.whatsNewAction
+import androidx.lifecycle.withResumed
+import com.fuwanime.ui.lock.AppLockAuth
+import com.fuwanime.ui.lock.LocalAppLock
+import com.fuwanime.ui.lock.LocalAppLockAuth
+import com.fuwanime.ui.lock.LockOverlay
 import com.fuwanime.ui.navigation.FuwaNavHost
 import com.fuwanime.ui.navigation.LaunchTarget
 import com.fuwanime.ui.navigation.Shortcuts
@@ -48,6 +56,10 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
 
     private lateinit var pip: PipController
+    private lateinit var lockAuth: AppLockAuth
+
+    /** Bumped on each return to the foreground while locked, so the unlock prompt opens again. */
+    private val promptTick = mutableIntStateOf(0)
 
     /** Where a notification, shortcut or widget tap wants to land; consumed once by the nav host. */
     private val pendingTarget = mutableStateOf<LaunchTarget?>(null)
@@ -64,6 +76,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         pip = PipController(this)
+        val appLock = (application as FuwaApp).container.appLock
+        lockAuth = AppLockAuth(this, appLock)
+        // Hides the recents thumbnail and screenshots only while the lock is on; collected before the first frame.
+        lifecycleScope.launch {
+            appLock.enabled.collect { on ->
+                if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
         if (intent != null && isFreshLaunch(savedInstanceState != null, intent.flags)) pendingTarget.value = intent.launchTarget()
         val store = (application as FuwaApp).container.settingsStore
         val settingsFlow = store.settings
@@ -111,8 +131,14 @@ class MainActivity : ComponentActivity() {
                 if (confirmed) crashReport = withContext(Dispatchers.IO) { crashStore.pending() }
             }
 
+            val locked by appLock.locked.collectAsStateWithLifecycle()
+            val tick by promptTick
+            LaunchedEffect(locked, tick) {
+                if (locked && !pip.isInPip.value) lifecycle.withResumed { lockAuth.promptUnlock() }
+            }
+
             FuwaTheme(current) {
-                CompositionLocalProvider(LocalPipController provides pip) {
+                CompositionLocalProvider(LocalPipController provides pip, LocalAppLock provides appLock, LocalAppLockAuth provides lockAuth) {
                     if (confirmed && showFirstRun) {
                         FirstRunScreen(store) {
                             // fresh install: remember the version without showing "Yang baru"
@@ -139,6 +165,8 @@ class MainActivity : ComponentActivity() {
                             onExit = { finish() },
                         )
                     }
+                    // Not drawn in the PiP window, so a video playing there is never hidden.
+                    if (locked && !pip.isInPip.value) LockOverlay { lockAuth.promptUnlock() }
                 }
             }
         }
@@ -150,8 +178,17 @@ class MainActivity : ComponentActivity() {
         intent.launchTarget()?.let { pendingTarget.value = it }
     }
 
+    override fun onStop() {
+        super.onStop()
+        (application as FuwaApp).container.appLock.onStopped(SystemClock.elapsedRealtime())
+    }
+
     override fun onStart() {
         super.onStart()
+        val appLock = (application as FuwaApp).container.appLock
+        // A restored or changed device may have no screen lock any more; never trap the user behind the cover.
+        if (appLock.enabled.value && !lockAuth.available()) appLock.setEnabled(false)
+        else if (appLock.onStarted(SystemClock.elapsedRealtime(), pip.isInPip.value) && !appLock.authenticating) promptTick.intValue++
         Shortcuts.publishFixed(this)
         AppUpdateWorker.runNow(this)
         // Gated by its own 6 h TTL, so a long-lived process still picks up a kill switch.

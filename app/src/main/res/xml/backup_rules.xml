@@ -13,4 +13,6 @@
     <exclude domain="root" path="app_webview" />
     <!-- Manga downloads fall back here without external storage; same quota reason as external. -->
     <exclude domain="file" path="manga" />
+    <!-- App lock switch: device-bound, a restore onto a phone without a screen lock must not lock the user out. -->
+    <exclude domain="sharedpref" path="applock.xml" />
 </full-backup-content>

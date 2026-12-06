@@ -94,6 +94,7 @@ class AppContainer(private val app: Application) {
     suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache, mangaHttpCache, readerImageLoader)
 
     val settingsStore = SettingsStore(app)
+    val appLock by lazy { com.fuwanime.data.AppLock(app.getSharedPreferences("applock", android.content.Context.MODE_PRIVATE)) }
     val libraryRepository = LibraryRepository(database)
     val collectionListRepository = CollectionListRepository(database)
     val profileRepository = ProfileRepository(database)

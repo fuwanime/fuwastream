@@ -33,4 +33,14 @@
     <string name="system_channel_app_updates_name">App updates</string>
     <string name="system_channel_app_updates_desc">Notifications when a new FuwaStream version is available</string>
     <string name="system_app_update_title">Update %1$s is available</string>
+    <string name="applock_title">App lock</string>
+    <string name="applock_desc">Ask for fingerprint, face or screen lock when opening the app. The recents preview is hidden, so screenshots are blocked too. Notifications and widgets still show titles.</string>
+    <string name="applock_unavailable">Set a screen lock or enrol a fingerprint in system settings to turn on app lock.</string>
+    <string name="applock_unlock">Unlock</string>
+    <string name="applock_prompt_title">FuwaStream is locked</string>
+    <string name="applock_prompt_sub">Verify to continue</string>
+    <string name="applock_enable_title">Turn on app lock</string>
+    <string name="applock_grace_title">Lock again after</string>
+    <string name="applock_grace_now">Every time I return</string>
+    <string name="applock_grace_seconds">%1$d s</string>
 </resources>
