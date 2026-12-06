@@ -19,6 +19,8 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.fuwanime.FuwaApp
 import com.fuwanime.R
+import com.fuwanime.data.notify.liveProgress
+import com.fuwanime.data.notify.promoteIfAvailable
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -87,6 +89,7 @@ class MangaTranslateWorker(context: Context, params: WorkerParameters) : Corouti
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
+            .promoteIfAvailable(applicationContext, liveProgress(done, total).chipText)
             .build()
         return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(NOTIFICATION_ID_BASE + (id.hashCode() and 0xFFF), notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else ForegroundInfo(NOTIFICATION_ID_BASE + (id.hashCode() and 0xFFF), notification)

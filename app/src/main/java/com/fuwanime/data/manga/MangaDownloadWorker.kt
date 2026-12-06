@@ -11,6 +11,8 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.fuwanime.FuwaApp
 import com.fuwanime.R
+import com.fuwanime.data.notify.liveProgress
+import com.fuwanime.data.notify.promoteIfAvailable
 import com.fuwanime.data.local.MangaDownloadState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -67,6 +69,7 @@ class MangaDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             .setProgress(total, done, total == 0)
             .setOngoing(true)
             .setSilent(true)
+            .promoteIfAvailable(applicationContext, liveProgress(done, total).chipText)
             .build()
         return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         else ForegroundInfo(NOTIFICATION_ID, notification)
