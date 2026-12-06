@@ -17,7 +17,9 @@ const val KK_PREFIX = "kk:"
 
 fun isKakaMangaId(id: String): Boolean = id.startsWith(KK_PREFIX)
 
-class KakaMangaSource(private val client: OkHttpClient) {
+class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
+    override val id = "kk"
+    override val hosts = listOf("katamanga.com", "kakamanga.com", "natomanga.com", "nelomanga.com")
     private val mirrors = listOf(
         "https://www.katamanga.com",
         "https://www.kakamanga.com",
@@ -81,7 +83,7 @@ class KakaMangaSource(private val client: OkHttpClient) {
         return MangaPage(emptyList(), 0, 0)
     }
 
-    suspend fun find(names: List<String>): Manga? {
+    override suspend fun find(names: List<String>): Manga? {
         firstHit(names, 4) { name -> search(name).firstOrNull { sameTitle(name, it.title, it.altTitles) } }?.let { return it }
         for (name in names.filter { it.isNotBlank() }.distinct().take(2)) {
             val hit = runSuspendCatching { directBySlug(name) }.getOrNull()
@@ -90,7 +92,7 @@ class KakaMangaSource(private val client: OkHttpClient) {
         return null
     }
 
-    suspend fun detail(id: String): Manga {
+    override suspend fun detail(id: String): Manga {
         val slug = slugOf(id)
         val hintBase = id.removePrefix(KK_PREFIX).substringAfter('|', "").substringBefore('|').takeIf { it.startsWith("http") }
         val bases = (if (hintBase != null) listOf(hintBase) else emptyList()) + mirrors
@@ -102,7 +104,7 @@ class KakaMangaSource(private val client: OkHttpClient) {
         throw IllegalStateException("Manga not found")
     }
 
-    suspend fun chapters(id: String): List<MangaChapter> {
+    override suspend fun chapters(id: String): List<MangaChapter> {
         val slug = slugOf(id)
         val hintBase = id.removePrefix(KK_PREFIX).substringAfter('|', "").substringBefore('|').takeIf { it.startsWith("http") }
         val bases = (if (hintBase != null) listOf(hintBase) else emptyList()) + mirrors
@@ -121,7 +123,7 @@ class KakaMangaSource(private val client: OkHttpClient) {
         return emptyList()
     }
 
-    suspend fun pages(chapterId: String): List<String> {
+    override suspend fun pages(chapterId: String): List<String> {
         val raw = chapterId.removePrefix(KK_PREFIX)
         val parts = raw.split('|')
         // formats: slug|base|chapterSlug  OR slug|chapterSlug  OR slug|/manga/...

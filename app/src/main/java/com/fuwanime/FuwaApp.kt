@@ -11,6 +11,7 @@ import com.fuwanime.data.manga.WebtoonSource
 import com.fuwanime.data.manga.WT_REFERER
 import com.fuwanime.data.manga.isWebtoonImage
 import com.fuwanime.data.manga.MangaDns
+import com.fuwanime.data.manga.MangaSources
 import kotlinx.coroutines.flow.first
 import com.fuwanime.data.backup.BackupWorker
 import com.fuwanime.data.backup.BackupRepository
@@ -68,7 +69,7 @@ import okhttp3.OkHttpClient
 /** Manual DI: one instance of each dependency for the whole process. */
 class AppContainer(private val app: Application) {
     // MangaDns only changes blocked Indonesian manga hosts; everything derived from this client inherits it.
-    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(MangaDns()).build()
+    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(MangaDns { mangaSources.dohDomains }).build()
 
     /** Connectivity plus "showing cached data since"; drives the offline indicators. */
     val networkStatus = NetworkStatus().also { it.start(app) }
@@ -150,19 +151,9 @@ class AppContainer(private val app: Application) {
         val base = metaHttpClient.newBuilder()
             .addInterceptor { chain ->
                 val req = chain.request()
-                chain.proceed(
-                    when {
-                        req.url.host == "api.shinigami.io" -> req.newBuilder()
-                            .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36")
-                            .header("Accept", "application/json")
-                            .build()
-                        // Webtoon's panel CDN rejects requests without its own Referer (HTTP 403).
-                        isWebtoonImage(req.url.toString()) -> req.newBuilder()
-                            .header("Referer", WT_REFERER)
-                            .build()
-                        else -> req
-                    },
-                )
+                // Sources are read per request: they are built from this client.
+                val extra = mangaSources.all.firstNotNullOfOrNull { it.requestHeaders(req.url).takeIf(Map<String, String>::isNotEmpty) }
+                chain.proceed(if (extra == null) req else req.newBuilder().apply { extra.forEach { (k, v) -> header(k, v) } }.build())
             }
             .build()
         mangaCacheClient(base, mangaHttpCache)
@@ -194,15 +185,26 @@ class AppContainer(private val app: Application) {
             .crossfade(false)
             .build()
     }
+    private val shinigami by lazy { ShinigamiSource(ShinigamiApi.create(mangaHttpClient)) }
+    private val komiku by lazy { KomikuSource(mangaHttpClient) }
+    private val webtoon by lazy { WebtoonSource(mangaHttpClient) }
+    private val kakaManga by lazy { KakaMangaSource(mangaHttpClient) }
+    private val mangaPark by lazy { MangaParkSource(mangaHttpClient) }
+    private val rawkuma by lazy { RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }) }
+
+    /** The manga source registry, built once. Order is rank order and merge order (sh, km, wt, kk, mp, rk). */
+    val mangaSources by lazy { MangaSources(listOf(shinigami, komiku, webtoon, kakaManga, mangaPark, rawkuma)) }
+
     val mangaRepository by lazy {
         MangaRepository(
             appLanguage = { app.resources.configuration.locales[0].language },
-            shinigami = ShinigamiSource(ShinigamiApi.create(mangaHttpClient)),
-            komiku = KomikuSource(mangaHttpClient),
-            webtoon = WebtoonSource(mangaHttpClient),
-            kakaManga = KakaMangaSource(mangaHttpClient),
-            mangaPark = MangaParkSource(mangaHttpClient),
-            rawkuma = RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }),
+            shinigami = shinigami,
+            komiku = komiku,
+            webtoon = webtoon,
+            kakaManga = kakaManga,
+            mangaPark = mangaPark,
+            rawkuma = rawkuma,
+            sources = mangaSources,
             mature = { !settingsStore.hideMature.first() },
             store = RoomMangaCacheStore(database.mangaCacheDao()),
             httpCache = mangaHttpCache,
