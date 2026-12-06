@@ -140,4 +140,16 @@
     <string name="manga_settings_keep_screen_on">Keep screen on while reading</string>
     <string name="manga_settings_keep_screen_on_desc">Prevents the screen from sleeping in the reader</string>
     <string name="manga_reader_show_controls">Show reader controls</string>
+    <string name="manga_reader_tap_zones">Tap zones</string>
+    <string name="manga_reader_tap_off">Off</string>
+    <string name="manga_reader_tap_edges">Edges</string>
+    <string name="manga_reader_tap_half">Left / right</string>
+    <string name="manga_reader_volume_keys">Volume keys turn pages</string>
+    <string name="manga_reader_brightness">Brightness</string>
+    <string name="manga_reader_brightness_system">Follow system</string>
+    <string name="manga_reader_filter">Colour filter</string>
+    <string name="manga_reader_filter_none">None</string>
+    <string name="manga_reader_filter_sepia">Sepia</string>
+    <string name="manga_reader_filter_night">Night</string>
+    <string name="manga_reader_filter_gray">Grayscale</string>
 </resources>

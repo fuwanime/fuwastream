@@ -136,4 +136,16 @@
     <string name="manga_settings_keep_screen_on">Biarkan layar menyala saat membaca</string>
     <string name="manga_settings_keep_screen_on_desc">Mencegah layar tidur selama di pembaca</string>
     <string name="manga_reader_show_controls">Tampilkan kontrol pembaca</string>
+    <string name="manga_reader_tap_zones">Zona ketuk</string>
+    <string name="manga_reader_tap_off">Mati</string>
+    <string name="manga_reader_tap_edges">Tepi</string>
+    <string name="manga_reader_tap_half">Kiri / kanan</string>
+    <string name="manga_reader_volume_keys">Tombol volume untuk ganti halaman</string>
+    <string name="manga_reader_brightness">Kecerahan</string>
+    <string name="manga_reader_brightness_system">Ikuti sistem</string>
+    <string name="manga_reader_filter">Filter warna</string>
+    <string name="manga_reader_filter_none">Tanpa</string>
+    <string name="manga_reader_filter_sepia">Sepia</string>
+    <string name="manga_reader_filter_night">Malam</string>
+    <string name="manga_reader_filter_gray">Abu-abu</string>
 </resources>

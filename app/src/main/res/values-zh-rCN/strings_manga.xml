@@ -136,4 +136,16 @@
     <string name="manga_settings_keep_screen_on">阅读时保持屏幕常亮</string>
     <string name="manga_settings_keep_screen_on_desc">在阅读器中防止屏幕休眠</string>
     <string name="manga_reader_show_controls">显示阅读器控件</string>
+    <string name="manga_reader_tap_zones">点按区域</string>
+    <string name="manga_reader_tap_off">关闭</string>
+    <string name="manga_reader_tap_edges">边缘</string>
+    <string name="manga_reader_tap_half">左 / 右</string>
+    <string name="manga_reader_volume_keys">音量键翻页</string>
+    <string name="manga_reader_brightness">亮度</string>
+    <string name="manga_reader_brightness_system">跟随系统</string>
+    <string name="manga_reader_filter">颜色滤镜</string>
+    <string name="manga_reader_filter_none">无</string>
+    <string name="manga_reader_filter_sepia">复古</string>
+    <string name="manga_reader_filter_night">夜间</string>
+    <string name="manga_reader_filter_gray">灰度</string>
 </resources>

@@ -117,6 +117,10 @@ internal object Keys {
     val searchKind = stringPreferencesKey("search_kind")
     val mangaAutoScroll = booleanPreferencesKey("manga_auto_scroll")
     val mangaKeepScreenOn = booleanPreferencesKey("manga_keep_screen_on")
+    val mangaTapZones = stringPreferencesKey("manga_tap_zones")
+    val mangaFilter = stringPreferencesKey("manga_filter")
+    val mangaVolumeKeys = booleanPreferencesKey("manga_volume_keys")
+    val mangaBrightness = intPreferencesKey("manga_brightness")
     val mangaMature = booleanPreferencesKey("manga_mature")
     val backupTreeUri = stringPreferencesKey("backup_tree_uri")
     val backupAuto = booleanPreferencesKey("backup_auto")
@@ -270,6 +274,16 @@ class SettingsStore(private val context: Context) {
     /** Keep the screen awake while the manga reader is open. */
     val mangaKeepScreenOn: Flow<Boolean> = context.dataStore.data.map { it[Keys.mangaKeepScreenOn] ?: false }
     suspend fun setMangaKeepScreenOn(enabled: Boolean) = context.dataStore.edit { it[Keys.mangaKeepScreenOn] = enabled }
+
+    /** Reader comfort options; every default equals the previous behaviour. Brightness is a percent, 0 = follow system. */
+    val mangaTapZones: Flow<String> = context.dataStore.data.map { it[Keys.mangaTapZones] ?: "OFF" }
+    suspend fun setMangaTapZones(v: String) = context.dataStore.edit { it[Keys.mangaTapZones] = v }
+    val mangaFilter: Flow<String> = context.dataStore.data.map { it[Keys.mangaFilter] ?: "NONE" }
+    suspend fun setMangaFilter(v: String) = context.dataStore.edit { it[Keys.mangaFilter] = v }
+    val mangaVolumeKeys: Flow<Boolean> = context.dataStore.data.map { it[Keys.mangaVolumeKeys] ?: false }
+    suspend fun setMangaVolumeKeys(v: Boolean) = context.dataStore.edit { it[Keys.mangaVolumeKeys] = v }
+    val mangaBrightness: Flow<Int> = context.dataStore.data.map { it[Keys.mangaBrightness] ?: 0 }
+    suspend fun setMangaBrightness(v: Int) = context.dataStore.edit { it[Keys.mangaBrightness] = v }
 
     /**
      * Global mature-content switch. The existing `manga_mature` storage key is retained so users and backups keep

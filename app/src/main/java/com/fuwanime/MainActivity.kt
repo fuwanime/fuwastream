@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -156,6 +157,17 @@ class MainActivity : ComponentActivity() {
         // Gated by its own 6 h TTL, so a long-lived process still picks up a kill switch.
         (application as FuwaApp).container.let { c -> c.appScope.launch { c.remoteSources.refresh() } }
         (application as FuwaApp).container.refreshHomeSurfaces()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val code = event.keyCode
+        val handler = com.fuwanime.ui.manga.ReaderKeys.handler
+        if (handler != null && (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            // Consume DOWN and UP so the system volume panel stays hidden; page once per press, not on repeats.
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) handler(code == KeyEvent.KEYCODE_VOLUME_UP)
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onUserLeaveHint() {

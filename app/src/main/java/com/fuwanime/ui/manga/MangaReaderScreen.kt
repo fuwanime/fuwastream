@@ -14,7 +14,14 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -242,6 +249,22 @@ class MangaReaderViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setKeepScreenOn(enabled: Boolean) = viewModelScope.launch { settings.setMangaKeepScreenOn(enabled) }
+
+    val tapLayout: StateFlow<TapLayout> = settings.mangaTapZones
+        .map { raw -> TapLayout.entries.firstOrNull { it.name == raw } ?: TapLayout.OFF }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TapLayout.OFF)
+    val readerFilter: StateFlow<ReaderFilter> = settings.mangaFilter
+        .map { raw -> ReaderFilter.entries.firstOrNull { it.name == raw } ?: ReaderFilter.NONE }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReaderFilter.NONE)
+    val volumeKeys: StateFlow<Boolean> = settings.mangaVolumeKeys
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    val brightness: StateFlow<Int> = settings.mangaBrightness
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    fun setTapLayout(v: TapLayout) = viewModelScope.launch { settings.setMangaTapZones(v.name) }
+    fun setReaderFilter(v: ReaderFilter) = viewModelScope.launch { settings.setMangaFilter(v.name) }
+    fun setVolumeKeys(v: Boolean) = viewModelScope.launch { settings.setMangaVolumeKeys(v) }
+    fun setBrightness(percent: Int) = viewModelScope.launch { settings.setMangaBrightness(percent.coerceIn(0, 100)) }
 
     val readerMode: StateFlow<ReaderMode> = library.preference(mangaId).map { pref ->
         pref?.readerMode?.let { raw -> ReaderMode.entries.firstOrNull { it.name == raw } } ?: ReaderMode.WEBTOON
@@ -530,6 +553,13 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
     val translationEnabled by vm.translationEnabled.collectAsStateWithLifecycle()
     val autoScrollEnabled by vm.autoScrollEnabled.collectAsStateWithLifecycle()
     val keepScreenOn by vm.keepScreenOn.collectAsStateWithLifecycle()
+    val tapLayout by vm.tapLayout.collectAsStateWithLifecycle()
+    val readerFilter by vm.readerFilter.collectAsStateWithLifecycle()
+    val volumeKeys by vm.volumeKeys.collectAsStateWithLifecycle()
+    val brightness by vm.brightness.collectAsStateWithLifecycle()
+    val pageFilter = remember(readerFilter) {
+        filterMatrix(readerFilter)?.let { ColorFilter.colorMatrix(ColorMatrix(it)) }
+    }
     var controls by remember { mutableStateOf(ReaderControlsState(visible = true, lastInteractionMs = System.currentTimeMillis())) }
     var pickerOpen by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -559,6 +589,17 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
         val window = activity?.window
         if (keepScreenOn) window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    }
+
+    // In-reader brightness override, restored to the system value when the reader closes.
+    DisposableEffect(activity, brightness) {
+        val window = activity?.window
+        brightnessValue(brightness)?.let { v ->
+            window?.attributes = window.attributes.apply { screenBrightness = v }
+        }
+        onDispose {
+            window?.attributes = window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
+        }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -714,6 +755,33 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     if (readerMode != ReaderMode.WEBTOON && pagerState.settledPage >= pages.size) openNext()
                 }
 
+                // Page turn for tap zones and volume keys; at a chapter end it opens the next chapter like a tap does.
+                val step: (TapAction) -> Unit = { action ->
+                    scope.launch {
+                        val forward = action == TapAction.NEXT
+                        if (action == TapAction.TOGGLE_CONTROLS) return@launch
+                        if (readerMode == ReaderMode.WEBTOON) {
+                            if (forward && !listState.canScrollForward) { if (next != null) openNext() }
+                            else {
+                                val dy = listState.layoutInfo.viewportSize.height * WEBTOON_TAP_SCROLL
+                                listState.animateScrollBy(if (forward) dy else -dy)
+                            }
+                        } else {
+                            val target = pagerState.currentPage + if (forward) 1 else -1
+                            if (target in 0 until pagerState.pageCount) pagerState.animateScrollToPage(target)
+                            else if (forward && next != null) openNext()
+                        }
+                    }
+                }
+                val stepState = rememberUpdatedState(step)
+                val tapLayoutState = rememberUpdatedState(tapLayout)
+                val modeState = rememberUpdatedState(readerMode)
+                val volumeState = rememberUpdatedState(volumeKeys && !settingsOpen && !pickerOpen)
+                DisposableEffect(Unit) {
+                    ReaderKeys.handler = { up -> if (volumeState.value) stepState.value(volumeAction(up, modeState.value)) }
+                    onDispose { ReaderKeys.handler = null }
+                }
+
                 var zoom by remember { mutableStateOf(ZoomState()) }
                 Box(
                     Modifier.fillMaxSize()
@@ -759,7 +827,10 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                                     }
                                     if (event.changes.all { !it.pressed }) break
                                 }
-                                if (!moved && !multiTouch) {
+                                val zone = tapAction(startPos.x, size.width.toFloat(), tapLayoutState.value, modeState.value)
+                                if (!moved && !multiTouch && zone != TapAction.TOGGLE_CONTROLS && zoom.scale <= READER_MIN_ZOOM) {
+                                    stepState.value(zone)
+                                } else if (!moved && !multiTouch) {
                                     if (readerMode == ReaderMode.WEBTOON) {
                                         if (next != null && !listState.canScrollForward) openNext()
                                         else controls = controls.toggled(System.currentTimeMillis())
@@ -786,7 +857,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         ) {
                             item(key = "credit-top") { Credit(chapter, Modifier.statusBarsPadding().padding(top = 56.dp, bottom = 8.dp)) }
                             itemsIndexed(pages, key = { i, _ -> "${chapter.id}-$i" }) { i, url ->
-                                Page(url = url, index = i, generation = state.generation, onDrawn = { if (i == startPage) onFirstPage() }, onFailed = vm::refreshPages)
+                                Page(url = url, index = i, generation = state.generation, onDrawn = { if (i == startPage) onFirstPage() }, onFailed = vm::refreshPages, colorFilter = pageFilter)
                             }
                             item(key = "end") { EndCard(label, chapter, next, onNext = openNext) }
                         }
@@ -804,7 +875,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                                 }
                             } else {
                                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    ReaderPage(url = pages[page], index = page, generation = state.generation, onDrawn = { if (page == startPage) onFirstPage() }, onFailed = vm::refreshPages)
+                                    ReaderPage(url = pages[page], index = page, generation = state.generation, onDrawn = { if (page == startPage) onFirstPage() }, onFailed = vm::refreshPages, colorFilter = pageFilter)
                                 }
                             }
                         }
@@ -921,6 +992,10 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                     onAutoScrollChange = vm::setAutoScrollEnabled,
                     keepScreenOn = keepScreenOn,
                     onKeepScreenOnChange = vm::setKeepScreenOn,
+                    tapLayout = tapLayout, onTapLayoutChange = vm::setTapLayout,
+                    volumeKeys = volumeKeys, onVolumeKeysChange = vm::setVolumeKeys,
+                    brightness = brightness, onBrightnessChange = vm::setBrightness,
+                    filter = readerFilter, onFilterChange = vm::setReaderFilter,
                     translationAvailable = translationAvailable, translationEnabled = translationEnabled,
                     showingTranslated = showingTranslated,
                     translationRunning = translation.running,
@@ -977,7 +1052,7 @@ private fun Credit(chapter: MangaChapter, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Page(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit) {
+private fun Page(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit, colorFilter: ColorFilter? = null) {
     val ctx = LocalContext.current
     val loader = remember(ctx) { (ctx.applicationContext as FuwaApp).container.readerImageLoader }
     val candidates = remember(url) { mangaPageCandidates(url).ifEmpty { listOf(url) } }
@@ -991,7 +1066,7 @@ private fun Page(url: String, index: Int, generation: Int, onDrawn: () -> Unit, 
     ) {
         key(generation, requestIndex) {
             AsyncImage(
-                model = readerImageRequest(ctx, candidates[requestIndex]), imageLoader = loader, contentDescription = description, contentScale = ContentScale.FillWidth,
+                model = readerImageRequest(ctx, candidates[requestIndex]), imageLoader = loader, contentDescription = description, contentScale = ContentScale.FillWidth, colorFilter = colorFilter,
                 onState = { next ->
                     if (next is AsyncImagePainter.State.Error && requestIndex < candidates.lastIndex) { status = null; candidateIndex = requestIndex + 1 }
                     else status = next
@@ -1012,7 +1087,7 @@ private fun Page(url: String, index: Int, generation: Int, onDrawn: () -> Unit, 
 }
 
 @Composable
-private fun ReaderPage(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit) {
+private fun ReaderPage(url: String, index: Int, generation: Int, onDrawn: () -> Unit, onFailed: () -> Unit, colorFilter: ColorFilter? = null) {
     val ctx = LocalContext.current
     val loader = remember(ctx) { (ctx.applicationContext as FuwaApp).container.readerImageLoader }
     val candidates = remember(url) { mangaPageCandidates(url).ifEmpty { listOf(url) } }
@@ -1023,7 +1098,7 @@ private fun ReaderPage(url: String, index: Int, generation: Int, onDrawn: () -> 
         key(generation, requestIndex) {
             AsyncImage(
                 model = readerImageRequest(ctx, candidates[requestIndex]), imageLoader = loader, contentDescription = stringResource(R.string.manga_reader_page_cd, index + 1),
-                contentScale = ContentScale.Fit,
+                contentScale = ContentScale.Fit, colorFilter = colorFilter,
                 onState = { next ->
                     if (next is AsyncImagePainter.State.Error && requestIndex < candidates.lastIndex) { status = null; candidateIndex = requestIndex + 1 }
                     else status = next
@@ -1046,12 +1121,17 @@ private fun ReaderSettingsSheet(
     selected: ReaderMode, onSelect: (ReaderMode) -> Unit,
     autoScrollEnabled: Boolean, onAutoScrollChange: (Boolean) -> Unit,
     keepScreenOn: Boolean, onKeepScreenOnChange: (Boolean) -> Unit,
+    tapLayout: TapLayout, onTapLayoutChange: (TapLayout) -> Unit,
+    volumeKeys: Boolean, onVolumeKeysChange: (Boolean) -> Unit,
+    brightness: Int, onBrightnessChange: (Int) -> Unit,
+    filter: ReaderFilter, onFilterChange: (ReaderFilter) -> Unit,
     translationAvailable: Boolean, translationEnabled: Boolean, showingTranslated: Boolean,
     translationRunning: Boolean,
     onTranslate: () -> Unit, onShowOriginal: () -> Unit, onTranslationPrefChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
+      Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding()) {
         Text(stringResource(R.string.ux_reader_mode), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(20.dp))
         ReaderMode.entries.forEach { mode ->
             val label = when (mode) {
@@ -1104,6 +1184,33 @@ private fun ReaderSettingsSheet(
             }
             Switch(checked = keepScreenOn, onCheckedChange = onKeepScreenOnChange)
         }
+        Text(stringResource(R.string.manga_reader_tap_zones), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        ChipRow(
+            TapLayout.entries, tapLayout, onTapLayoutChange,
+            { stringResource(when (it) { TapLayout.OFF -> R.string.manga_reader_tap_off; TapLayout.EDGES -> R.string.manga_reader_tap_edges; TapLayout.THIRDS -> R.string.manga_reader_tap_half }) },
+        )
+        Row(
+            Modifier.fillMaxWidth().clickable { onVolumeKeysChange(!volumeKeys) }.padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.manga_reader_volume_keys), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Switch(checked = volumeKeys, onCheckedChange = onVolumeKeysChange)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.manga_reader_brightness), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.manga_reader_brightness_system), style = MaterialTheme.typography.bodySmall)
+            Switch(checked = brightness == 0, onCheckedChange = { onBrightnessChange(if (it) 0 else 50) }, modifier = Modifier.padding(start = 8.dp))
+        }
+        Slider(
+            value = brightness.coerceAtLeast(1).toFloat(), onValueChange = { onBrightnessChange(it.toInt()) },
+            valueRange = 1f..100f, enabled = brightness != 0,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Text(stringResource(R.string.manga_reader_filter), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+        ChipRow(
+            ReaderFilter.entries, filter, onFilterChange,
+            { stringResource(when (it) { ReaderFilter.NONE -> R.string.manga_reader_filter_none; ReaderFilter.SEPIA -> R.string.manga_reader_filter_sepia; ReaderFilter.NIGHT -> R.string.manga_reader_filter_night; ReaderFilter.GRAYSCALE -> R.string.manga_reader_filter_gray }) },
+        )
         if (translationAvailable) {
             HorizontalDivider(Modifier.padding(horizontal = 20.dp))
             Text(stringResource(R.string.manga_reader_translate_settings), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
@@ -1136,6 +1243,15 @@ private fun ReaderSettingsSheet(
                 Switch(checked = translationEnabled, onCheckedChange = onTranslationPrefChange)
             }
         }
+      }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> ChipRow(options: List<T>, selected: T, onSelect: (T) -> Unit, label: @Composable (T) -> String) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { o -> FilterChip(selected = o == selected, onClick = { onSelect(o) }, label = { Text(label(o)) }) }
     }
 }
 
