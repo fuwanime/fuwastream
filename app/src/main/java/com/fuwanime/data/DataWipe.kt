@@ -26,7 +26,7 @@ import okhttp3.Cache
 internal val WIPE_FILES = listOf("mangatranslate_accounts.json", "ismanga_accounts.json")
 internal val WIPE_CACHE_DIRS = listOf("mangatranslate", "ismanga", "cbz", "share", "update", "sources", "WebView") // "sources": copy from before it moved
 /** Under noBackupFilesDir, so Android does not evict it under storage pressure. */
-internal val WIPE_NO_BACKUP_DIRS = listOf("sources")
+internal val WIPE_NO_BACKUP_DIRS = listOf("sources", com.fuwanime.crash.CRASH_DIR)
 
 /** Deletes the credential files and cache directories listed above. Never touches the user's own backup or picked folders. */
 fun deleteAppFiles(filesDir: File, cacheDir: File, noBackupDir: File) {

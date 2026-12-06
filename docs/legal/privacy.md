@@ -30,7 +30,7 @@ dipilih pengguna. Tidak ada satu pun yang dikirim ke pengembang.
 
 - Tidak ada akun FuwaStream, email, nomor telepon, atau nama pengguna yang diisi pengguna.
 - Tidak ada analitik, pelacakan perilaku, iklan, maupun SDK yang memprofilkan pengguna.
-- Tidak ada laporan crash otomatis.
+- Tidak ada laporan crash otomatis. Jika aplikasi berhenti mendadak, laporan terakhir disimpan hanya di perangkat; pengguna yang memutuskan membagikannya.
 - Cookie: pemutar trailer memuat YouTube atau Dailymotion di WebView dengan JavaScript. Situs itu dapat
   menyimpan cookie dan data lokal di perangkat. Data itu tetap di perangkat, dikecualikan dari
   cadangan, dan dihapus oleh "Hapus semua data".

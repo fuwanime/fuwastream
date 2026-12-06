@@ -64,6 +64,7 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.Palette
@@ -117,6 +118,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fuwanime.BuildConfig
+import com.fuwanime.FuwaApp
 import com.fuwanime.data.DownloadRepository
 import com.fuwanime.data.LibraryRepository
 import com.fuwanime.data.manga.MangaDownloadRepository
@@ -617,6 +619,11 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
             }
 
             item { Group(stringResource(R.string.mine_group_about)) }
+            item {
+                ActionRow(Icons.Rounded.BugReport, stringResource(R.string.crash_report_title), stringResource(R.string.crash_report_desc)) {
+                    com.fuwanime.crash.openIssue(context, (context.applicationContext as FuwaApp).crashStore.pending())
+                }
+            }
             item {
                 ActionRow(Icons.Rounded.Info, stringResource(R.string.mine_version, BuildConfig.VERSION_NAME), stringResource(R.string.mine_version_desc), onClick = null)
             }
