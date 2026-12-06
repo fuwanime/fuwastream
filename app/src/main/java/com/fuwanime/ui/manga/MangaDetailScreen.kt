@@ -202,11 +202,12 @@ class MangaDetailViewModel(
             MangaDetailState(r.manga, r.chapters, r.error, r.chaptersError, h, f, status, pref)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MangaDetailState())
 
-    init { load() }
+    init { load(fresh = false) }
 
-    fun load() {
+    /** [fresh] (retry) forgets what was found before; opening the page reuses it. */
+    fun load(fresh: Boolean = true) {
         remote.value = Remote()
-        repo.clearMerged(id)
+        if (fresh) repo.clearMerged(id)
         viewModelScope.launch {
             val manga = try { repo.detail(id) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 val saved = runCatching { downloadRepo.offlineManga(id) }.getOrNull()
@@ -217,13 +218,24 @@ class MangaDetailViewModel(
                 }
                 return@launch
             }
-            remote.value = Remote(manga = manga)
+            remote.value = Remote(manga = manga, chapters = repo.cachedMerged(id))
+            if (remote.value.chapters != null) return@launch
+            // Searching the other sources can take seconds; show this source's chapters meanwhile.
+            val early = launch {
+                val own = runCatching { repo.ownChapters(id) }.getOrDefault(emptyList())
+                if (own.isNotEmpty() && remote.value.chapters == null) remote.value = remote.value.copy(chapters = own)
+            }
             try {
                 // Every source's chapters, every language; the screen picks one language and the best source per chapter.
-                remote.value = remote.value.copy(chapters = repo.mergedChapters(manga))
+                val merged = repo.mergedChapters(manga)
+                early.cancel()
+                remote.value = remote.value.copy(chapters = merged)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // The merge failed, but this source's own chapters may already be on screen; keep them.
+                early.join()
+                if (!remote.value.chapters.isNullOrEmpty()) return@launch
                 val offline = downloadRepo.offline(id)
                 remote.value = if (offline.isNotEmpty()) remote.value.copy(chapters = offline) else remote.value.copy(chaptersError = e.friendlyText())
             }
