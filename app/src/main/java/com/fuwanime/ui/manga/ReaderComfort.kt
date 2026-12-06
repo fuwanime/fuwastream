@@ -15,15 +15,15 @@ fun tapAction(x: Float, width: Float, layout: TapLayout, mode: ReaderMode): TapA
     val left = frac < edge
     val right = frac > 1f - edge
     return when {
-        left -> if (mode == ReaderMode.RIGHT_TO_LEFT) TapAction.NEXT else TapAction.PREV
-        right -> if (mode == ReaderMode.RIGHT_TO_LEFT) TapAction.PREV else TapAction.NEXT
+        left -> if (mode.isRtl()) TapAction.NEXT else TapAction.PREV
+        right -> if (mode.isRtl()) TapAction.PREV else TapAction.NEXT
         else -> TapAction.TOGGLE_CONTROLS
     }
 }
 
 /** Volume up goes back and volume down goes forward; right-to-left swaps them like the tap zones. */
 fun volumeAction(up: Boolean, mode: ReaderMode): TapAction =
-    if (up == (mode != ReaderMode.RIGHT_TO_LEFT)) TapAction.PREV else TapAction.NEXT
+    if (up == (!mode.isRtl())) TapAction.PREV else TapAction.NEXT
 
 /** Stored brightness is a percent; 0 (default) follows the system and the screen can never go fully black. */
 fun brightnessValue(percent: Int): Float? = percent.takeIf { it in 1..100 }?.let { it / 100f }

@@ -121,6 +121,7 @@ internal object Keys {
     val mangaFilter = stringPreferencesKey("manga_filter")
     val mangaVolumeKeys = booleanPreferencesKey("manga_volume_keys")
     val mangaBrightness = intPreferencesKey("manga_brightness")
+    val mangaDualCover = booleanPreferencesKey("manga_dual_cover_alone")
     val mangaMature = booleanPreferencesKey("manga_mature")
     val backupTreeUri = stringPreferencesKey("backup_tree_uri")
     val backupAuto = booleanPreferencesKey("backup_auto")
@@ -282,6 +283,8 @@ class SettingsStore(private val context: Context) {
     suspend fun setMangaFilter(v: String) = context.dataStore.edit { it[Keys.mangaFilter] = v }
     val mangaVolumeKeys: Flow<Boolean> = context.dataStore.data.map { it[Keys.mangaVolumeKeys] ?: false }
     suspend fun setMangaVolumeKeys(v: Boolean) = context.dataStore.edit { it[Keys.mangaVolumeKeys] = v }
+    val mangaDualCover: Flow<Boolean> = context.dataStore.data.map { it[Keys.mangaDualCover] ?: true }
+    suspend fun setMangaDualCover(v: Boolean) = context.dataStore.edit { it[Keys.mangaDualCover] = v }
     val mangaBrightness: Flow<Int> = context.dataStore.data.map { it[Keys.mangaBrightness] ?: 0 }
     suspend fun setMangaBrightness(v: Int) = context.dataStore.edit { it[Keys.mangaBrightness] = v }
 
