@@ -34,6 +34,8 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = false,
     val amoledBlack: Boolean = false,
+    /** Opaque bars instead of frosted glass; blur also turns itself off on low-RAM devices. */
+    val reduceTransparency: Boolean = false,
     /** Preferred stream height (e.g. 720); the closest available source is picked. */
     val preferredQuality: Int = 720,
     /** Quality preset: "auto" (network-aware), "data_saver", "best", or "manual" ([preferredQuality]). */
@@ -75,6 +77,7 @@ internal object Keys {
     val themeMode = stringPreferencesKey("theme_mode")
     val dynamicColor = booleanPreferencesKey("dynamic_color")
     val amoledBlack = booleanPreferencesKey("amoled_black")
+    val reduceTransparency = booleanPreferencesKey("reduce_transparency")
     val preferredQuality = intPreferencesKey("preferred_quality")
     val qualityMode = stringPreferencesKey("quality_mode")
     val autoPlayNext = booleanPreferencesKey("auto_play_next")
@@ -212,6 +215,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setThemeMode(mode: ThemeMode) = context.dataStore.edit { it[Keys.themeMode] = mode.name }
     suspend fun setDynamicColor(enabled: Boolean) = context.dataStore.edit { it[Keys.dynamicColor] = enabled }
     suspend fun setAmoledBlack(enabled: Boolean) = context.dataStore.edit { it[Keys.amoledBlack] = enabled }
+    suspend fun setReduceTransparency(enabled: Boolean) = context.dataStore.edit { it[Keys.reduceTransparency] = enabled }
     suspend fun setPreferredQuality(height: Int) = context.dataStore.edit { it[Keys.preferredQuality] = height }
     suspend fun setQualityMode(mode: String) = context.dataStore.edit { it[Keys.qualityMode] = mode }
     suspend fun setAutoPlayNext(enabled: Boolean) = context.dataStore.edit { it[Keys.autoPlayNext] = enabled }
@@ -368,6 +372,7 @@ internal fun Preferences.toSettings(): AppSettings {
         themeMode = this[Keys.themeMode]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: d.themeMode,
         dynamicColor = this[Keys.dynamicColor] ?: d.dynamicColor,
         amoledBlack = this[Keys.amoledBlack] ?: d.amoledBlack,
+        reduceTransparency = this[Keys.reduceTransparency] ?: d.reduceTransparency,
         preferredQuality = this[Keys.preferredQuality] ?: d.preferredQuality,
         qualityMode = this[Keys.qualityMode] ?: d.qualityMode,
         autoPlayNext = this[Keys.autoPlayNext] ?: d.autoPlayNext,

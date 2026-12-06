@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Restore
 import com.fuwanime.ui.components.FuwaSnackbarHost
 import com.fuwanime.ui.components.IconWithTooltip
 import androidx.compose.foundation.layout.heightIn
+import com.fuwanime.ui.components.LocalBlurEnabled
 import com.fuwanime.ui.components.LocalNavBarPadding
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -668,7 +669,7 @@ private fun AmbientBackdrop(url: String, modifier: Modifier = Modifier) {
         model = remember(url) { ImageRequest.Builder(context).data(url).size(64).memoryCacheKey("$url#ambient").crossfade(250).build() },
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh).blur(36.dp, BlurredEdgeTreatment.Rectangle),
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh).then(if (LocalBlurEnabled.current) Modifier.blur(36.dp, BlurredEdgeTreatment.Rectangle) else Modifier),
     )
 }
 

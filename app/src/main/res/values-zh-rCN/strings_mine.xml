@@ -84,6 +84,8 @@
     <string name="mine_dynamic_color_desc">跟随壁纸颜色（Material You）</string>
     <string name="mine_amoled">纯黑（AMOLED）</string>
     <string name="mine_amoled_desc">深色模式下使用纯黑背景，更省电</string>
+    <string name="mine_reduce_transparency">降低透明度</string>
+    <string name="mine_reduce_transparency_desc">关闭顶部栏的毛玻璃模糊效果。内存较小的手机会自动关闭。</string>
     <string name="mine_default_quality">默认画质</string>
     <string name="mine_quality_mode">画质模式</string>
     <string name="mine_quality_auto">自动</string>

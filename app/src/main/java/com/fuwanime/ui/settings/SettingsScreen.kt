@@ -29,7 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import com.fuwanime.ui.components.readableWidth
 import com.fuwanime.ui.components.frostedStyle
 import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.hazeEffect
+import com.fuwanime.ui.components.frosted
 import dev.chrisbanes.haze.HazeState
 import android.os.Build
 import android.Manifest
@@ -52,6 +52,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteForever
@@ -297,7 +298,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 scrollBehavior = scrollBehavior,
                 // Transparent so the frosted layer shows the list scrolling underneath.
                 colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
-                modifier = Modifier.hazeEffect(hazeState, frostedStyle()),
+                modifier = Modifier.frosted(hazeState),
             )
         },
         snackbarHost = { FuwaSnackbarHost(snackbar) },
@@ -345,6 +346,9 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
             item {
                 SwitchRow(Icons.Rounded.Contrast, stringResource(R.string.mine_amoled), stringResource(R.string.mine_amoled_desc), s.amoledBlack) {
                     vm.update { setAmoledBlack(it) }
+                }
+                SwitchRow(Icons.Rounded.BlurOff, stringResource(R.string.mine_reduce_transparency), stringResource(R.string.mine_reduce_transparency_desc), s.reduceTransparency) {
+                    vm.update { setReduceTransparency(it) }
                 }
             }
 
