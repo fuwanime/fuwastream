@@ -1,4 +1,5 @@
 package com.fuwanime.ui.home
+import com.fuwanime.ui.components.FuwaLinearProgress
 
 import androidx.activity.compose.ReportDrawnWhen
 import com.fuwanime.R
@@ -575,8 +576,8 @@ private fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewMode
             when (install) {
                 is HomeViewModel.Install.Downloading -> {
                     Text(stringResource(R.string.browse_update_downloading), style = MaterialTheme.typography.labelLarge)
-                    if (install.progress >= 0f) LinearProgressIndicator(progress = { install.progress }, modifier = Modifier.fillMaxWidth())
-                    else LinearProgressIndicator(Modifier.fillMaxWidth())
+                    if (install.progress >= 0f) FuwaLinearProgress(Modifier.fillMaxWidth(), progress = { install.progress })
+                    else FuwaLinearProgress(Modifier.fillMaxWidth())
                 }
                 else -> {
                     val failure = when (install) {

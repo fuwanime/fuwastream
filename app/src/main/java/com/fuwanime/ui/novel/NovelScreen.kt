@@ -1,4 +1,5 @@
 package com.fuwanime.ui.novel
+import com.fuwanime.ui.components.FuwaLoading
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
@@ -81,7 +82,7 @@ fun NovelRoute(onNovel: (String) -> Unit, onBack: () -> Unit) {
         },
     ) { pad ->
         when {
-            loading -> Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) { CircularProgressIndicator() }
+            loading -> Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) { FuwaLoading() }
             novels.isEmpty() -> Box(Modifier.fillMaxSize().padding(pad).padding(24.dp), Alignment.Center) {
                 Text(error ?: stringResource(R.string.novel_empty), style = MaterialTheme.typography.bodyLarge)
             }

@@ -1,4 +1,5 @@
 package com.fuwanime.ui.profile
+import com.fuwanime.ui.components.FuwaLinearProgress
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -27,7 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -202,7 +202,7 @@ private fun Header(p: ProfileUi, displayName: String, onEdit: () -> Unit) {
         if (next == null) {
             Text(stringResource(R.string.profile_xp_max, p.xp.toInt()), style = MaterialTheme.typography.bodyMedium)
         } else {
-            LinearProgressIndicator(
+            FuwaLinearProgress(
                 progress = { ((p.xp - p.levelStartXp).toFloat() / (next - p.levelStartXp)).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth(),
                 color = levelColor,
@@ -218,7 +218,7 @@ private fun QuestCard(q: QuestUi, onClaim: () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(questRes(q.def.id)), style = MaterialTheme.typography.titleSmall)
-            LinearProgressIndicator(progress = { (q.progress.toFloat() / q.def.target).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+            FuwaLinearProgress(Modifier.fillMaxWidth(), progress = { (q.progress.toFloat() / q.def.target).coerceIn(0f, 1f) })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     val label = if (minutes) {

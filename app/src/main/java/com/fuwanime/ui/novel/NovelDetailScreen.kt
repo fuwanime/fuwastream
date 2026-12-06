@@ -1,4 +1,5 @@
 package com.fuwanime.ui.novel
+import com.fuwanime.ui.components.FuwaLoading
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -49,7 +50,7 @@ fun NovelDetailRoute(slug: String, onRead: (slug: String, number: Int) -> Unit, 
         val n = novel
         if (n == null) {
             Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) {
-                if (error != null) Text(error!!) else CircularProgressIndicator()
+                if (error != null) Text(error!!) else FuwaLoading()
             }
             return@Scaffold
         }

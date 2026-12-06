@@ -1,4 +1,5 @@
 package com.fuwanime.ui.manga
+import com.fuwanime.ui.components.FuwaLoading
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SearchOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -380,7 +380,7 @@ private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewM
                 if (state.loadingMore || (!state.endReached && state.error == null)) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+                            FuwaLoading(Modifier.size(28.dp))
                         }
                     }
                 }
