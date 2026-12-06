@@ -6,8 +6,14 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="external" path="." />
+        <!-- Translator account stores: emails, passwords and API keys in plain text. -->
+        <exclude domain="file" path="mangatranslate_accounts.json" />
+        <exclude domain="file" path="ismanga_accounts.json" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="external" path="." />
+        <!-- Translator account stores: emails, passwords and API keys in plain text. -->
+        <exclude domain="file" path="mangatranslate_accounts.json" />
+        <exclude domain="file" path="ismanga_accounts.json" />
     </device-transfer>
 </data-extraction-rules>

@@ -6,4 +6,7 @@
 -->
 <full-backup-content>
     <exclude domain="external" path="." />
+    <!-- Translator account stores: emails, passwords and API keys in plain text. -->
+    <exclude domain="file" path="mangatranslate_accounts.json" />
+    <exclude domain="file" path="ismanga_accounts.json" />
 </full-backup-content>
