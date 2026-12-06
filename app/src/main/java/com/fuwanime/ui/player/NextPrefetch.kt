@@ -17,10 +17,9 @@ private const val SHORT_EPISODE_MS = 3 * 60_000L
 /** True once the next episode's stream should be resolved in the background. Pure, so it is JVM-tested. */
 fun shouldPreResolve(positionMs: Long, durationMs: Long, nextId: String?, doneFor: String?, offline: Boolean): Boolean {
     if (nextId == null || offline || nextId == doneFor || durationMs <= 0 || positionMs < 0) return false
-    val progress = positionMs.toFloat() / durationMs
     // Short clips: 90 s left would be most of the episode, so only the progress rule applies.
-    val nearEnd = durationMs >= SHORT_EPISODE_MS && durationMs - positionMs <= PRERESOLVE_REMAINING_MS
-    return nearEnd || progress >= PRERESOLVE_MIN_PROGRESS
+    if (durationMs < SHORT_EPISODE_MS) return positionMs.toFloat() / durationMs >= PRERESOLVE_MIN_PROGRESS
+    return durationMs - positionMs <= PRERESOLVE_REMAINING_MS
 }
 
 /** A stream resolved ahead of time; stream URLs carry expiring tokens, hence the TTL. */
