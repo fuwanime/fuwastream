@@ -3,6 +3,7 @@ package com.fuwanime
 import com.fuwanime.ui.legal.FirstRunState
 import com.fuwanime.ui.legal.WhatsNewAction
 import com.fuwanime.ui.legal.isExistingInstall
+import com.fuwanime.ui.legal.migratedFirstRunDone
 import com.fuwanime.ui.legal.shouldShowFirstRun
 import com.fuwanime.ui.legal.whatsNewAction
 import org.junit.Assert.assertEquals
@@ -46,5 +47,13 @@ class FirstRunLogicTest {
         assertEquals(WhatsNewAction.Show, whatsNewAction(10, 9, fresh = false))
         assertEquals(WhatsNewAction.None, whatsNewAction(10, 10, fresh = false))
         assertEquals(WhatsNewAction.None, whatsNewAction(10, 11, fresh = false)) // downgrade
+    }
+
+    @Test fun startupMigrationMarksUpgradersDoneAndEveryoneElseExplicitlyNotDone() {
+        assertEquals(true, migratedFirstRunDone(ageConfirmed = true, firstRunDone = null, lastSeenVersionCode = null)) // upgrader
+        assertEquals(false, migratedFirstRunDone(false, null, null)) // fresh install before the age gate
+        // Age confirmed, then the process died mid first run: the flag is already false, so it is left alone.
+        assertEquals(null, migratedFirstRunDone(true, false, null))
+        assertEquals(null, migratedFirstRunDone(true, true, 5))
     }
 }

@@ -18,7 +18,7 @@ import com.fuwanime.data.manga.LastOutcome
 import com.fuwanime.data.manga.decodeLastOutcomes
 import com.fuwanime.data.manga.encodeLastOutcomes
 import com.fuwanime.ui.legal.Onboarding
-import com.fuwanime.ui.legal.isExistingInstall
+import com.fuwanime.ui.legal.migratedFirstRunDone
 import com.fuwanime.ui.library.FavoriteSort
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -206,14 +206,9 @@ class SettingsStore(private val context: Context) {
     /** Null while a flag was never written. */
     val onboarding: Flow<Onboarding> = context.dataStore.data.map { Onboarding(it[Keys.firstRunDone], it[Keys.lastSeenVersionCode]) }
 
-    /**
-     * An install that confirmed its age before this feature existed skips the first run. Run before the UI reads [onboarding].
-     * Any other install gets an explicit false, so a process death mid first run is not mistaken for an upgrade next launch.
-     */
+    /** An install that confirmed its age before this feature existed skips the first run. Run before the UI reads [onboarding]. */
     suspend fun migrateExistingInstall() = context.dataStore.edit {
-        if (it[Keys.firstRunDone] == null) {
-            it[Keys.firstRunDone] = isExistingInstall(it[Keys.ageConfirmed] == true, null, it[Keys.lastSeenVersionCode])
-        }
+        migratedFirstRunDone(it[Keys.ageConfirmed] == true, it[Keys.firstRunDone], it[Keys.lastSeenVersionCode])?.let { v -> it[Keys.firstRunDone] = v }
     }
 
     suspend fun completeFirstRun(versionCode: Int) = context.dataStore.edit {

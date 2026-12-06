@@ -16,6 +16,13 @@ data class FirstRunState(val step: Int = 0) {
 fun isExistingInstall(ageConfirmed: Boolean, firstRunDone: Boolean?, lastSeenVersionCode: Int?): Boolean =
     ageConfirmed && firstRunDone == null && lastSeenVersionCode == null
 
+/**
+ * The first_run_done value to write at startup, or null to leave it. Upgraders get true; every other install an explicit
+ * false, so a process death mid first run is not mistaken for an upgrade on the next launch.
+ */
+fun migratedFirstRunDone(ageConfirmed: Boolean, firstRunDone: Boolean?, lastSeenVersionCode: Int?): Boolean? =
+    if (firstRunDone != null) null else isExistingInstall(ageConfirmed, null, lastSeenVersionCode)
+
 /** After the age gate, once, for a fresh install only. [migrateExistingInstall] has already run for upgrades. */
 fun shouldShowFirstRun(ageConfirmed: Boolean, firstRunDone: Boolean?, lastSeenVersionCode: Int?): Boolean =
     ageConfirmed && firstRunDone != true && lastSeenVersionCode == null
