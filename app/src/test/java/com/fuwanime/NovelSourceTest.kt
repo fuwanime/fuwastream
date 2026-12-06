@@ -54,7 +54,7 @@ class NovelSourceTest {
         }
         server.start()
         base = server.url("/").toString().trimEnd('/')
-        source = NovelSource(OkHttpClient(), base = base)
+        source = NovelSource(OkHttpClient(), base = { base })
     }
 
     @After fun tearDown() = server.shutdown()

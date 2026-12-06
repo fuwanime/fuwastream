@@ -15,6 +15,8 @@ import com.fuwanime.data.local.DownloadEntity
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.AnimekompiSource
 import com.fuwanime.data.remote.RajadonghuaSource
+import com.fuwanime.data.remote.refererBaseFor
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.fuwanime.data.remote.isAnimekompiId
 import com.fuwanime.data.remote.isRajadonghuaId
 import kotlinx.coroutines.CoroutineScope
@@ -123,11 +125,16 @@ class DownloadRepository(
                 val request = DownloadManager.Request(Uri.parse(source.url))
                     .addRequestHeader("User-Agent", AnimeApiService.USER_AGENT)
                     .apply {
-                        if (isAnimekompiId(episode.id)) {
-                            addRequestHeader("Referer", AnimekompiSource.BASE + "/")
-                            addRequestHeader("Origin", AnimekompiSource.BASE)
-                        } else if (isRajadonghuaId(episode.id)) {
-                            addRequestHeader("Referer", RajadonghuaSource.BASE + "/")
+                        // Headers follow the host of the stream URL itself, not whatever base is current now.
+                        val streamUrl = source.url.toHttpUrlOrNull()
+                        if (streamUrl != null && isAnimekompiId(episode.id)) {
+                            refererBaseFor(streamUrl, AnimekompiSource.BASE, anime.animekompiBase)?.let {
+                                addRequestHeader("Referer", "$it/")
+                                addRequestHeader("Origin", it)
+                            }
+                        } else if (streamUrl != null && isRajadonghuaId(episode.id)) {
+                            refererBaseFor(streamUrl, RajadonghuaSource.BASE, anime.rajadonghuaBase)
+                                ?.let { addRequestHeader("Referer", "$it/") }
                         }
                     }
                     .setTitle(localizedContext(context).getString(R.string.system_download_title, show.title, episode.number))

@@ -42,14 +42,24 @@ data class KrAnimePage(val items: List<Anime>, val hasMore: Boolean)
 class KuramanimeSource(
     private val client: OkHttpClient,
     private val mature: suspend () -> Boolean = { false },
-    /** Overridable for tests; production always talks to [BASE]. */
-    private val base: String = BASE,
+    /** Current base URL: the compiled [BASE] unless a validated remote override is supplied (and for tests). */
+    private val base: () -> String = { BASE },
 ) {
 
     private val random = SecureRandom()
 
     /** Cloudflare's player token needs the cookies from the token response; keep them per source. */
     private val cookies = LinkedHashMap<String, String>()
+
+    private var cookieBase: String? = null
+
+    /** Cookies earned on one host must not travel to another: drop them when the base changes. */
+    @Synchronized
+    private fun dropCookiesOnBaseChange() {
+        val now = base()
+        if (cookieBase != null && cookieBase != now) cookies.clear()
+        cookieBase = now
+    }
 
     @Synchronized
     private fun rememberCookies(headers: okhttp3.Headers) {
@@ -61,10 +71,13 @@ class KuramanimeSource(
     }
 
     @Synchronized
-    private fun cookieHeader(extra: String? = null): String? = (listOfNotNull(extra) + cookies.map { (k, v) -> "$k=$v" })
-        .filter { it.isNotBlank() }
-        .joinToString("; ")
-        .ifBlank { null }
+    private fun cookieHeader(extra: String? = null): String? {
+        dropCookiesOnBaseChange()
+        return (listOfNotNull(extra) + cookies.map { (k, v) -> "$k=$v" })
+            .filter { it.isNotBlank() }
+            .joinToString("; ")
+            .ifBlank { null }
+    }
 
     private fun applyHeaders(builder: Request.Builder, extraHeaders: Map<String, String>, extraCookie: String? = null) {
         cookieHeader(extraCookie)?.let { builder.header("Cookie", it) }
@@ -79,7 +92,7 @@ class KuramanimeSource(
         withContext(Dispatchers.IO) {
             val req = Request.Builder().url(url).header("User-Agent", UA)
                 .header("Accept", "text/html,application/xhtml+xml,application/json,*/*")
-                .header("Referer", base)
+                .header("Referer", base())
             // Kuramanime cards do not expose genres. Let its own catalog filter remove Hentai
             // before parsing; detail/episode URLs stay accessible from existing history/favorites.
             val matureCookie = if (filterMatureCatalog && !mature()) "show_genre=only_not_hentai" else null
@@ -95,7 +108,7 @@ class KuramanimeSource(
         withContext(Dispatchers.IO) {
             val body = FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build()
             val req = Request.Builder().url(url).post(body).header("User-Agent", UA)
-                .header("Referer", base)
+                .header("Referer", base())
             applyHeaders(req, extraHeaders)
             client.newCall(req.build()).execute().use { r ->
                 rememberCookies(r.headers)
@@ -105,7 +118,7 @@ class KuramanimeSource(
         }
 
     suspend fun browse(order: String = "popular", page: Int = 1): KrAnimePage {
-        val html = get("$base/anime?order_by=$order&page=$page", filterMatureCatalog = true)
+        val html = get("${base()}/anime?order_by=$order&page=$page", filterMatureCatalog = true)
         val items = parseGrid(html)
         return KrAnimePage(items, items.isNotEmpty())
     }
@@ -116,7 +129,7 @@ class KuramanimeSource(
         val q = query.trim()
         if (q.isEmpty()) return emptyList()
         val html = get(
-            "$base/anime?search=" + URLEncoder.encode(q, "UTF-8") + "&order_by=popular&page=1",
+            "${base()}/anime?search=" + URLEncoder.encode(q, "UTF-8") + "&order_by=popular&page=1",
             filterMatureCatalog = true,
         )
         return parseGrid(html)
@@ -125,13 +138,13 @@ class KuramanimeSource(
     /** Tries search first; falls back to resolving direct slug-like url patterns is not needed. */
     suspend fun schedule(day: String): List<Anime> {
         // day: monday..sunday (English lowercase) — kuramanime uses same names
-        val html = get("$base/schedule?scheduled_day=$day", filterMatureCatalog = true)
+        val html = get("${base()}/schedule?scheduled_day=$day", filterMatureCatalog = true)
         return parseGrid(html)
     }
 
     suspend fun detail(animeId: String): Anime {
         val (siteId, slug, _) = KuramanimeId.parts(animeId) ?: throw IOException("Invalid Kuramanime id")
-        val html = get("$base/anime/$siteId/$slug")
+        val html = get("${base()}/anime/$siteId/$slug")
         return parseDetail(html, siteId, slug)
     }
 
@@ -140,11 +153,11 @@ class KuramanimeSource(
         // The site paginates 13 episode links per page. Long-running titles may not have /episode/1
         // (One Piece starts at 989), so fall back to the detail page's ?page=N episode list.
         val fromEpisodePages = collectEpisodes(siteId, slug) { page ->
-            "$base/anime/$siteId/$slug/episode/1?page=$page"
+            "${base()}/anime/$siteId/$slug/episode/1?page=$page"
         }
         if (fromEpisodePages.isNotEmpty()) return fromEpisodePages
         return collectEpisodes(siteId, slug) { page ->
-            "$base/anime/$siteId/$slug?page=$page"
+            "${base()}/anime/$siteId/$slug?page=$page"
         }
     }
 
@@ -173,7 +186,7 @@ class KuramanimeSource(
         // 1) page token
         val token = fetchPageToken()
         // 2) fetch authorized player fragment
-        val url = "$base/anime/$siteId/$slug/episode/$ep?$PAGE_TOKEN_KEY=${enc(token)}&$SERVER_KEY=kuramadrive&page=1"
+        val url = "${base()}/anime/$siteId/$slug/episode/$ep?$PAGE_TOKEN_KEY=${enc(token)}&$SERVER_KEY=kuramadrive&page=1"
         val html = postForm(url, mapOf("authorization" to AUTH_VALUE), extraHeaders = mapOf("X-Requested-With" to "XMLHttpRequest"))
         val sources = parseSources(html)
         val currentEp = Episode(
@@ -187,7 +200,7 @@ class KuramanimeSource(
     private suspend fun fetchPageToken(): String {
         val reqId = randomId(6)
         return get(
-            "$base/$AUTH_ROUTE_PREFIX$AUTH_ROUTE_FILE",
+            "${base()}/$AUTH_ROUTE_PREFIX$AUTH_ROUTE_FILE",
             extraHeaders = mapOf(
                 "X-Fuck-ID" to "$AUTH_KEY:$AUTH_TOKEN",
                 "X-Request-ID" to reqId,

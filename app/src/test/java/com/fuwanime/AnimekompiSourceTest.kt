@@ -33,7 +33,7 @@ class AnimekompiSourceTest {
     @Before fun setUp() {
         server.start()
         base = server.url("/").toString().trimEnd('/')
-        source = AnimekompiSource(OkHttpClient(), base = base)
+        source = AnimekompiSource(OkHttpClient(), base = { base })
     }
 
     @After fun tearDown() = server.shutdown()
