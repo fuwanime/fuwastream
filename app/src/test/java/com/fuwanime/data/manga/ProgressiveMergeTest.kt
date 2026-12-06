@@ -42,7 +42,7 @@ class ProgressiveMergeTest {
     @Test fun failingSourceDoesNotStopTheFlow() = runTest {
         val bad: suspend () -> List<MangaChapter> = { delay(10); throw IOException("down") }
         val out = progressiveMerge(src(100, "a"), listOf(bad, src(200, "c"))).toList()
-        assertEquals(3, out.size)
+        assertEquals(2, out.size) // the failed source answered before the opened one, so it was held
         assertEquals(listOf("a", "c"), out.last().chapters.ids())
         assertNull(out.last().primaryError)
     }
