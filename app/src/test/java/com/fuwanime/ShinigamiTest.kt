@@ -6,7 +6,6 @@ import com.fuwanime.data.manga.ShDetailDto
 import com.fuwanime.data.manga.ShListDto
 import com.fuwanime.data.manga.ShPagesDto
 import com.fuwanime.data.manga.isShinigamiId
-import com.fuwanime.data.manga.needsDoh
 import com.fuwanime.data.manga.sameTitle
 import com.fuwanime.data.manga.shChapterNumber
 import com.fuwanime.data.manga.toChapter
@@ -76,17 +75,5 @@ class ShinigamiTest {
         // A short alt-title fragment (comma split) must not pull in a different title.
         assertFalse(sameTitle("Love", "Love Is War", listOf("Love")))
         assertTrue(sameTitle("Love", "Love", emptyList()))
-    }
-
-    @Test fun dohCoversMangaHosts() {
-        assertTrue(needsDoh("api.comix.ws"))
-        assertTrue(needsDoh("comix.ws"))
-        assertTrue(needsDoh("api.shngm.io"))
-        assertTrue(needsDoh("assets.shngm.id"))
-        assertTrue(needsDoh("komiku.org"))
-        assertTrue(needsDoh("rawkuma.net"))
-        assertTrue(needsDoh("cdn.rawkuma.com"))
-        assertFalse(needsDoh("xyz-api.animein.net"))
-        assertFalse(needsDoh("evilshngm.io"))
     }
 }

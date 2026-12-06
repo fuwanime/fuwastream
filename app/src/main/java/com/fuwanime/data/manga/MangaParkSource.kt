@@ -16,7 +16,9 @@ const val MP_PREFIX = "mp:"
 
 fun isMangaParkId(id: String): Boolean = id.startsWith(MP_PREFIX)
 
-class MangaParkSource(private val client: OkHttpClient) {
+class MangaParkSource(private val client: OkHttpClient) : MangaSource {
+    override val id = "mp"
+    override val hosts = listOf("mangapark.cc")
     private val base = "https://mangapark.cc"
 
     private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
@@ -50,7 +52,7 @@ class MangaParkSource(private val client: OkHttpClient) {
         return MangaPage(items, items.size, 0)
     }
 
-    suspend fun find(names: List<String>): Manga? {
+    override suspend fun find(names: List<String>): Manga? {
         firstHit(names, 4) { name -> search(name).firstOrNull { sameTitle(name, it.title, it.altTitles) } }?.let { return it }
         // fallback: try slugified name directly
         for (name in names.filter { it.isNotBlank() }.distinct().take(2)) {
@@ -61,19 +63,19 @@ class MangaParkSource(private val client: OkHttpClient) {
         return null
     }
 
-    suspend fun detail(id: String): Manga {
+    override suspend fun detail(id: String): Manga {
         val slug = slugOf(id)
         val html = get("$base/manga/$slug") ?: throw IllegalStateException("Manga not found")
         return parseDetail(html, slug)
     }
 
-    suspend fun chapters(id: String): List<MangaChapter> {
+    override suspend fun chapters(id: String): List<MangaChapter> {
         val slug = slugOf(id)
         val html = get("$base/manga/$slug/chapters") ?: return emptyList()
         return pickChapters(parseChapters(html, slug), "en")
     }
 
-    suspend fun pages(chapterId: String): List<String> {
+    override suspend fun pages(chapterId: String): List<String> {
         val raw = chapterId.removePrefix(MP_PREFIX)
         // formats: "<slug>|<path>" or "<slug>|/read/..."
         val path = raw.substringAfter('|', "")

@@ -5,6 +5,7 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -165,7 +166,14 @@ fun parseWebtoonPages(html: String): List<String> {
 // ---------------------------------------------------------------------------
 
 /** LINE Webtoon calls for [MangaRepository]: search, detail, chapters, pages. */
-class WebtoonSource(private val client: OkHttpClient) {
+class WebtoonSource(private val client: OkHttpClient) : MangaSource {
+    override val id = "wt"
+    override val hosts = listOf("webtoons.com", "pstatic.net")
+
+    // The panel CDN rejects requests without its own Referer (HTTP 403).
+    override fun requestHeaders(url: HttpUrl): Map<String, String> =
+        if (isWebtoonImage(url.toString())) mapOf("Referer" to WT_REFERER) else emptyMap()
+
     /** Body plus the final URL after redirects (webtoons.com redirects a wrong slug to the canonical one). */
     private suspend fun getWithUrl(url: String): Pair<String, String> = withContext(Dispatchers.IO) {
         client.newCall(
@@ -198,11 +206,11 @@ class WebtoonSource(private val client: OkHttpClient) {
     }
 
     /** The Webtoon entry for a title (tries each name), matched by normalised title. */
-    suspend fun find(names: List<String>): Manga? {
+    override suspend fun find(names: List<String>): Manga? {
         return firstHit(names, 3) { name -> search(name).firstOrNull { sameTitle(name, it.title, it.altTitles) } }
     }
 
-    suspend fun detail(id: String): Manga {
+    override suspend fun detail(id: String): Manga {
         val raw = id.raw()
         val kind = raw.substringBefore(':')
         val titleNo = raw.substringAfter(':')
@@ -232,7 +240,7 @@ class WebtoonSource(private val client: OkHttpClient) {
     }
 
     /** Every episode, oldest first for reading order; the API pages through a cursor. */
-    suspend fun chapters(id: String): List<MangaChapter> {
+    override suspend fun chapters(id: String): List<MangaChapter> {
         val raw = id.raw()
         val kind = raw.substringBefore(':')
         val titleNo = raw.substringAfter(':')
@@ -259,7 +267,7 @@ class WebtoonSource(private val client: OkHttpClient) {
     }
 
     /** Panel images of one chapter, from the viewer HTML at the path stored in the chapter id. */
-    suspend fun pages(chapterId: String): List<String> {
+    override suspend fun pages(chapterId: String): List<String> {
         val raw = chapterId.raw()
         val path = raw.trim('/')
         return parseWebtoonPages(get("https://www.webtoons.com/$path"))

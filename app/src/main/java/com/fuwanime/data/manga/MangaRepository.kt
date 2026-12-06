@@ -1,12 +1,9 @@
 package com.fuwanime.data.manga
 
 import com.fuwanime.util.runSuspendCatching
-import com.fuwanime.R
 import com.fuwanime.data.local.MangaChapterCacheEntity
 import com.fuwanime.data.local.MangaSourceLinkEntity
 import com.fuwanime.data.isMatureAnimeGenre
-import com.fuwanime.util.UiText
-import com.fuwanime.util.UiTextException
 import com.fuwanime.util.BoundedCache
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +49,8 @@ class MangaRepository(
     private val mangaPark: MangaParkSource? = null,
     /** Raw Japanese manga source; ids start with "rk:". */
     private val rawkuma: RawkumaSource? = null,
+    /** Routing and merge registry; defaults to the typed sources above in rank order. */
+    private val sources: MangaSources = MangaSources(listOfNotNull(shinigami, komiku, webtoon, kakaManga, mangaPark, rawkuma)),
     /** "Konten dewasa" setting: explicit genres stay out of the genre sheet while it is off. */
     private val mature: suspend () -> Boolean = { false },
     /** The manga HTTP cache; emptied by user refresh and retry so they reach the network. */
@@ -210,11 +209,9 @@ class MangaRepository(
     /** The first source that has a title by one of [names]. Never throws. */
     suspend fun findAnywhere(names: List<String>): Manga? {
         suspend fun look(block: suspend () -> Manga?) = runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.getOrNull()
+        // MangaPark and KakaManga are covered by findEnglish (search first, then direct lookup).
         return look { findEnglish(names) }
-            ?: look { shinigami?.find(names) }
-            ?: look { komiku?.find(names) }
-            ?: look { webtoon?.find(names) }
-            ?: look { rawkuma?.find(names) }
+            ?: sources.list.filter { it.id != "mp" && it.id != "kk" }.firstNotNullOfOrNull { s -> look { s.find(names) } }
     }
 
     /** Every chapter of [manga] on every source, all languages. Fails only if every source fails. */
@@ -230,21 +227,15 @@ class MangaRepository(
         return flow {
             val names = listOf(manga.title) + manga.altTitles.filter { n -> n.count(Char::isLetterOrDigit) >= 5 }
             val knownIds = ConcurrentHashMap.newKeySet<String>().apply { add(manga.id) }
-            val prefixes = listOf(SH_PREFIX, KM_PREFIX, WT_PREFIX, KK_PREFIX, MP_PREFIX, RK_PREFIX)
-            val finders: List<(suspend () -> Manga?)?> = listOf(
-                shinigami?.let { { it.find(names) } }, komiku?.let { { it.find(names) } }, webtoon?.let { { it.find(names) } },
-                kakaManga?.let { { it.find(names) } }, mangaPark?.let { { it.find(names) } }, rawkuma?.let { { it.find(names) } },
-            )
-            val skips = listOf(
-                isShinigamiId(manga.id), isKomikuId(manga.id), isWebtoonId(manga.id),
-                isKakaMangaId(manga.id), isMangaParkId(manga.id), isRawkumaId(manga.id) || !manga.allowsRawkuma(),
-            )
+            val asked = sources.list.filter { it.accepts(manga) && !manga.id.startsWith("${it.id}:") }
+            val prefixes = asked.map { "${it.id}:" }
             if (store != null && !pruned.get()) scope.launch { runSuspendCatching { store.prune(now()) }.onSuccess { pruned.set(true) } }
             // Stale-while-revalidate: show the lists remembered from an earlier run at once, the real merge follows.
-            storedParts(manga.id, prefixes.filterIndexed { i, _ -> !skips[i] })?.let { emit(MergeProgress(it, 0, 1 + skips.count { s -> !s })) }
+            storedParts(manga.id, prefixes)?.let { emit(MergeProgress(it, 0, 1 + asked.size)) }
             // A lookup that threw or timed out (429, offline) must not pin a partial merge; one that found nothing may.
             val threw = AtomicBoolean(false)
-            fun other(skip: Boolean, prefix: String, find: (suspend () -> Manga?)?): (suspend () -> List<MangaChapter>)? = if (skip) null else ({
+            fun other(source: MangaSource): suspend () -> List<MangaChapter> = {
+                val prefix = "${source.id}:"
                 val decision = store?.let { runSuspendCatching { linkDecision(it.link(manga.id, prefix), now()) }.getOrNull() } ?: LinkDecision.Search
                 val id = when (decision) {
                     is LinkDecision.Use -> decision.id
@@ -252,10 +243,10 @@ class MangaRepository(
                     LinkDecision.Search -> {
                         // Shared per source+title, so Detail and Reader do not each send their own lookup burst.
                         // null = timed out, Result failure = threw: neither is stored as "no match".
-                        val r = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { runSuspendCatching { findFlight.get("$prefix${manga.id}") { find?.invoke() } } }
+                        val r = withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { runSuspendCatching { findFlight.get("$prefix${manga.id}") { source.find(names) } } }
                         if (r == null || r.isFailure) threw.set(true)
                         val m = r?.getOrNull()
-                        if (r != null && r.isSuccess && find != null) {
+                        if (r != null && r.isSuccess) {
                             runSuspendCatching { store?.putLink(MangaSourceLinkEntity(manga.id, prefix, m?.id, now())) }
                         }
                         m?.id
@@ -271,8 +262,8 @@ class MangaRepository(
                     }
                     r.getOrThrow().orEmpty()
                 }
-            })
-            val others = prefixes.indices.mapNotNull { other(skips[it], prefixes[it], finders[it]) }
+            }
+            val others = asked.map(::other)
             val primary: suspend () -> List<MangaChapter> = {
                 ownChapterCache[manga.id] ?: (withTimeoutOrNull(PRIMARY_CHAPTERS_TIMEOUT_MS) { chapters(manga.id) }
                     ?: throw java.io.IOException("Chapters unavailable")).also { if (it.isNotEmpty()) ownChapterCache[manga.id] = it }
@@ -283,7 +274,7 @@ class MangaRepository(
             if (done.chapters.isNotEmpty()) { if (!threw.get()) mergedCache[manga.id] = done.chapters; return@flow }
             // Nothing yet: actively discover alternatives by title.
             val altNames = (listOf(manga.title) + manga.altTitles).filter { it.isNotBlank() }.distinct()
-            val alts = findAlternatives(altNames, includeRaw = manga.allowsRawkuma()).filter { it.id !in knownIds }
+            val alts = findAlternatives(altNames, manga).filter { it.id !in knownIds }
             if (alts.isNotEmpty()) {
                 val extra = coroutineScope {
                     alts.map { m -> async { runSuspendCatching { withTimeoutOrNull(OTHER_CHAPTERS_TIMEOUT_MS) { chapters(m.id) }.orEmpty() } } }
@@ -322,30 +313,17 @@ class MangaRepository(
     /** The merged list when it is already known, so a reopened title shows at once. */
     fun cachedMerged(mangaId: String): List<MangaChapter>? = mergedCache[mangaId]
 
-    private suspend fun findAlternatives(names: List<String>, includeRaw: Boolean = true): List<Manga> = coroutineScope {
-        val lookups = buildList<suspend () -> Manga?> {
-            if (mangaPark != null) add { mangaPark.find(names) }
-            if (kakaManga != null) add { kakaManga.find(names) }
-            if (webtoon != null) add { webtoon.find(names) }
-            if (shinigami != null) add { shinigami.find(names) }
-            if (komiku != null) add { komiku.find(names) }
-            if (includeRaw && rawkuma != null) add { rawkuma.find(names) }
-        }
+    private suspend fun findAlternatives(names: List<String>, manga: Manga): List<Manga> = coroutineScope {
+        val lookups = sources.list.filter { it.accepts(manga) }
         if (lookups.isEmpty()) return@coroutineScope emptyList()
-        lookups.map { fn -> async { runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { fn() } }.getOrNull() } }
+        lookups.map { s -> async { runSuspendCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { s.find(names) } }.getOrNull() } }
             .awaitAll().filterNotNull().distinctBy { it.id }
     }
 
     suspend fun detail(id: String): Manga = detailFlight.get(id) { loadDetail(id) }
 
     private suspend fun loadDetail(id: String): Manga {
-        if (isShinigamiId(id)) return shinigami?.detail(id) ?: throw notFound()
-        if (isKomikuId(id)) return komiku?.detail(id) ?: throw notFound()
-        if (isWebtoonId(id)) return webtoon?.detail(id) ?: throw notFound()
-        if (isKakaMangaId(id)) return kakaManga?.detail(id) ?: throw notFound()
-        if (isMangaParkId(id)) return mangaPark?.detail(id) ?: throw notFound()
-        if (isRawkumaId(id)) return rawkuma?.detail(id) ?: throw notFound()
-        throw notFound()
+        return (sources.forId(id) ?: throw mangaNotFound()).detail(id)
     }
 
     /** [fresh] skips the "stored list is recent" shortcut, for callers that look for a chapter that may be new. */
@@ -364,13 +342,7 @@ class MangaRepository(
     }
 
     private suspend fun loadChapters(id: String): List<MangaChapter> {
-        if (isShinigamiId(id)) return shinigami?.chapters(id).orEmpty()
-        if (isKomikuId(id)) return komiku?.chapters(id).orEmpty()
-        if (isWebtoonId(id)) return webtoon?.chapters(id).orEmpty()
-        if (isKakaMangaId(id)) return kakaManga?.chapters(id).orEmpty()
-        if (isMangaParkId(id)) return mangaPark?.chapters(id).orEmpty()
-        if (isRawkumaId(id)) return rawkuma?.chapters(id).orEmpty()
-        return emptyList()
+        return sources.forId(id)?.chapters(id).orEmpty()
     }
 
     /** Release feed (best-effort). Comix removed; returns cached/empty if unavailable. */
@@ -387,25 +359,13 @@ class MangaRepository(
         if (forceRefresh) loadPages(chapterId) else pagesFlight.get(chapterId) { loadPages(chapterId) }
 
     private suspend fun loadPages(chapterId: String): List<String> {
-        if (isShinigamiId(chapterId)) return shinigami?.pages(chapterId).orEmpty()
-        if (isKomikuId(chapterId)) return komiku?.pages(chapterId).orEmpty()
-        if (isWebtoonId(chapterId)) return webtoon?.pages(chapterId).orEmpty()
-        if (isKakaMangaId(chapterId)) return kakaManga?.pages(chapterId).orEmpty()
-        if (isMangaParkId(chapterId)) return mangaPark?.pages(chapterId).orEmpty()
-        if (isRawkumaId(chapterId)) return rawkuma?.pages(chapterId).orEmpty()
-        return emptyList()
+        return sources.forId(chapterId)?.pages(chapterId).orEmpty()
     }
 
     /** Aggregated genre list from all anime/manga sources used by FuwaStream (deduped, cleaned). */
     suspend fun tags(): List<MangaTag> = mangaGenresFromAllSources()
         .filter { mature() || !isMatureAnimeGenre(it) }
         .map { name -> MangaTag(id = name, name = name, group = "genre") }
-
-    /** Rawkuma has Japanese originals; it is only relevant to Manga entries (unknown type still passes). */
-    private fun Manga.allowsRawkuma(): Boolean =
-        type == null || (!type.equals("Manhwa", ignoreCase = true) && !type.equals("Manhua", ignoreCase = true))
-
-    private fun notFound() = UiTextException(UiText(R.string.manga_error_not_found))
 
     private companion object {
         const val PAGE_SIZE = 30

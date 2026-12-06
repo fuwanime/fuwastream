@@ -22,7 +22,15 @@ class RawkumaSource(
     private val client: OkHttpClient,
     /** "Konten dewasa" setting: while off, Rawkuma's own listing hides explicit genres. */
     private val mature: suspend () -> Boolean = { true },
-) {
+) : MangaSource {
+    override val id = "rk"
+    override val hosts = listOf("rawkuma.net", "rawkuma.com")
+    override val dohHosts get() = hosts
+
+    /** Raw Japanese manga: never offered for Manhwa/Manhua (unknown type still passes). */
+    override fun accepts(manga: Manga) =
+        manga.type == null || (!manga.type.equals("Manhwa", ignoreCase = true) && !manga.type.equals("Manhua", ignoreCase = true))
+
     private val base = "https://rawkuma.net"
     private val moshi = com.squareup.moshi.Moshi.Builder().build()
     private val mapAdapter = moshi.adapter(Map::class.java)
@@ -82,7 +90,7 @@ class RawkumaSource(
         return emptyList()
     }
 
-    suspend fun find(names: List<String>): Manga? {
+    override suspend fun find(names: List<String>): Manga? {
         firstHit(names, 4) { name -> search(name).firstOrNull { sameTitle(name, it.title, it.altTitles) } }?.let { return it }
         for (name in names.filter { it.isNotBlank() }.distinct().take(2)) {
             val slug = slugify(name)
@@ -93,21 +101,21 @@ class RawkumaSource(
         return null
     }
 
-    suspend fun detail(id: String): Manga {
+    override suspend fun detail(id: String): Manga {
         val slug = slugOf(id)
         if (slug.isBlank()) throw IllegalStateException("Manga not found")
         val html = get("$base/manga/$slug/") ?: throw IllegalStateException("Manga not found")
         return parseDetail(html, slug)
     }
 
-    suspend fun chapters(id: String): List<MangaChapter> {
+    override suspend fun chapters(id: String): List<MangaChapter> {
         val slug = slugOf(id)
         if (slug.isBlank()) return emptyList()
         val html = get("$base/manga/$slug/") ?: return emptyList()
         return pickChapters(parseChapters(html, slug), "ja")
     }
 
-    suspend fun pages(chapterId: String): List<String> {
+    override suspend fun pages(chapterId: String): List<String> {
         val raw = chapterId.removePrefix(RK_PREFIX)
         val slug = raw.substringBefore('|').trim()
         val chapterSlug = raw.substringAfter('|', "").trim().trim('/')
