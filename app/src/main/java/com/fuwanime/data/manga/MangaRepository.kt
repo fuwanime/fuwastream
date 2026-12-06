@@ -3,6 +3,8 @@ package com.fuwanime.data.manga
 import com.fuwanime.R
 import com.fuwanime.data.isMatureAnimeGenre
 import com.fuwanime.util.UiText
+import com.fuwanime.util.perfSpan
+import com.fuwanime.util.traceSection
 import com.fuwanime.util.UiTextException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
@@ -191,7 +193,7 @@ class MangaRepository(
     }
 
     /** [manga] plus the same title on the other sources; a lookup that fails or takes over timeout is left out. */
-    suspend fun sources(manga: Manga): List<Manga> = sourceCache[manga.id] ?: coroutineScope {
+    suspend fun sources(manga: Manga): List<Manga> = sourceCache[manga.id] ?: perfSpan("manga.sources") { coroutineScope {
         val names = listOf(manga.title) + manga.altTitles.filter { n -> n.count(Char::isLetterOrDigit) >= 5 }
         suspend fun look(block: suspend () -> Manga?) = runCatching { withTimeoutOrNull(LOOKUP_TIMEOUT_MS) { block() } }.getOrNull()
         val others = listOfNotNull(
@@ -204,10 +206,10 @@ class MangaRepository(
                 ?.let { source -> async { look { source.find(names) } } },
         ).awaitAll().filterNotNull()
         (listOf(manga) + others).distinctBy { it.id }.also { sourceCache[manga.id] = it }
-    }
+    } }
 
     /** Every chapter of [manga] on every source, all languages. Fails only if every source fails. */
-    suspend fun mergedChapters(manga: Manga): List<MangaChapter> = mergedCache[manga.id] ?: coroutineScope {
+    suspend fun mergedChapters(manga: Manga): List<MangaChapter> = mergedCache[manga.id] ?: perfSpan("manga.merge") { coroutineScope {
         val found = sources(manga)
         val results = found.mapIndexed { i, m ->
             async {
@@ -218,7 +220,7 @@ class MangaRepository(
                 }
             }
         }.awaitAll()
-        val merged = results.flatMap { it.getOrDefault(emptyList()) }
+        val merged = traceSection("manga.merge.flatten") { results.flatMap { it.getOrDefault(emptyList()) } }
         if (merged.isNotEmpty()) return@coroutineScope merged.also { mergedCache[manga.id] = it }
         // Primary yielded nothing: actively discover alternatives by title.
         if (results.firstOrNull()?.isFailure == true || merged.isEmpty()) {
@@ -234,7 +236,7 @@ class MangaRepository(
         }
         if (results.all { it.isFailure }) throw (results.first().exceptionOrNull() ?: notFound())
         merged.also { mergedCache[manga.id] = it }
-    }
+    } }
 
     fun clearMerged(mangaId: String) {
         sourceCache.remove(mangaId)
