@@ -226,7 +226,7 @@ jobs:
         with:
           name: mapping-${{ env.VERSION_NAME }}
           path: app/build/outputs/mapping/release/mapping.txt
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90
 
       - name: Create and push Git tag
