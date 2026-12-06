@@ -76,6 +76,7 @@ class MangaCacheMigrationTest {
         assertEquals(16, db.openHelper.writableDatabase.version)
         db.close()
         context.deleteDatabase(name)
+        Unit // JUnit needs a void test method
     }
 
     @Test fun deleteAllDataClearsTheDerivedCaches() = runBlocking {
