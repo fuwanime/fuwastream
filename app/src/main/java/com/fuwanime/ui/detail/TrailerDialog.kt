@@ -166,18 +166,24 @@ internal class TrailerBridge(private val onError: () -> Unit) {
  * (true = do not load, and do not hand off to an external app). Sub-frame loads are left alone —
  * the player hops through google.com/googlevideo.com while streaming.
  */
+/** Registrable domains whose pages may load as the trailer's main frame; subdomains included. */
+private val PLAYER_DOMAINS = setOf(
+    "youtube.com", "youtube-nocookie.com", "youtu.be",
+    "dailymotion.com", "dmcdn.net",
+    // Watch pages pass through consent/sign-in and static hosts before playing.
+    "google.com", "googlevideo.com", "gstatic.com", "ytimg.com",
+)
+
+/** https only; the host (lowercased, no trailing dot) is a player domain or one of its subdomains. */
+internal fun isTrailerPlayerUrl(scheme: String?, host: String?): Boolean {
+    if (!scheme.equals("https", ignoreCase = true)) return false
+    val h = host?.lowercase()?.trimEnd('.') ?: return false
+    return PLAYER_DOMAINS.any { h == it || h.endsWith(".$it") }
+}
+
 internal class TrailerWebViewClient : WebViewClient() {
-    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-        if (!request.isForMainFrame) return false
-        val host = request.url.host?.removePrefix("www.").orEmpty()
-        val playerHost = host == "youtube.com" || host == "youtube-nocookie.com" ||
-            host == "dailymotion.com" || host == "dm.com" ||
-            // Watch pages redirect through consent/sign-in hosts before playing; blocking these
-            // would leave a blank page instead of a video.
-            host.endsWith("google.com") || host == "consent.youtube.com" || host == "googlevideo.com" ||
-            host.endsWith("gstatic.com") || host.endsWith("ytimg.com")
-        return !playerHost
-    }
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+        request.isForMainFrame && !isTrailerPlayerUrl(request.url.scheme, request.url.host)
 }
 
 /** Hosts the embed player's fullscreen surface and restores the window when it closes. */

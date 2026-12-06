@@ -14,11 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fuwanime.FuwaApp
-import com.fuwanime.data.local.NovelProgressEntity
+import com.fuwanime.R
 import com.fuwanime.data.novel.Novel
 import com.fuwanime.data.novel.NovelChapter
 
@@ -30,18 +31,19 @@ fun NovelDetailRoute(slug: String, onRead: (slug: String, number: Int) -> Unit, 
     var novel by remember { mutableStateOf<Novel?>(null) }
     var chapters by remember { mutableStateOf<List<NovelChapter>>(emptyList()) }
     var error by remember { mutableStateOf<String?>(null) }
+    val loadFailed = stringResource(R.string.novel_load_failed)
     val progress by repo.progressFor(slug).collectAsState(initial = null)
 
     LaunchedEffect(slug) {
         runCatching { repo.detail(slug) to repo.chapters(slug) }
             .onSuccess { (n, c) -> novel = n; chapters = c }
-            .onFailure { error = it.message ?: "Gagal memuat" }
+            .onFailure { error = it.message ?: loadFailed }
     }
 
     Scaffold(topBar = {
         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(4.dp)) {
-            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, "Kembali") }
-            Text("Detail novel", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, stringResource(R.string.novel_back)) }
+            Text(stringResource(R.string.novel_detail_title), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.titleMedium)
         }
     }) { pad ->
         val n = novel
@@ -79,20 +81,20 @@ fun NovelDetailRoute(slug: String, onRead: (slug: String, number: Int) -> Unit, 
                 if (p != null) {
                     Spacer(Modifier.height(12.dp))
                     FilledTonalButton(onClick = { onRead(slug, p.chapterNumber) }) {
-                        Text("Lanjut baca dari Bab ${p.chapterNumber}")
+                        Text(stringResource(R.string.novel_continue_reading, p.chapterNumber))
                     }
                 }
                 Spacer(Modifier.height(16.dp))
-                Text("${chapters.size} bab", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.novel_chapter_count, chapters.size), style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(6.dp))
             }
             if (chapters.isEmpty() && error == null) {
-                item { Text("Belum ada bab.", style = MaterialTheme.typography.bodyMedium) }
+                item { Text(stringResource(R.string.novel_no_chapters), style = MaterialTheme.typography.bodyMedium) }
             }
             items(chapters, key = { it.number }) { ch ->
                 ListItem(
-                    headlineContent = { Text(ch.title.ifBlank { "Bab ${ch.number}" }) },
-                    supportingContent = if (ch.title.isNotBlank()) { { Text("Bab ${ch.number}") } } else null,
+                    headlineContent = { Text(ch.title.ifBlank { stringResource(R.string.novel_chapter_number, ch.number) }) },
+                    supportingContent = if (ch.title.isNotBlank()) { { Text(stringResource(R.string.novel_chapter_number, ch.number)) } } else null,
                     modifier = Modifier.clickable { onRead(slug, ch.number) },
                     colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
                 )
@@ -101,6 +103,3 @@ fun NovelDetailRoute(slug: String, onRead: (slug: String, number: Int) -> Unit, 
         }
     }
 }
-
-@Suppress("unused")
-private fun progressLabel(p: NovelProgressEntity) = "Bab ${p.chapterNumber}"

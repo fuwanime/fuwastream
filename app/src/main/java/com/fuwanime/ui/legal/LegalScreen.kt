@@ -60,7 +60,9 @@ object LegalText {
     )
 
     /** Sections are separated by a blank line; each is "HEADING\ntext". */
-    fun privacy(res: Resources): String = PRIVACY.joinToString("\n\n") { res.getString(it) }
+    fun privacy(res: Resources): String = PRIVACY.joinToString("\n\n") {
+        if (it == R.string.legal_privacy_third_party) res.getString(it, hostLines(res)) else res.getString(it)
+    }
 
     fun terms(res: Resources): String = TERMS.joinToString("\n\n") { res.getString(it) }
 
