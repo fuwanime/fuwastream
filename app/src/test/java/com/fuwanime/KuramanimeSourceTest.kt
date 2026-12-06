@@ -18,7 +18,7 @@ class KuramanimeSourceTest {
 
     @Before fun setUp() {
         server.start()
-        source = KuramanimeSource(OkHttpClient(), base = server.url("/").toString().trimEnd('/'))
+        source = KuramanimeSource(OkHttpClient(), base = { server.url("/").toString().trimEnd('/') })
     }
 
     @After fun tearDown() = server.shutdown()

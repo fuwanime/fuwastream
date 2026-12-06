@@ -6,6 +6,10 @@
     "wt": { "enabled": true },
     "kk": { "enabled": true },
     "mp": { "enabled": true },
-    "rk": { "enabled": true }
+    "rk": { "enabled": true },
+    "kr": { "enabled": true },
+    "ak": { "enabled": true },
+    "rj": { "enabled": true },
+    "nv": { "enabled": true }
   }
 }

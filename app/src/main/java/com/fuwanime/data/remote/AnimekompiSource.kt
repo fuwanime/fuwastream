@@ -82,15 +82,18 @@ internal fun wibLocalTime(isoUtc: String): String {
 class AnimekompiSource(
     private val client: OkHttpClient,
     private val mature: suspend () -> Boolean = { false },
-    private val base: String = BASE,
+    private val base: () -> String = { BASE },
 ) {
+
+    /** The host requests go to right now (override or compiled); referer/origin for stream and download requests. */
+    val currentBase: String get() = base()
 
     private suspend fun getJson(path: String): JSONObject = withContext(Dispatchers.IO) {
         val req = Request.Builder()
-            .url("$base$path")
+            .url("${base()}$path")
             .header("User-Agent", UA)
             .header("Accept", "application/json")
-            .header("Referer", base + "/")
+            .header("Referer", base() + "/")
             .build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IOException("Animekompi HTTP ${r.code}")
@@ -352,7 +355,7 @@ class AnimekompiSource(
         val req = Request.Builder()
             .url(url)
             .header("User-Agent", UA)
-            .header("Referer", BASE + "/")
+            .header("Referer", base() + "/")
             .build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) null else r.body?.string()
@@ -373,8 +376,8 @@ class AnimekompiSource(
         if (url.isBlank() || url == "null") return ""
         return when {
             url.startsWith("http://") || url.startsWith("https://") -> url
-            url.startsWith("/") -> "$base$url"
-            else -> "$base/$url"
+            url.startsWith("/") -> "${base()}$url"
+            else -> "${base()}/$url"
         }
     }
 

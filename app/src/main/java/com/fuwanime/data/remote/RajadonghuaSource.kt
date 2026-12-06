@@ -60,14 +60,14 @@ data class RjdAnimePage(val items: List<Anime>, val hasMore: Boolean)
 class RajadonghuaSource(
     private val client: OkHttpClient,
     private val mature: suspend () -> Boolean = { false },
-    /** Overridable for tests; production always talks to [BASE]. */
-    private val base: String = BASE,
+    /** Current base URL: the compiled [BASE] unless a validated remote override is supplied (and for tests). */
+    private val base: () -> String = { BASE },
 ) {
 
     private suspend fun get(url: String, accept: String = "application/json"): String = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url).header("User-Agent", UA)
             .header("Accept", accept)
-            .header("Referer", "$base/")
+            .header("Referer", "${base()}/")
             .build()
         client.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IOException("Rajadonghua HTTP ${r.code}")
@@ -75,7 +75,9 @@ class RajadonghuaSource(
         }
     }
 
-    private suspend fun getJson(path: String): JSONObject = runCatching { JSONObject(get("$base$path")) }
+    val currentBase: String get() = base()
+
+    private suspend fun getJson(path: String): JSONObject = runCatching { JSONObject(get("${base()}$path")) }
         .getOrElse { throw IOException("Rajadonghua malformed response", it) }
 
     suspend fun browse(order: String = "popular", page: Int = 1): RjdAnimePage {
@@ -104,7 +106,7 @@ class RajadonghuaSource(
         val slug = RajadonghuaId.parts(animeId)?.first ?: throw IOException("Invalid Rajadonghua id")
         val json = runCatching { getJson("/api/v1/donghua/$slug") }.getOrNull()
         val data = json?.optJSONObject("data")
-        return if (data != null) parseDetail(data, slug) else parseDetailHtml(get("$base/nonton/donghua/$slug/", "text/html"), slug)
+        return if (data != null) parseDetail(data, slug) else parseDetailHtml(get("${base()}/nonton/donghua/$slug/", "text/html"), slug)
     }
 
     suspend fun episodes(animeId: String): List<Episode> {
@@ -279,8 +281,8 @@ class RajadonghuaSource(
         if (url.isBlank()) return ""
         return when {
             url.startsWith("http://") || url.startsWith("https://") -> url
-            url.startsWith("/") -> "$base$url"
-            else -> "$base/$url"
+            url.startsWith("/") -> "${base()}$url"
+            else -> "${base()}/$url"
         }
     }
 

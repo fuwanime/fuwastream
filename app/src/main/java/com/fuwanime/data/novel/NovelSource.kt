@@ -12,10 +12,10 @@ import java.io.IOException
  * `.chapter-content`. Everything is best-effort — a missing element yields an empty field
  * rather than throwing, so one bad page never blanks the whole list.
  */
-class NovelSource(private val client: OkHttpClient, private val base: String = BASE) {
+class NovelSource(private val client: OkHttpClient, private val base: () -> String = { BASE }) {
 
     private suspend fun get(path: String): String = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(base + path).header("User-Agent", UA)
+        val req = Request.Builder().url(base() + path).header("User-Agent", UA)
             .header("Accept-Language", "id,en;q=0.8").build()
         client.newCall(req).execute().use { res ->
             val body = res.body?.string().orEmpty()
@@ -110,7 +110,7 @@ class NovelSource(private val client: OkHttpClient, private val base: String = B
     }
 
     private fun abs(path: String?): String =
-        if (path.isNullOrBlank()) "" else if (path.startsWith("http")) path else base + path
+        if (path.isNullOrBlank()) "" else if (path.startsWith("http")) path else base() + path
 
     private fun firstMatch(html: String, pattern: String): String? =
         Regex(pattern, RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)

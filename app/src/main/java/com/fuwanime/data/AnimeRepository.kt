@@ -38,6 +38,8 @@ class AnimeRepository(
     private val kuramanime: KuramanimeSource? = null,
     private val animekompi: AnimekompiSource? = null,
     private val rajadonghua: RajadonghuaSource? = null,
+    /** Maintainer kill switch per source id ("kr", "ak", "rj"). A disabled source is not browsed, searched or used for fallback streams. */
+    private val enabled: (String) -> Boolean = { true },
     /** Global "Mature content" preference; false hides anime carrying explicit mature genres. */
     private val mature: suspend () -> Boolean = { false },
 ) {
@@ -309,8 +311,8 @@ class AnimeRepository(
         val number = episodeNumber.trim().substringBefore('.').trim()
         if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
         val matches: List<Pair<String, List<Anime>>> = listOfNotNull(
-            kuramanime?.let { kr -> "kr" to runCatching { kr.search(title) }.getOrDefault(emptyList()) },
-            animekompi?.let { ak -> "ak" to runCatching { ak.search(title) }.getOrDefault(emptyList()) },
+            kuramanime?.takeIf { enabled("kr") }?.let { kr -> "kr" to runCatching { kr.search(title) }.getOrDefault(emptyList()) },
+            animekompi?.takeIf { enabled("ak") }?.let { ak -> "ak" to runCatching { ak.search(title) }.getOrDefault(emptyList()) },
         )
         for ((source, candidates) in matches) {
             for (candidate in candidates.filter { titleKey(it.title) == key }) {
@@ -329,6 +331,10 @@ class AnimeRepository(
         throw IOException("No alternate source")
     }
 
+    /** Referer/Origin base for Animekompi and the Referer base for Rajadonghua downloads, following any remote override. */
+    val animekompiBase: String get() = animekompi?.currentBase ?: AnimekompiSource.BASE
+    val rajadonghuaBase: String get() = rajadonghua?.currentBase ?: RajadonghuaSource.BASE
+
     private fun titleKey(value: String): String = value.lowercase().filter { it.isLetterOrDigit() }
 
     private fun episodeKey(value: String): String = value.trim().substringBefore('.').trim()
@@ -336,69 +342,69 @@ class AnimeRepository(
     // --- Kuramanime browse/search (additive source) ---
 
     suspend fun kuramanimeBrowse(order: String = "popular", page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
-        val kr = kuramanime ?: return@io emptyList()
+        val kr = kuramanime?.takeIf { enabled("kr") } ?: return@io emptyList()
         val items = kr.browse(order, page).items
         remember(if (includeMature) items else visible(items))
     }
 
     suspend fun kuramanimeLatest(page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
-        val kr = kuramanime ?: return@io emptyList()
+        val kr = kuramanime?.takeIf { enabled("kr") } ?: return@io emptyList()
         val items = kr.latest(page).items
         remember(if (includeMature) items else visible(items))
     }
 
     suspend fun kuramanimeSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
-        val kr = kuramanime ?: return@io emptyList()
+        val kr = kuramanime?.takeIf { enabled("kr") } ?: return@io emptyList()
         val items = kr.search(query)
         remember(if (includeMature) items else visible(items))
     }
 
     suspend fun kuramanimeSchedule(day: String): Result<List<Anime>> = io {
-        val kr = kuramanime ?: return@io emptyList()
+        val kr = kuramanime?.takeIf { enabled("kr") } ?: return@io emptyList()
         remember(visible(kr.schedule(day)))
     }
 
     // --- Animekompi browse/search (additive source) ---
 
     suspend fun animekompiBrowse(order: String = "popular", page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
-        val ak = animekompi ?: return@io emptyList()
+        val ak = animekompi?.takeIf { enabled("ak") } ?: return@io emptyList()
         val items = ak.browse(order, page).items
         remember(if (includeMature) items else visible(items))
     }
 
     suspend fun animekompiLatest(page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
-        val ak = animekompi ?: return@io emptyList()
+        val ak = animekompi?.takeIf { enabled("ak") } ?: return@io emptyList()
         val items = ak.latest(page).items
         remember(if (includeMature) items else visible(items))
     }
 
     suspend fun animekompiSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
-        val ak = animekompi ?: return@io emptyList()
+        val ak = animekompi?.takeIf { enabled("ak") } ?: return@io emptyList()
         val items = ak.search(query)
         remember(if (includeMature) items else visible(items))
     }
 
     suspend fun animekompiSchedule(day: String): Result<List<Anime>> = io {
-        val ak = animekompi ?: return@io emptyList()
+        val ak = animekompi?.takeIf { enabled("ak") } ?: return@io emptyList()
         remember(visible(ak.schedule(day)))
     }
 
     // --- Raja Donghua browse/search (donghua-only additive source) ---
 
     suspend fun rajadonghuaBrowse(order: String = "popular", page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
-        val rjd = rajadonghua ?: return@io emptyList()
+        val rjd = rajadonghua?.takeIf { enabled("rj") } ?: return@io emptyList()
         val items = rjd.browse(order, page).items
         remember(if (includeMature) items else visible(items))
     }
 
     suspend fun rajadonghuaLatest(page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
-        val rjd = rajadonghua ?: return@io emptyList()
+        val rjd = rajadonghua?.takeIf { enabled("rj") } ?: return@io emptyList()
         val items = rjd.latest(page).items
         remember(if (includeMature) items else visible(items))
     }
 
     suspend fun rajadonghuaSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
-        val rjd = rajadonghua ?: return@io emptyList()
+        val rjd = rajadonghua?.takeIf { enabled("rj") } ?: return@io emptyList()
         val items = rjd.search(query)
         remember(if (includeMature) items else visible(items))
     }

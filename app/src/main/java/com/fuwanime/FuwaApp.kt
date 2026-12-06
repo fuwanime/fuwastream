@@ -37,6 +37,8 @@ import com.fuwanime.data.local.SettingsStore
 import com.fuwanime.data.manga.MangaDownloadRepository
 import com.fuwanime.data.manga.MangaRepository
 import com.fuwanime.data.novel.NovelRepository
+import com.fuwanime.data.novel.NovelSource
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import com.fuwanime.data.manga.MangaChapterTranslator
 import com.fuwanime.data.manga.MangaTranslateV2ChapterTranslator
 import com.fuwanime.data.meta.AniListApi
@@ -92,12 +94,14 @@ class AppContainer(private val app: Application) {
     val collectionListRepository = CollectionListRepository(database)
     val profileRepository = ProfileRepository(database)
     val mangaLibrary = MangaLibrary(database)
+    private val akBase = remoteBase("ak", AnimekompiSource.BASE)
     val animeRepository = AnimeRepository(
         AnimeApiService.create(apiHttpClient),
         AnimeApiService.create(apiHttpClient.newBuilder().addInterceptor(ForceCache).build()),
-        kuramanime = KuramanimeSource(httpClient, mature = { !settingsStore.hideMature.first() }),
-        animekompi = AnimekompiSource(httpClient, mature = { !settingsStore.hideMature.first() }),
-        rajadonghua = RajadonghuaSource(httpClient, mature = { !settingsStore.hideMature.first() }),
+        kuramanime = KuramanimeSource(httpClient, mature = { !settingsStore.hideMature.first() }, base = remoteBase("kr", KuramanimeSource.BASE)),
+        animekompi = AnimekompiSource(httpClient, mature = { !settingsStore.hideMature.first() }, base = akBase),
+        rajadonghua = RajadonghuaSource(httpClient, mature = { !settingsStore.hideMature.first() }, base = remoteBase("rj", RajadonghuaSource.BASE)),
+        enabled = ::remoteEnabled,
         mature = { !settingsStore.hideMature.first() },
     )
 
@@ -121,10 +125,11 @@ class AppContainer(private val app: Application) {
         addInterceptor { chain ->
             val req = chain.request()
             chain.proceed(
-                if (req.url.host.endsWith("animekompi.sbs")) {
+                val ak = akBase()
+                if (req.url.host.endsWith("animekompi.sbs") || req.url.host == ak.toHttpUrl().host) {
                     req.newBuilder()
-                        .header("Referer", AnimekompiSource.BASE + "/")
-                        .header("Origin", AnimekompiSource.BASE)
+                        .header("Referer", "$ak/")
+                        .header("Origin", ak)
                         .build()
                 } else {
                     req
@@ -197,6 +202,9 @@ class AppContainer(private val app: Application) {
     /** The maintainers' `sources.json`: kill switch and base-URL overrides. The saved copy loads at once; the refresh runs in the background. */
     val remoteSources by lazy { RemoteSourcesStore(app.noBackupFilesDir.resolve("sources"), metaHttpClient).also { appScope.launch { it.refresh() } } }
     private fun remoteHost(id: String): () -> String? = { remoteSources.state.value.host(id) }
+    /** Anime and novel hosts: the validated override as `https://host`, else the compiled base. */
+    private fun remoteBase(id: String, compiled: String): () -> String = { remoteHost(id)()?.let { "https://$it" } ?: compiled }
+    private fun remoteEnabled(id: String) = remoteSources.state.value.isEnabled(id, BuildConfig.VERSION_CODE.toLong())
     private val shinigami by lazy { ShinigamiSource(ShinigamiApi.create(mangaHttpClient), remoteHost("sh")) }
     private val komiku by lazy { KomikuSource(mangaHttpClient, remoteHost("km")) }
     private val webtoon by lazy { WebtoonSource(mangaHttpClient) }
@@ -205,7 +213,7 @@ class AppContainer(private val app: Application) {
     private val rawkuma by lazy { RawkumaSource(mangaHttpClient, mature = { !settingsStore.hideMature.first() }, remoteHost = remoteHost("rk")) }
 
     /** The manga source registry, built once. Order is rank order and merge order (sh, km, wt, kk, mp, rk). */
-    val mangaSources by lazy { MangaSources(listOf(shinigami, komiku, webtoon, kakaManga, mangaPark, rawkuma), enabled = { remoteSources.state.value.isEnabled(it, BuildConfig.VERSION_CODE.toLong()) }) }
+    val mangaSources by lazy { MangaSources(listOf(shinigami, komiku, webtoon, kakaManga, mangaPark, rawkuma), enabled = ::remoteEnabled) }
 
     val mangaRepository by lazy {
         MangaRepository(
@@ -227,7 +235,7 @@ class AppContainer(private val app: Application) {
 
     /** Downloaded manga chapters (app-private files), fetched one at a time by MangaDownloadWorker. */
     val mangaDownloads by lazy { MangaDownloadRepository(app, mangaDownloadDao, settingsStore) }
-    val novelRepository by lazy { NovelRepository(httpClient, database.novelProgressDao()) }
+    val novelRepository by lazy { NovelRepository(httpClient, database.novelProgressDao(), remoteBase("nv", NovelSource.BASE)) { remoteEnabled("nv") } }
 
     /** Manga chapter translator: MangaTranslate only (no fallback source). */
     val mangaTranslator: MangaChapterTranslator by lazy {

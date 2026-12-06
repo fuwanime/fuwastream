@@ -6,12 +6,18 @@ import kotlinx.coroutines.flow.Flow
 import okhttp3.OkHttpClient
 
 /** Bridges the light-novel scraper to local progress storage. */
-class NovelRepository(client: OkHttpClient, private val progressDao: NovelProgressDao) {
+class NovelRepository(
+    client: OkHttpClient,
+    private val progressDao: NovelProgressDao,
+    base: () -> String = { NovelSource.BASE },
+    /** Maintainer kill switch ("nv"): a disabled source lists nothing; chapters already open still load. */
+    private val enabled: () -> Boolean = { true },
+) {
 
-    private val source = NovelSource(client)
+    private val source = NovelSource(client, base)
 
-    suspend fun browse(page: Int = 1): List<Novel> = source.browse(page)
-    suspend fun search(query: String): List<Novel> = source.search(query)
+    suspend fun browse(page: Int = 1): List<Novel> = if (enabled()) source.browse(page) else emptyList()
+    suspend fun search(query: String): List<Novel> = if (enabled()) source.search(query) else emptyList()
     suspend fun detail(slug: String): Novel = source.detail(slug)
     suspend fun chapters(slug: String): List<NovelChapter> = source.chapters(slug)
     suspend fun chapterText(slug: String, number: Int): String = source.chapterText(slug, number)
