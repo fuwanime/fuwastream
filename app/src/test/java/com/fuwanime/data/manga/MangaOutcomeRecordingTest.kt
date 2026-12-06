@@ -8,7 +8,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MangaOutcomeRecordingTest {
@@ -45,7 +45,7 @@ class MangaOutcomeRecordingTest {
     @Test fun failureIsRecordedAndStillThrown() = runTest {
         val log = mutableListOf<Pair<String, Boolean>>()
         val r = repo(Src("aa", java.io.IOException("down")), log)
-        assertThrows(java.io.IOException::class.java) { kotlinx.coroutines.runBlocking { r.chapters("aa:1") } }
+        assertTrue(runCatching { r.chapters("aa:1") }.exceptionOrNull() is java.io.IOException)
         assertEquals(listOf("aa" to false), log)
     }
 
@@ -65,7 +65,7 @@ class MangaOutcomeRecordingTest {
     @Test fun unknownHostIsNotASourceFailure() = runTest {
         val log = mutableListOf<Pair<String, Boolean>>()
         val r = repo(Src("aa", java.net.UnknownHostException("x")), log)
-        assertThrows(java.net.UnknownHostException::class.java) { kotlinx.coroutines.runBlocking { r.chapters("aa:1") } }
+        assertTrue(runCatching { r.chapters("aa:1") }.exceptionOrNull() is java.net.UnknownHostException)
         assertEquals(emptyList<Pair<String, Boolean>>(), log)
     }
 
@@ -79,7 +79,7 @@ class MangaOutcomeRecordingTest {
     @Test fun timeoutCountsAsFailure() = runTest {
         val log = mutableListOf<Pair<String, Boolean>>()
         val r = repo(Src("aa", hang = true), log)
-        assertThrows(java.io.IOException::class.java) { kotlinx.coroutines.runBlocking { r.chapters("aa:1") } }
+        assertTrue(runCatching { r.chapters("aa:1") }.exceptionOrNull() is java.io.IOException)
         assertEquals(listOf("aa" to false), log)
     }
 
