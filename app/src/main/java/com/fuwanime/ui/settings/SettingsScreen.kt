@@ -1,6 +1,7 @@
 package com.fuwanime.ui.settings
 
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Checkbox
 import androidx.compose.material.icons.rounded.Explicit
@@ -191,6 +192,8 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
     val context = LocalContext.current
     val res = context.resources
     val say: (String) -> Unit = { msg -> scope.launch { snackbar.showSnackbar(msg) } }
+    val aniList = remember { (context.applicationContext as FuwaApp).container.aniListSync }
+    val aniListUser by aniList.account.collectAsStateWithLifecycle()
     var notifyAccess by remember { mutableStateOf(notificationAccess(context)) }
     // Re-check after the user returns from the Android notification settings.
     LifecycleResumeEffect(Unit) {
@@ -575,6 +578,21 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 item { ActionRow(Icons.Rounded.Restore, stringResource(R.string.mine_restore_file), stringResource(R.string.mine_restore_file_desc), restore) }
                 item { ActionRow(Icons.Rounded.QrCode2, stringResource(R.string.mine_qr_send), stringResource(R.string.mine_qr_send_desc), onQrSend) }
                 item { ActionRow(Icons.Rounded.QrCodeScanner, stringResource(R.string.mine_qr_receive), stringResource(R.string.mine_qr_receive_desc), onQrReceive) }
+            }
+
+            if (aniList.enabled) {
+                item { Group(stringResource(R.string.anilist_title)) }
+                val user = aniListUser
+                item {
+                    if (user == null) {
+                        ActionRow(Icons.Rounded.Autorenew, stringResource(R.string.anilist_title), stringResource(R.string.anilist_connect_desc)) {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(aniList.startLogin()))) }
+                        }
+                    } else {
+                        ActionRow(Icons.Rounded.Autorenew, stringResource(R.string.anilist_connected_as, user), stringResource(R.string.anilist_connected_desc), onClick = null)
+                    }
+                }
+                if (user != null) item { ActionRow(Icons.Rounded.LinkOff, stringResource(R.string.anilist_disconnect), null) { aniList.logout() } }
             }
 
             item { Group(stringResource(R.string.mine_group_data)) }

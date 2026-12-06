@@ -16,6 +16,7 @@ ke layanan MangaTranslate lewat akun sekali pakai yang dibuat otomatis (lihat ba
   riwayat pencarian (maksimal 12 entri).
 - Profil, XP, misi, dan bingkai yang dibuka.
 - Pengaturan aplikasi, tautan anime ke AniList (cache), dan statistik sumber.
+- Token akses AniList (hanya jika kamu menghubungkan akun AniList) dan progres episode yang sudah dikirim.
 - File yang diunduh: episode, chapter manga, dan berkas CBZ.
 - Hasil terjemahan manga (cache halaman).
 - File akun penerjemah: email sekali pakai, kata sandi, dan kunci API akun MangaTranslate yang dibuat
@@ -36,6 +37,8 @@ dipilih pengguna. Tidak ada satu pun yang dikirim ke pengembang.
   cadangan, dan dihapus oleh "Hapus semua data".
 
 ## Koneksi ke layanan pihak ketiga
+
+Jika kamu menghubungkan AniList (opsional, mati secara default), judul dan nomor episode yang selesai kamu tonton dikirim ke `anilist.co` memakai token akunmu; token disimpan di berkas yang tidak ikut cadangan dan dihapus saat putus atau hapus data.
 
 Aplikasi terhubung langsung dari perangkat ke situs berikut. Alamat IP dan User-Agent terlihat oleh
 setiap situs yang dihubungi.

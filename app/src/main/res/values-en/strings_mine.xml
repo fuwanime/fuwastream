@@ -303,4 +303,10 @@
     <string name="storage_clear_downloads_confirm">Downloads in the app storage will be deleted and must be downloaded again.</string>
     <string name="storage_clear_cache_confirm">This data is downloaded or rebuilt when needed.</string>
     <string name="storage_cleared">Cleared</string>
+    <string name="anilist_title">AniList</string>
+    <string name="anilist_connect_desc">Send the episodes you finish watching to your AniList list. AniList receives the title and episode number while you are connected. Only titles already linked to AniList are sent.</string>
+    <string name="anilist_connected_as">Connected as %1$s</string>
+    <string name="anilist_connected_desc">Watch progress is sent automatically. Paused in incognito mode.</string>
+    <string name="anilist_disconnect">Disconnect AniList</string>
+    <string name="anilist_login_failed">Could not sign in to AniList. Try connecting again.</string>
 </resources>

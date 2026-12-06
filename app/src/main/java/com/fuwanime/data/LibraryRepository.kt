@@ -1,6 +1,7 @@
 package com.fuwanime.data
 
 import androidx.room.withTransaction
+import com.fuwanime.ui.player.PRERESOLVE_MIN_PROGRESS
 import com.fuwanime.data.backup.BackupFile
 import com.fuwanime.data.backup.mergeDaily
 import com.fuwanime.data.backup.mergeNovelProgress
@@ -40,6 +41,9 @@ import kotlinx.coroutines.flow.map
 
 /** Everything the user owns locally: favourites, watch progress and recent searches. */
 class LibraryRepository(private val db: FuwaDatabase) {
+    /** Called after an episode reaches the watched threshold or is marked watched (AniList sync queues from here). */
+    var onEpisodeWatched: suspend () -> Unit = {}
+
     private val favorites = db.favoriteDao()
     private val history = db.watchHistoryDao()
     private val searches = db.searchHistoryDao()
@@ -124,6 +128,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
                 updatedAt = System.currentTimeMillis(),
             ),
         )
+        if (durationMs > 0 && positionMs.toFloat() / durationMs >= PRERESOLVE_MIN_PROGRESS) onEpisodeWatched()
     }
 
     /** Manual progress uses a stable synthetic duration; playback later replaces it with the real duration. */
@@ -145,6 +150,7 @@ class LibraryRepository(private val db: FuwaDatabase) {
                     now - (ordered.size - 1 - index),
                 )
             })
+            onEpisodeWatched()
         } else episodes.forEach { history.deleteEpisode(it.id) }
     }
 

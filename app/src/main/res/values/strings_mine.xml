@@ -297,4 +297,10 @@
     <string name="storage_clear_downloads_confirm">Unduhan di penyimpanan aplikasi akan dihapus dan harus diunduh lagi.</string>
     <string name="storage_clear_cache_confirm">Data ini akan diunduh atau dibuat ulang saat dibutuhkan.</string>
     <string name="storage_cleared">Dihapus</string>
+    <string name="anilist_title">AniList</string>
+    <string name="anilist_connect_desc">Kirim progres episode yang selesai kamu tonton ke daftar AniList-mu. AniList menerima judul dan nomor episode saat kamu terhubung. Hanya judul yang sudah tertaut ke AniList yang dikirim.</string>
+    <string name="anilist_connected_as">Terhubung sebagai %1$s</string>
+    <string name="anilist_connected_desc">Progres tontonan dikirim otomatis. Mati saat mode penyamaran.</string>
+    <string name="anilist_disconnect">Putuskan AniList</string>
+    <string name="anilist_login_failed">Gagal masuk ke AniList. Coba hubungkan lagi.</string>
 </resources>

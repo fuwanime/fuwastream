@@ -297,4 +297,10 @@
     <string name="storage_clear_downloads_confirm">应用存储中的下载将被删除，需要重新下载。</string>
     <string name="storage_clear_cache_confirm">这些数据会在需要时重新下载或生成。</string>
     <string name="storage_cleared">已清除</string>
+    <string name="anilist_title">AniList</string>
+    <string name="anilist_connect_desc">把你看完的剧集发送到你的 AniList 列表。连接期间，AniList 会收到作品标题和集数。只发送已关联到 AniList 的作品。</string>
+    <string name="anilist_connected_as">已连接为 %1$s</string>
+    <string name="anilist_connected_desc">观看进度会自动发送。隐身模式下暂停。</string>
+    <string name="anilist_disconnect">断开 AniList</string>
+    <string name="anilist_login_failed">无法登录 AniList，请重新连接。</string>
 </resources>

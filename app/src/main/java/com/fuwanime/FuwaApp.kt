@@ -91,10 +91,13 @@ class AppContainer(private val app: Application) {
     fun clearApiCaches() { runCatching { apiCache?.evictAll() }; runCatching { mangaHttpCache?.evictAll() } }
 
     /** Last step of "Hapus semua data": database, credential files, caches, WebView data and folder grants. */
-    suspend fun wipeLocalState() = com.fuwanime.data.wipeLocalState(app, database, apiCache, mangaHttpCache, readerImageLoader)
+    suspend fun wipeLocalState() {
+        com.fuwanime.data.wipeLocalState(app, database, apiCache, mangaHttpCache, readerImageLoader)
+        aniListSync.reload()
+    }
 
     val settingsStore = SettingsStore(app)
-    val libraryRepository = LibraryRepository(database)
+    val libraryRepository = LibraryRepository(database).also { it.onEpisodeWatched = { runCatching { aniListSync.requestPush() } } }
     val collectionListRepository = CollectionListRepository(database)
     val profileRepository = ProfileRepository(database)
     val mangaLibrary = MangaLibrary(database)
@@ -146,6 +149,21 @@ class AppContainer(private val app: Application) {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
             .build()
+    }
+    /** Opt-in AniList progress push; a no-op unless a client id was built in and the user connected. */
+    val aniListSync: com.fuwanime.data.sync.AniListSync by lazy {
+        val linkDao = database.animeLinkDao()
+        com.fuwanime.data.sync.AniListSync(
+            clientId = BuildConfig.ANILIST_CLIENT_ID,
+            store = com.fuwanime.data.sync.AniListAuthStore(java.io.File(app.filesDir, "anilist_auth.json")),
+            client = com.fuwanime.data.sync.AniListClient(metaHttpClient),
+            history = { libraryRepository.allHistory.first() },
+            link = { id -> linkDao.get(id)?.takeIf { it.state == com.fuwanime.data.meta.LinkState.LINKED.name }?.let { r -> r.anilistId?.let { it to r.totalEpisodes } } },
+            schedule = { com.fuwanime.data.sync.AniListSyncWorker.enqueue(app) },
+            cancel = { com.fuwanime.data.sync.AniListSyncWorker.cancel(app) },
+            // Hook for the incognito setting (R6-9): return true while incognito is on. It does not exist on main yet.
+            incognito = { false },
+        )
     }
     val animeLinkRepository by lazy { AnimeLinkRepository(database.animeLinkDao(), AniListApi.create(metaHttpClient)) }
     val skipRepository by lazy { SkipRepository(AniSkipApi.create(metaHttpClient)) }

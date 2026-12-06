@@ -32,7 +32,7 @@ class DataWipeTest {
         val cache = File(root, "cache").apply { mkdirs() }
         val noBackup = File(root, "no_backup").apply { mkdirs() }
         val gone = listOf(
-            File(files, "mangatranslate_accounts.json"), File(files, "ismanga_accounts.json"),
+            File(files, "mangatranslate_accounts.json"), File(files, "ismanga_accounts.json"), File(files, "anilist_auth.json"),
             File(cache, "mangatranslate/key/p_0000.png"), File(cache, "ismanga/c/p_0000.png"), File(cache, "cbz/c1/001.jpg"),
             File(cache, "share/rekap.png"), File(cache, "update/fuwastream-update.apk"), File(cache, "sources/sources.json"), File(noBackup, "sources/sources.json"), File(cache, "WebView/Default/HTTP Cache/index"),
             File(noBackup, "crash/last.txt"),

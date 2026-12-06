@@ -41,6 +41,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- AniList implicit-grant redirect; the token in the fragment is validated before use. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fuwastream" android:host="anilist" />
+            </intent-filter>
         </activity>
 
         <!-- Widget size picker, launched by the launcher when a widget is added (android:configure). -->

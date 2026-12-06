@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -65,6 +66,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         pip = PipController(this)
         if (intent != null && isFreshLaunch(savedInstanceState != null, intent.flags)) pendingTarget.value = intent.launchTarget()
+        if (savedInstanceState == null) intent?.let(::handleAniListRedirect)
         val store = (application as FuwaApp).container.settingsStore
         val settingsFlow = store.settings
         val ageFlow = store.ageConfirmed
@@ -148,6 +150,17 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         // singleTask: taps on notifications, shortcuts and the widget while running arrive here.
         intent.launchTarget()?.let { pendingTarget.value = it }
+        handleAniListRedirect(intent)
+    }
+
+    /** `fuwastream://anilist#access_token=...`: validated and stored by AniListSync; the token is never logged. */
+    private fun handleAniListRedirect(intent: Intent) {
+        val uri = intent.data?.takeIf { it.scheme == "fuwastream" && it.host == "anilist" } ?: return
+        val sync = (application as FuwaApp).container.aniListSync
+        intent.data = null // a recreated activity must not replay the token
+        lifecycleScope.launch {
+            if (!sync.onRedirect(uri.toString())) Toast.makeText(this@MainActivity, R.string.anilist_login_failed, Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onStart() {
