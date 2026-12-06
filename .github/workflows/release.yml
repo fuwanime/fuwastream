@@ -220,6 +220,15 @@ jobs:
           name: FuwaStream-${{ env.VERSION_NAME }}
           path: dist/*
 
+      - name: Upload R8 mapping
+        # De-obfuscates release crash reports; keyed by version so a report maps to its build.
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: mapping-${{ env.VERSION_NAME }}
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Create and push Git tag
         if: (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release') && !inputs.dry_run
         run: |

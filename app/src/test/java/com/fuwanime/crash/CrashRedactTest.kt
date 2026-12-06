@@ -22,7 +22,10 @@ class CrashRedactTest {
     }
 
     @Test fun longTokenButNotClassNames() {
-        assertEquals("key=<token>", redact("key=" + "aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3fG5hJ7k"))
+        assertEquals("id <token>", redact("id " + "aB3dE5gH7jK9mN1pQ3sT5vW7yZ9bC1dE3fG5hJ7k"))
+        assertEquals("id <token>", redact("id " + "aBcDeFgHiJkLmNoPqRsTuVwXyZ"))
+        assertEquals("java.lang.IllegalArgumentException: boom", redact("java.lang.IllegalArgumentException: boom"))
+        assertEquals("Caused by: kotlinx.coroutines.JobCancellationException: x", redact("Caused by: kotlinx.coroutines.JobCancellationException: x"))
         assertEquals("\tat com.fuwanime.data.manga.MangaTranslateV2ChapterTranslator.run(X.kt:1)", redact("\tat com.fuwanime.data.manga.MangaTranslateV2ChapterTranslator.run(X.kt:1)"))
         assertEquals("java.lang.IllegalStateException: boom", redact("java.lang.IllegalStateException: boom"))
     }
@@ -38,8 +41,18 @@ class CrashRedactTest {
         assertFalse(redact("api_key=secret1").contains("secret1"))
     }
 
+    @Test fun widerCredentialPairs() {
+        listOf("token=abc1", "Session: abc1", "client_secret=abc1", "auth=abc1", "sid_key: abc1", "sig=abc1",
+            "X-Signature=abc1", "cookie=abc1", "bearer=abc1", "SESSIONID=abc1", "\"token\":\"abc1\"", "?a=1&token=abc1&b=2").forEach {
+            assertFalse(it, redact("err $it").contains("abc1"))
+        }
+        assertEquals("err Bearer <removed>", redact("err Bearer abc.def-1"))
+        assertEquals("see https://h.io", redact("see https://h.io/p?x=1&access_token=abc1"))
+        assertEquals("boom: ok=1 name=x", redact("boom: ok=1 name=x"))
+    }
+
     @Test fun idempotent() {
-        val raw = "x https://a.io/p?q=1 b@c.de 10.0.0.1 2001:db8::1 /storage/emulated/0/a Cookie: a=b api_key=zz " + "Q".repeat(30) + "1"
+        val raw = "x https://a.io/p?q=1 b@c.de 10.0.0.1 2001:db8::1 /storage/emulated/0/a Cookie: a=b api_key=zz Authorization: Bearer q token=zz Bearer abc " + "Q".repeat(30) + "1"
         assertEquals(redact(raw), redact(redact(raw)))
     }
 }

@@ -1,6 +1,5 @@
 package com.fuwanime.crash
 
-import android.content.Context
 import android.os.Build
 import com.fuwanime.BuildConfig
 import java.io.File
@@ -51,13 +50,18 @@ private val IPV4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
 private const val H = "[0-9A-Fa-f]{1,4}"
 private val IPV6 = Regex("""(?<![\w:])(?:(?:$H:){7}$H|(?:$H:){1,6}:(?:$H(?::$H){0,5})?|::$H(?::$H){0,6})(?!\w)""")
 private val CREDENTIAL_HEADER = Regex("""(?i)\b(cookie|set-cookie|authorization)\s*:[^\r\n]*""")
-private val CREDENTIAL_PAIR = Regex("""(?i)\b(api[_-]?key|access[_-]?token|password)\s*[=:]\s*[^\s&]+""")
+// Any name that contains a secret-like word (api_key, X-Auth-Token, sessionid, sig ...), `=`/`:` separator, optional quotes.
+private val CREDENTIAL_PAIR = Regex("""(?i)\b([\w-]*(?:token|session|secret|auth|key|signature|sig|cookie|bearer|password)[\w-]*)["']?\s*[=:]\s*["']?(?!<removed>)[^\s&"',;]+""")
+private val BEARER = Regex("""(?i)\bbearer\s+(?!<removed>)[\w.~+/=-]+""")
 private val TOKEN = Regex("""(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{24,}""")
+// Digitless base64-like run; not next to '.', '$' or word chars, so dotted class names stay readable.
+private val TOKEN_PLAIN = Regex("""(?<![\w.$-])(?=[a-z_-]*[A-Z])(?=[A-Z_-]*[a-z])[A-Za-z_-]{24,}(?![\w.$-])""")
 
 /** Removes personal data before a report is stored, shown or shared. Idempotent. */
 fun redact(text: String): String = text.lines().joinToString("\n") { line ->
     var s = CREDENTIAL_HEADER.replace(line) { "${it.groupValues[1]}: <removed>" }
     s = CREDENTIAL_PAIR.replace(s) { "${it.groupValues[1]}=<removed>" }
+    s = BEARER.replace(s, "Bearer <removed>")
     s = URL.replace(s) { "${it.groupValues[1]}://${it.groupValues[2]}" }
     s = CONTENT.replace(s, "<path>")
     s = STORAGE.replace(s, "<path>")
@@ -65,7 +69,7 @@ fun redact(text: String): String = text.lines().joinToString("\n") { line ->
     s = IPV4.replace(s, "<ip>")
     s = IPV6.replace(s, "<ip>")
     // Stack frames hold long class names, never secrets.
-    if (!line.trimStart().startsWith("at ")) s = TOKEN.replace(s, "<token>")
+    if (!line.trimStart().startsWith("at ")) s = TOKEN_PLAIN.replace(TOKEN.replace(s, "<token>"), "<token>")
     s
 }
 
@@ -106,9 +110,10 @@ object IssueUrl {
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
-    fun build(title: String, body: String, extra: List<Pair<String, String>> = emptyList()): IssueLink {
+    /** [close] is appended after the body and after the truncation marker (e.g. a closing code fence). */
+    fun build(title: String, body: String, extra: List<Pair<String, String>> = emptyList(), close: String = ""): IssueLink {
         val head = extra.joinToString("") { "- ${it.first}: ${it.second}\n" }.let { if (it.isEmpty()) it else "$it\n" }
-        val full = head + body
+        val full = head + body + close
         fun url(b: String) = "$BASE?title=${enc(title)}&body=${enc(b)}"
         if (url(full).length <= ISSUE_URL_MAX) return IssueLink(url(full), false, full)
         // Longest prefix of the body that still fits with the marker (length grows monotonically with the prefix).
@@ -116,9 +121,9 @@ object IssueUrl {
         var hi = body.length
         while (lo < hi) {
             val mid = (lo + hi + 1) / 2
-            if (url(head + body.take(mid) + ISSUE_TRUNCATED_MARKER).length <= ISSUE_URL_MAX) lo = mid else hi = mid - 1
+            if (url(head + body.take(mid) + ISSUE_TRUNCATED_MARKER + close).length <= ISSUE_URL_MAX) lo = mid else hi = mid - 1
         }
-        return IssueLink(url(head + body.take(lo) + ISSUE_TRUNCATED_MARKER), true, full)
+        return IssueLink(url(head + body.take(lo) + ISSUE_TRUNCATED_MARKER + close), true, full)
     }
 }
 
@@ -130,7 +135,7 @@ fun deviceInfo(): List<Pair<String, String>> = listOf(
 )
 
 /** Installs the handler in front of the system one; call first in Application.onCreate. */
-fun installCrashHandler(context: Context, store: CrashStore) {
+fun installCrashHandler(store: CrashStore) {
     Thread.setDefaultUncaughtExceptionHandler(GlobalExceptionHandler(Thread.getDefaultUncaughtExceptionHandler()) { t, e ->
         val report = CrashReport(
             System.currentTimeMillis(), BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, Build.VERSION.SDK_INT,

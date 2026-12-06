@@ -27,4 +27,14 @@ class IssueUrlTest {
         assertTrue(l.fullBody.endsWith(body))
         assertEquals(1, Regex("[?&]body=").findAll(l.url).count())
     }
+
+    @Test fun truncationClosesCodeFence() {
+        val l = IssueUrl.build("t", "```\n" + "x\n".repeat(20_000), extra, "\n```")
+        val dec = { u: String -> java.net.URLDecoder.decode(u.substringAfter("body="), "UTF-8") }
+        assertTrue(l.truncated)
+        assertTrue(l.url.length <= ISSUE_URL_MAX)
+        assertTrue(dec(l.url).endsWith(ISSUE_TRUNCATED_MARKER + "\n```"))
+        assertTrue(l.fullBody.endsWith("\n```"))
+        assertTrue(dec(IssueUrl.build("t", "```\nshort", extra, "\n```").url).endsWith("short\n```"))
+    }
 }

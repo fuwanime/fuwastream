@@ -232,7 +232,7 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
-        com.fuwanime.crash.installCrashHandler(this, crashStore)
+        com.fuwanime.crash.installCrashHandler(crashStore)
         container = AppContainer(this)
         // No download can be alive at process start; this clears an APK left by a crash or kill.
         container.appScope.launch(Dispatchers.IO) { File(cacheDir, "update").deleteRecursively() }

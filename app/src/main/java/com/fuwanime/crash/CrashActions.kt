@@ -17,8 +17,7 @@ fun shareCrashReport(context: Context, text: String) {
 
 /** Opens a pre-filled GitHub issue; an overlong report goes to the clipboard instead of the URL. */
 fun openIssue(context: Context, report: String?) {
-    val body = report?.let { "```\n$it\n```" }.orEmpty()
-    val link = IssueUrl.build(ISSUE_TITLE, body, deviceInfo())
+    val link = IssueUrl.build(ISSUE_TITLE, report?.let { "```\n$it" }.orEmpty(), deviceInfo(), if (report != null) "\n```" else "")
     if (link.truncated) {
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("report", link.fullBody))
         Toast.makeText(context, R.string.crash_copied, Toast.LENGTH_LONG).show()
