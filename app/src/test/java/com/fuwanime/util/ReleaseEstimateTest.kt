@@ -83,4 +83,19 @@ class ReleaseEstimateTest {
     @Test fun zeroDatesAreDropped() {
         assertEquals(listOf(100L), chapterDates(listOf(ch("a", "1", 0), ch("b", "2", 100), ch("c", "2", 0))))
     }
+
+    @Test fun fiveAndFivePointZeroAreTheSameChapter() {
+        assertEquals(listOf(100L), chapterDates(listOf(ch("a", "5", 300), ch("b", "5.0", 100))))
+    }
+
+    @Test fun storedListWinsAndFetchRunsOnlyWithoutOne() = kotlinx.coroutines.runBlocking {
+        var fetched = 0
+        val stored = listOf(ch("a", "1", 1))
+        val fresh = listOf(ch("b", "2", 2))
+        assertEquals(stored, chaptersForEstimate(stored) { fetched++; fresh })
+        assertEquals(0, fetched)
+        assertEquals(fresh, chaptersForEstimate(null) { fetched++; fresh })
+        assertEquals(fresh, chaptersForEstimate(emptyList()) { fetched++; fresh })
+        assertEquals(2, fetched)
+    }
 }

@@ -34,7 +34,8 @@
     <string name="novel_font_smaller">缩小字体</string>
     <string name="novel_font_larger">放大字体</string>
     <string name="reading_schedule_estimated">预估</string>
-    <string name="reading_schedule_estimated_every">预估，大约每%1$d天</string>
+    <string name="reading_schedule_estimated_every">大约每%1$d天</string>
+    <string name="reading_schedule_estimated_daily">大约每天</string>
     <string name="reading_schedule_estimated_note">根据以往章节日期预估，可能有出入。</string>
     <string name="reading_schedule_unknown">数据不足或休刊中</string>
 </resources>

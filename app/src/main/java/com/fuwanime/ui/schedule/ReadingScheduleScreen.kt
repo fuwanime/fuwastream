@@ -63,6 +63,7 @@ import com.fuwanime.util.Day
 import com.fuwanime.util.ReleaseEstimate
 import com.fuwanime.util.UiText
 import com.fuwanime.util.chapterDates
+import com.fuwanime.util.chaptersForEstimate
 import com.fuwanime.util.epochDay
 import com.fuwanime.util.estimateRelease
 import com.fuwanime.util.friendlyText
@@ -81,7 +82,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Days on the manga schedule follow WIB, like the anime schedule. */
@@ -202,7 +205,10 @@ fun ReadingScheduleRoute(
             updates = c.libraryRepository.updates,
             followsOngoing = ongoing.map { it.isNotEmpty() },
             ongoing = ongoing,
-            loadDates = { id -> chapterDates(c.mangaRepository.chapters(id, fresh = false)) },
+            loadDates = { id ->
+                val list = chaptersForEstimate(c.mangaRepository.cachedChapters(id)) { c.mangaRepository.chapters(id) }
+                withContext(Dispatchers.Default) { chapterDates(list) }
+            },
         )
     }
     val latest by vm.latest.collectAsStateWithLifecycle()
@@ -322,7 +328,12 @@ private fun DayPage(
             item(key = "est-header") { SectionHeader(R.string.reading_schedule_estimated) }
             items(estimated, key = { "e:" + it.contentId }) { e ->
                 val every = (e.estimate as ReleaseEstimate.Weekly).intervalDays
-                EstimateRow(e, stringResource(R.string.reading_schedule_estimated_every, every), onMangaClick)
+                EstimateRow(
+                    e,
+                    if (every == 1) stringResource(R.string.reading_schedule_estimated_daily)
+                    else stringResource(R.string.reading_schedule_estimated_every, every),
+                    onMangaClick,
+                )
             }
             item(key = "est-note") { Note(R.string.reading_schedule_estimated_note) }
         }

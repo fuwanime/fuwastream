@@ -361,6 +361,13 @@ class MangaRepository(
         return liveSource(id).detail(id)
     }
 
+    /** Stored list of any usable age, never touches the network; null when nothing usable is stored. */
+    suspend fun cachedChapters(id: String): List<MangaChapter>? {
+        val st = store ?: return null
+        return runSuspendCatching { st.chapters(id) }.getOrNull()
+            ?.takeIf { chaptersUsable(it.fetchedAt, now()) }?.let { decodeChapters(it.json) }
+    }
+
     /** [fresh] skips the "stored list is recent" shortcut, for callers that look for a chapter that may be new. */
     suspend fun chapters(id: String, fresh: Boolean = false): List<MangaChapter> =
         chaptersFlight.get(if (fresh) "$id#fresh" else id) { cachedOrLoad(id, fresh) }

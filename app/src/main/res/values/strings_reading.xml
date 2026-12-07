@@ -34,7 +34,8 @@
     <string name="novel_font_smaller">Perkecil</string>
     <string name="novel_font_larger">Perbesar</string>
     <string name="reading_schedule_estimated">Perkiraan</string>
-    <string name="reading_schedule_estimated_every">Perkiraan, sekitar tiap %1$d hari</string>
+    <string name="reading_schedule_estimated_every">Sekitar tiap %1$d hari</string>
+    <string name="reading_schedule_estimated_daily">Sekitar tiap hari</string>
     <string name="reading_schedule_estimated_note">Perkiraan dari tanggal chapter sebelumnya; bisa meleset.</string>
     <string name="reading_schedule_unknown">Belum cukup data atau hiatus</string>
 </resources>

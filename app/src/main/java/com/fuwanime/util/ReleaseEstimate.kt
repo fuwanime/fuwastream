@@ -11,9 +11,13 @@ sealed interface ReleaseEstimate {
 
 /** One date per chapter number (merged sources): the earliest of readableAt or publishAt; unknown (0) dates are dropped. */
 fun chapterDates(chapters: List<MangaChapter>): List<Long> =
-    chapters.groupBy { it.number ?: it.id }.values.mapNotNull { dups ->
+    chapters.groupBy { it.number?.let { n -> n.toDoubleOrNull() ?: n } ?: it.id }.values.mapNotNull { dups ->
         dups.map { c -> c.readableAt.takeIf { it > 0 } ?: c.publishAt }.filter { it > 0 }.minOrNull()
     }
+
+/** Estimates need no freshness: any stored list wins, and the network is used only when nothing is stored. */
+suspend fun chaptersForEstimate(cached: List<MangaChapter>?, fetch: suspend () -> List<MangaChapter>): List<MangaChapter> =
+    cached?.takeIf { it.isNotEmpty() } ?: fetch()
 
 /** Simplified Mihon interval: lower-median gap of the newest 3..10 distinct local days, 1..28 days each. */
 fun estimateRelease(dates: List<Long>, now: Long, tz: TimeZone): ReleaseEstimate {
