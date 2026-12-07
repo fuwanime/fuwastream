@@ -1,5 +1,6 @@
 package com.fuwanime.ui.schedule
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -57,11 +60,15 @@ import com.fuwanime.ui.motion.OpenManga
 import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.motion.sharedPosterKey
 import com.fuwanime.util.Day
+import com.fuwanime.util.ReleaseEstimate
 import com.fuwanime.util.UiText
+import com.fuwanime.util.chapterDates
 import com.fuwanime.util.epochDay
+import com.fuwanime.util.estimateRelease
 import com.fuwanime.util.friendlyText
 import com.fuwanime.util.fuwaViewModel
 import com.fuwanime.util.relativeAge
+import com.fuwanime.util.runSuspendCatching
 import java.util.Calendar
 import java.util.TimeZone
 import kotlinx.coroutines.flow.Flow
@@ -69,10 +76,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Days on the manga schedule follow WIB, like the anime schedule. */
 internal val JakartaZone: TimeZone = TimeZone.getTimeZone("Asia/Jakarta")
@@ -116,12 +126,33 @@ internal data class LatestState(
     val error: UiText? = null,
 )
 
+/** A followed, not completed/dropped series that may get an estimated release day. */
+internal data class OngoingSeries(val id: String, val title: String, val poster: String?)
+
+internal data class SeriesEstimate(val contentId: String, val title: String, val poster: String, val estimate: ReleaseEstimate)
+
+/** Series estimated for [day], minus those already shown as detected on that page. */
+internal fun estimatedForDay(day: Day, all: List<SeriesEstimate>, detectedIds: Set<String>): List<SeriesEstimate> =
+    all.filter { (it.estimate as? ReleaseEstimate.Weekly)?.weekday == day && it.contentId !in detectedIds }
+
+internal fun unknownSeries(all: List<SeriesEstimate>): List<SeriesEstimate> = all.filter { it.estimate !is ReleaseEstimate.Weekly }
+
+private const val MAX_ESTIMATED = 20
+private const val ESTIMATE_TIMEOUT_MS = 8_000L
+
 internal class ReadingScheduleViewModel(
     private val loadLatest: suspend () -> List<Manga>,
     updates: Flow<List<LibraryUpdateEntity>>,
     followsOngoing: Flow<Boolean>,
     private val now: () -> Long = System::currentTimeMillis,
+    private val ongoing: Flow<List<OngoingSeries>> = flowOf(emptyList()),
+    private val loadDates: suspend (String) -> List<Long> = { emptyList() },
 ) : ViewModel() {
+    private val _estimates = MutableStateFlow<List<SeriesEstimate>?>(null)
+    /** null until [loadEstimates] ran; filled one title at a time, kept in memory only. */
+    val estimates: StateFlow<List<SeriesEstimate>?> = _estimates.asStateFlow()
+    private var estimating = false
+
     private val _latest = MutableStateFlow(LatestState())
     val latest: StateFlow<LatestState> = _latest.asStateFlow()
 
@@ -129,6 +160,20 @@ internal class ReadingScheduleViewModel(
         .map { detectedByDay(it, now()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val follows: StateFlow<Boolean> = followsOngoing.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Serial and lazy: at most 20 followed ongoing titles, 8 s each; a failed or slow title is skipped. */
+    fun loadEstimates() {
+        if (estimating) return
+        estimating = true
+        viewModelScope.launch {
+            _estimates.value = emptyList()
+            for (s in ongoing.first().take(MAX_ESTIMATED)) {
+                val dates = withTimeoutOrNull(ESTIMATE_TIMEOUT_MS) { runSuspendCatching { loadDates(s.id) }.getOrNull() } ?: continue
+                val e = estimateRelease(dates, now(), JakartaZone)
+                _estimates.update { (it ?: emptyList()) + SeriesEstimate(s.id, s.title, s.poster.orEmpty(), e) }
+            }
+        }
+    }
 
     fun load(refresh: Boolean = false) = viewModelScope.launch {
         _latest.update { it.copy(loading = it.items.isEmpty(), refreshing = refresh, error = null) }
@@ -148,18 +193,26 @@ fun ReadingScheduleRoute(
     onNovelClick: () -> Unit,
 ) {
     val vm: ReadingScheduleViewModel = fuwaViewModel { c, _ ->
+        val ongoing = c.mangaLibrary.favorites.map { list ->
+            list.filter { it.collectionStatus != CollectionStatus.COMPLETED.name && it.collectionStatus != CollectionStatus.DROPPED.name }
+                .map { OngoingSeries(it.mangaId, it.title, it.coverUrl) }
+        }
         ReadingScheduleViewModel(
             loadLatest = { c.mangaRepository.browse(MangaOrder.LATEST, offset = 0).items },
             updates = c.libraryRepository.updates,
-            followsOngoing = c.mangaLibrary.favorites.map { list ->
-                list.any { it.collectionStatus != CollectionStatus.COMPLETED.name && it.collectionStatus != CollectionStatus.DROPPED.name }
-            },
+            followsOngoing = ongoing.map { it.isNotEmpty() },
+            ongoing = ongoing,
+            loadDates = { id -> chapterDates(c.mangaRepository.chapters(id, fresh = false)) },
         )
     }
     val latest by vm.latest.collectAsStateWithLifecycle()
     val detected by vm.detected.collectAsStateWithLifecycle()
     val follows by vm.follows.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { if (latest.items.isEmpty()) vm.load() }
+    val estimates by vm.estimates.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        if (latest.items.isEmpty()) vm.load()
+        vm.loadEstimates()
+    }
 
     val today = remember { jakartaWeekday(System.currentTimeMillis()) }
     val latestPage = Day.entries.size
@@ -218,7 +271,7 @@ fun ReadingScheduleRoute(
                 if (day == null) {
                     LatestPage(latest, onRetry = { vm.load() }, onMangaClick = onMangaClick)
                 } else {
-                    DayPage(detected?.get(day), follows, onRead)
+                    DayPage(detected?.get(day), follows, estimates.orEmpty(), day = day, isToday = day == today, onRead = onRead, onMangaClick = onMangaClick)
                 }
             }
         }
@@ -226,44 +279,90 @@ fun ReadingScheduleRoute(
 }
 
 @Composable
-private fun DayPage(cards: List<DetectedCard>?, follows: Boolean, onRead: (String, String) -> Unit) {
-    when {
-        cards == null -> ScheduleRowsSkeleton()
-        cards.isEmpty() -> MessageState(
+private fun DayPage(
+    cards: List<DetectedCard>?,
+    follows: Boolean,
+    estimates: List<SeriesEstimate>,
+    day: Day,
+    isToday: Boolean,
+    onRead: (String, String) -> Unit,
+    onMangaClick: OpenManga,
+) {
+    if (cards == null) return ScheduleRowsSkeleton()
+    val estimated = remember(cards, estimates) { estimatedForDay(day, estimates, cards.map { it.contentId }.toSet()) }
+    val unknown = remember(estimates, isToday) { if (isToday) unknownSeries(estimates) else emptyList() }
+    if (cards.isEmpty() && estimated.isEmpty() && unknown.isEmpty()) {
+        MessageState(
             Icons.Rounded.EventBusy,
             stringResource(if (follows) R.string.reading_schedule_empty_day else R.string.reading_schedule_empty_library),
             Modifier.padding(bottom = LocalNavBarPadding.current),
         )
-        else -> {
-            val res = LocalContext.current.resources
-            val now = remember(cards) { System.currentTimeMillis() }
-            LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + LocalNavBarPadding.current),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                items(cards, key = { it.contentId }) { c ->
-                    val ago = stringResource(R.string.reading_schedule_detected, relativeAge(res, now - c.foundAt))
-                    val chapter = stringResource(R.string.manga_chapter_number, c.label)
-                    CoverRow(
-                        poster = c.poster,
-                        title = c.title,
-                        caption = "$ago · $chapter",
-                        extra = if (c.more > 0) pluralMore(c.more) else null,
-                        onClick = { onRead(c.contentId, c.chapterId) },
-                    )
-                }
-                item(key = "tz-note") {
-                    Text(
-                        stringResource(R.string.reading_schedule_note_tz),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                }
+        return
+    }
+    val res = LocalContext.current.resources
+    val now = remember(cards) { System.currentTimeMillis() }
+    LazyColumn(
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + LocalNavBarPadding.current),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(cards, key = { it.contentId }) { c ->
+            val ago = stringResource(R.string.reading_schedule_detected, relativeAge(res, now - c.foundAt))
+            val chapter = stringResource(R.string.manga_chapter_number, c.label)
+            CoverRow(
+                poster = c.poster,
+                title = c.title,
+                caption = "$ago · $chapter",
+                extra = if (c.more > 0) pluralMore(c.more) else null,
+                onClick = { onRead(c.contentId, c.chapterId) },
+            )
+        }
+        if (cards.isNotEmpty()) item(key = "tz-note") { Note(R.string.reading_schedule_note_tz) }
+        if (estimated.isNotEmpty()) {
+            item(key = "est-header") { SectionHeader(R.string.reading_schedule_estimated) }
+            items(estimated, key = { "e:" + it.contentId }) { e ->
+                val every = (e.estimate as ReleaseEstimate.Weekly).intervalDays
+                EstimateRow(e, stringResource(R.string.reading_schedule_estimated_every, every), onMangaClick)
             }
+            item(key = "est-note") { Note(R.string.reading_schedule_estimated_note) }
+        }
+        if (unknown.isNotEmpty()) {
+            item(key = "unk-header") { SectionHeader(R.string.reading_schedule_unknown) }
+            items(unknown, key = { "u:" + it.contentId }) { e -> EstimateRow(e, "", onMangaClick) }
         }
     }
+}
+
+@Composable
+private fun EstimateRow(e: SeriesEstimate, caption: String, onMangaClick: OpenManga) {
+    CoverRow(
+        poster = e.poster,
+        title = e.title,
+        caption = caption,
+        extra = null,
+        posterKey = sharedPosterKey(e.contentId, ORIGIN_ESTIMATE),
+        onClick = { onMangaClick(e.contentId, ORIGIN_ESTIMATE) },
+    )
+}
+
+@Composable
+private fun SectionHeader(@StringRes text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 12.dp).semantics { heading() },
+    )
+}
+
+@Composable
+private fun Note(@StringRes text: Int) {
+    Text(
+        stringResource(text),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }
 
 @Composable
@@ -295,6 +394,7 @@ private fun LatestPage(state: LatestState, onRetry: () -> Unit, onMangaClick: Op
 }
 
 private const val ORIGIN_LATEST = "schedule-latest"
+private const val ORIGIN_ESTIMATE = "schedule-estimate"
 
 /** Whole 2:3 cover, title once, one caption line and an optional "+N chapters" line. */
 @Composable

@@ -112,5 +112,49 @@ class ReadingScheduleTest {
         assertEquals(listOf("1"), s.items.map { it.id })
     }
 
+    private fun series(id: String, e: com.fuwanime.util.ReleaseEstimate) = SeriesEstimate(id, "T-$id", "p-$id", e)
+    private val thursday = com.fuwanime.util.ReleaseEstimate.Weekly(7, 0, Day.THURSDAY)
+
+    @Test fun estimatedForDayMatchesWeekdayAndSkipsDetected() {
+        val all = listOf(
+            series("a", thursday),
+            series("b", thursday),
+            series("c", com.fuwanime.util.ReleaseEstimate.Weekly(7, 0, Day.FRIDAY)),
+            series("d", com.fuwanime.util.ReleaseEstimate.NotEnoughData),
+        )
+        assertEquals(listOf("b"), estimatedForDay(Day.THURSDAY, all, detectedIds = setOf("a")).map { it.contentId })
+    }
+
+    @Test fun unknownSeriesAreNotEnoughDataAndHiatus() {
+        val all = listOf(
+            series("a", thursday),
+            series("d", com.fuwanime.util.ReleaseEstimate.NotEnoughData),
+            series("h", com.fuwanime.util.ReleaseEstimate.Hiatus(1)),
+        )
+        assertEquals(listOf("d", "h"), unknownSeries(all).map { it.contentId })
+    }
+
+    @Test fun failedTitleIsSkippedAndOthersEstimated() {
+        val fav = flowOf(listOf(OngoingSeries("bad", "Bad", null), OngoingSeries("ok", "Ok", null)))
+        val dates = listOf(20776, 20783, 20790).map { it * day + 5 * hour }
+        val vm = ReadingScheduleViewModel(
+            { emptyList() }, flowOf(emptyList()), flowOf(true),
+            now = { monday0Utc }, ongoing = fav,
+            loadDates = { id -> if (id == "bad") error("boom") else dates },
+        )
+        vm.loadEstimates()
+        assertEquals(listOf("ok"), vm.estimates.value!!.map { it.contentId })
+        assertEquals(Day.THURSDAY, (vm.estimates.value!!.single().estimate as com.fuwanime.util.ReleaseEstimate.Weekly).weekday)
+    }
+
+    @Test fun atMostTwentySeriesAreLoaded() {
+        val fav = flowOf((1..30).map { OngoingSeries("m$it", "T$it", null) })
+        var calls = 0
+        val vm = ReadingScheduleViewModel({ emptyList() }, flowOf(emptyList()), flowOf(true), ongoing = fav, loadDates = { calls++; emptyList() })
+        vm.loadEstimates()
+        vm.loadEstimates()
+        assertEquals(20, calls)
+    }
+
     private fun manga(id: String) = com.fuwanime.data.manga.Manga(id, id, null, "", emptyList(), com.fuwanime.data.manga.MangaStatus.UNKNOWN, null, null)
 }
