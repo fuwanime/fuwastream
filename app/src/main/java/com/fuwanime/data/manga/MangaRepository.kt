@@ -127,7 +127,7 @@ class MangaRepository(
         val pageNum = (offset / PAGE_SIZE).coerceAtLeast(0) + 1
         // Rawkuma joins only the explicit Manga chip; its listing carries no genres to filter by.
         val items = coroutineScope {
-            val english = async { browseEnglish(pageNum) }
+            val english = async { browseEnglish(pageNum, order) }
             val raw = async { if (useRawkuma) browseRawkuma(pageNum) else emptyList() }
             dedupeByTitle(english.await() + raw.await())
         }
@@ -157,9 +157,9 @@ class MangaRepository(
         dedupeByTitle(mp.await() + kk.await())
     }
 
-    private suspend fun browseEnglish(page: Int): List<Manga> = coroutineScope {
+    private suspend fun browseEnglish(page: Int, order: MangaOrder): List<Manga> = coroutineScope {
         val mp = async { runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { mangaPark?.browse(page)?.items.orEmpty() } }.getOrNull().orEmpty() }
-        val kk = async { runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { kakaManga?.browse(page)?.items.orEmpty() } }.getOrNull().orEmpty() }
+        val kk = async { runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { kakaManga?.browse(page, order)?.items.orEmpty() } }.getOrNull().orEmpty() }
         dedupeByTitle(mp.await() + kk.await())
     }
 
@@ -210,7 +210,7 @@ class MangaRepository(
 
     /** Popular English titles from MangaPark & MangaKakalot (compat name kept for callers). */
     suspend fun popularComix(page: Int = 1, type: MangaType? = null): MangaPage {
-        val items = runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { browseEnglish(page) } }.getOrNull().orEmpty()
+        val items = runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { browseEnglish(page, MangaOrder.POPULAR) } }.getOrNull().orEmpty()
         val total = if (items.size >= PAGE_SIZE / 2) Int.MAX_VALUE else items.size
         return MangaPage(visible(items), total, (page - 1) * PAGE_SIZE)
     }
