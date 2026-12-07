@@ -95,6 +95,15 @@ class ReadingScheduleTest {
         assertTrue(!s.loading)
     }
 
+    @Test fun emptyLatestListIsAnErrorBecauseTheSourceSwallowedItsFailure() {
+        val vm = ReadingScheduleViewModel({ emptyList() }, flowOf(emptyList()), flowOf(false))
+        vm.load()
+        val s = vm.latest.value
+        assertNotNull(s.error)
+        assertTrue(s.items.isEmpty())
+        assertTrue(!s.loading)
+    }
+
     @Test fun successfulLatestFillsItemsAndClearsError() {
         val vm = ReadingScheduleViewModel({ listOf(manga("1")) }, flowOf(emptyList()), flowOf(false))
         vm.load()

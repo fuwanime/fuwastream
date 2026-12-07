@@ -132,7 +132,8 @@ internal class ReadingScheduleViewModel(
 
     fun load(refresh: Boolean = false) = viewModelScope.launch {
         _latest.update { it.copy(loading = it.items.isEmpty(), refreshing = refresh, error = null) }
-        runCatching { loadLatest() }
+        // The repository swallows source failures into an empty page, and the global latest list is never truly empty.
+        runCatching { loadLatest().ifEmpty { throw java.io.IOException() } }
             .onSuccess { list -> _latest.update { it.copy(items = list, loading = false, refreshing = false) } }
             .onFailure { e -> _latest.update { it.copy(loading = false, refreshing = false, error = e.friendlyText()) } }
     }
