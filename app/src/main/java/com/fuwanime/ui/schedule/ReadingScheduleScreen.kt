@@ -1,5 +1,4 @@
 package com.fuwanime.ui.schedule
-import com.fuwanime.ui.components.FuwaLoading
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,27 +9,33 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EventBusy
+import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,85 +43,182 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fuwanime.R
+import com.fuwanime.data.local.CollectionStatus
+import com.fuwanime.data.local.LibraryUpdateEntity
 import com.fuwanime.data.manga.Manga
 import com.fuwanime.data.manga.MangaOrder
-import com.fuwanime.data.manga.MangaRepository
-import com.fuwanime.ui.manga.toPoster
+import com.fuwanime.ui.components.ErrorState
 import com.fuwanime.ui.components.LocalNavBarPadding
 import com.fuwanime.ui.components.MessageState
 import com.fuwanime.ui.components.NetImage
+import com.fuwanime.ui.components.SkeletonBox
+import com.fuwanime.ui.components.TagChip
+import com.fuwanime.ui.motion.OpenManga
+import com.fuwanime.ui.motion.sharedKey
+import com.fuwanime.ui.motion.sharedPosterKey
+import com.fuwanime.util.Day
 import com.fuwanime.util.UiText
+import com.fuwanime.util.epochDay
 import com.fuwanime.util.friendlyText
 import com.fuwanime.util.fuwaViewModel
+import com.fuwanime.util.relativeAge
+import java.util.Calendar
+import java.util.TimeZone
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-private data class ReadingScheduleState(
+/** Days on the manga schedule follow WIB, like the anime schedule. */
+internal val JakartaZone: TimeZone = TimeZone.getTimeZone("Asia/Jakarta")
+
+/** One title on one day: the newest chapter detected that day and how many more were found. */
+internal data class DetectedCard(
+    val contentId: String,
+    val title: String,
+    val poster: String,
+    val chapterId: String,
+    val label: String,
+    val foundAt: Long,
+    val more: Int,
+)
+
+internal fun jakartaWeekday(millis: Long): Day =
+    Day.of(Calendar.getInstance(JakartaZone).apply { timeInMillis = millis }.get(Calendar.DAY_OF_WEEK))
+
+/** MANGA rows from today and the 6 days before, as one card per title per weekday, newest title first. */
+internal fun detectedByDay(rows: List<LibraryUpdateEntity>, now: Long, tz: TimeZone = JakartaZone): Map<Day, List<DetectedCard>> {
+    val today = epochDay(now, tz)
+    val inWindow = rows.filter { it.mediaType == "MANGA" && epochDay(it.foundAt, tz) in (today - 6)..today }
+    return Day.entries.associateWith { d ->
+        inWindow.filter { jakartaWeekday(it.foundAt) == d }
+            .groupBy { it.contentId }.values
+            .map { g ->
+                val top = g.maxBy { it.foundAt }
+                DetectedCard(top.contentId, top.title, top.poster, top.id.removePrefix("MANGA:"), top.label, top.foundAt, g.size - 1)
+            }
+            .sortedByDescending { it.foundAt }
+    }
+}
+
+/** Page of today's weekday when something was detected, else the "Terbaru" page (the one after the 7 days). */
+internal fun initialSchedulePage(hasDetected: Boolean, todayIndex: Int): Int = if (hasDetected) todayIndex else Day.entries.size
+
+internal data class LatestState(
     val items: List<Manga> = emptyList(),
     val loading: Boolean = true,
     val refreshing: Boolean = false,
     val error: UiText? = null,
 )
 
-private class ReadingScheduleViewModel(private val repo: MangaRepository) : ViewModel() {
-    private val _state = MutableStateFlow(ReadingScheduleState())
-    val state: StateFlow<ReadingScheduleState> = _state.asStateFlow()
+internal class ReadingScheduleViewModel(
+    private val loadLatest: suspend () -> List<Manga>,
+    updates: Flow<List<LibraryUpdateEntity>>,
+    followsOngoing: Flow<Boolean>,
+    private val now: () -> Long = System::currentTimeMillis,
+) : ViewModel() {
+    private val _latest = MutableStateFlow(LatestState())
+    val latest: StateFlow<LatestState> = _latest.asStateFlow()
+
+    val detected: StateFlow<Map<Day, List<DetectedCard>>?> = updates
+        .map { detectedByDay(it, now()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    val follows: StateFlow<Boolean> = followsOngoing.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun load(refresh: Boolean = false) = viewModelScope.launch {
-        _state.update { it.copy(loading = it.items.isEmpty(), refreshing = refresh, error = null) }
-        runCatching { repo.browse(MangaOrder.LATEST, offset = 0).items }
-            .onSuccess { list -> _state.update { it.copy(items = list, loading = false, refreshing = false) } }
-            .onFailure { e -> _state.update { it.copy(loading = false, refreshing = false, error = e.friendlyText()) } }
+        _latest.update { it.copy(loading = it.items.isEmpty(), refreshing = refresh, error = null) }
+        // The repository swallows source failures into an empty page, and the global latest list is never truly empty.
+        runCatching { loadLatest().ifEmpty { throw java.io.IOException() } }
+            .onSuccess { list -> _latest.update { it.copy(items = list, loading = false, refreshing = false) } }
+            .onFailure { e -> _latest.update { it.copy(loading = false, refreshing = false, error = e.friendlyText()) } }
     }
 }
 
-/** Jadwal in Reading mode: newly updated manga/manhwa/manhua, newest first. */
+/** Jadwal in Manga mode: chapters the app detected per weekday for followed titles, plus the global latest. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReadingScheduleRoute(onMangaClick: (String) -> Unit, onNovelClick: () -> Unit) {
-    val vm: ReadingScheduleViewModel = fuwaViewModel { c, _ -> ReadingScheduleViewModel(c.mangaRepository) }
-    val state by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { if (state.items.isEmpty()) vm.load() }
+fun ReadingScheduleRoute(
+    onMangaClick: OpenManga,
+    onRead: (mangaId: String, chapterId: String) -> Unit,
+    onNovelClick: () -> Unit,
+) {
+    val vm: ReadingScheduleViewModel = fuwaViewModel { c, _ ->
+        ReadingScheduleViewModel(
+            loadLatest = { c.mangaRepository.browse(MangaOrder.LATEST, offset = 0).items },
+            updates = c.libraryRepository.updates,
+            followsOngoing = c.mangaLibrary.favorites.map { list ->
+                list.any { it.collectionStatus != CollectionStatus.COMPLETED.name && it.collectionStatus != CollectionStatus.DROPPED.name }
+            },
+        )
+    }
+    val latest by vm.latest.collectAsStateWithLifecycle()
+    val detected by vm.detected.collectAsStateWithLifecycle()
+    val follows by vm.follows.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { if (latest.items.isEmpty()) vm.load() }
+
+    val today = remember { jakartaWeekday(System.currentTimeMillis()) }
+    val latestPage = Day.entries.size
+    val hasDetected = detected?.values?.any { it.isNotEmpty() } == true
+    val pager = rememberPagerState(initialPage = initialSchedulePage(hasDetected, today.ordinal)) { latestPage + 1 }
+    // Room answers after the first frame: move once from the placeholder page unless the user already swiped.
+    LaunchedEffect(detected != null) {
+        if (detected != null && pager.currentPage == latestPage && pager.settledPage == latestPage && hasDetected) {
+            pager.scrollToPage(today.ordinal)
+        }
+    }
+    val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Text(
             stringResource(R.string.reading_schedule_title),
             style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 2.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
         )
         Text(
             stringResource(R.string.reading_schedule_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
         )
-        Text(
-            stringResource(R.string.novel_entry),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable(onClick = onNovelClick).padding(horizontal = 20.dp, vertical = 8.dp),
-        )
-        PullToRefreshBox(
-            isRefreshing = state.refreshing,
-            onRefresh = { vm.load(refresh = true) },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            when {
-                state.loading -> FuwaLoading(Modifier.align(Alignment.Center))
-                state.error != null && state.items.isEmpty() ->
-                    MessageState(Icons.Rounded.EventBusy, stringResource(R.string.reading_schedule_empty), message = null)
-                state.items.isEmpty() -> MessageState(Icons.Rounded.EventBusy, stringResource(R.string.reading_schedule_empty))
-                else -> LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + LocalNavBarPadding.current),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(state.items, key = { it.id }) { manga ->
-                        LatestRow(manga, onClick = { onMangaClick(manga.id) })
-                    }
+        TagChip(stringResource(R.string.novel_entry), onClick = onNovelClick, modifier = Modifier.padding(start = 20.dp, bottom = 8.dp))
+        PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 12.dp) {
+            Day.entries.forEachIndexed { i, day ->
+                Tab(
+                    selected = pager.currentPage == i,
+                    onClick = { scope.launch { pager.animateScrollToPage(i) } },
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(day.full))
+                            if (day == today) {
+                                Spacer(Modifier.width(6.dp))
+                                Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(stringResource(R.string.browse_schedule_today_badge)) }
+                            }
+                        }
+                    },
+                )
+            }
+            Tab(
+                selected = pager.currentPage == latestPage,
+                onClick = { scope.launch { pager.animateScrollToPage(latestPage) } },
+                text = { Text(stringResource(R.string.reading_schedule_tab_latest)) },
+            )
+        }
+        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+            PullToRefreshBox(
+                isRefreshing = latest.refreshing,
+                onRefresh = { vm.load(refresh = true) },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                val day = Day.entries.getOrNull(page)
+                if (day == null) {
+                    LatestPage(latest, onRetry = { vm.load() }, onMangaClick = onMangaClick)
+                } else {
+                    DayPage(detected?.get(day), follows, onRead)
                 }
             }
         }
@@ -124,22 +226,125 @@ fun ReadingScheduleRoute(onMangaClick: (String) -> Unit, onNovelClick: () -> Uni
 }
 
 @Composable
-private fun LatestRow(manga: Manga, onClick: () -> Unit) {
+private fun DayPage(cards: List<DetectedCard>?, follows: Boolean, onRead: (String, String) -> Unit) {
+    when {
+        cards == null -> ScheduleRowsSkeleton()
+        cards.isEmpty() -> MessageState(
+            Icons.Rounded.EventBusy,
+            stringResource(if (follows) R.string.reading_schedule_empty_day else R.string.reading_schedule_empty_library),
+            Modifier.padding(bottom = LocalNavBarPadding.current),
+        )
+        else -> {
+            val res = LocalContext.current.resources
+            val now = remember(cards) { System.currentTimeMillis() }
+            LazyColumn(
+                contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + LocalNavBarPadding.current),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                items(cards, key = { it.contentId }) { c ->
+                    val ago = stringResource(R.string.reading_schedule_detected, relativeAge(res, now - c.foundAt))
+                    val chapter = stringResource(R.string.manga_chapter_number, c.label)
+                    CoverRow(
+                        poster = c.poster,
+                        title = c.title,
+                        caption = "$ago · $chapter",
+                        extra = if (c.more > 0) pluralMore(c.more) else null,
+                        onClick = { onRead(c.contentId, c.chapterId) },
+                    )
+                }
+                item(key = "tz-note") {
+                    Text(
+                        stringResource(R.string.reading_schedule_note_tz),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun pluralMore(n: Int) = stringResource(R.string.reading_schedule_more, n)
+
+@Composable
+private fun LatestPage(state: LatestState, onRetry: () -> Unit, onMangaClick: OpenManga) {
+    when {
+        state.loading -> ScheduleRowsSkeleton()
+        state.error != null && state.items.isEmpty() -> ErrorState(state.error, onRetry)
+        state.items.isEmpty() -> MessageState(Icons.Rounded.EventBusy, stringResource(R.string.reading_schedule_empty))
+        else -> LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp + LocalNavBarPadding.current),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(state.items, key = { it.id }) { m ->
+                CoverRow(
+                    poster = m.coverUrl.orEmpty(),
+                    title = m.title,
+                    caption = listOfNotNull(m.type, m.tags.take(2).joinToString(" • ").takeIf { it.isNotBlank() }).joinToString(" · "),
+                    extra = null,
+                    posterKey = sharedPosterKey(m.id, ORIGIN_LATEST),
+                    onClick = { onMangaClick(m.id, ORIGIN_LATEST) },
+                )
+            }
+        }
+    }
+}
+
+private const val ORIGIN_LATEST = "schedule-latest"
+
+/** Whole 2:3 cover, title once, one caption line and an optional "+N chapters" line. */
+@Composable
+private fun CoverRow(
+    poster: String,
+    title: String,
+    caption: String,
+    extra: String?,
+    onClick: () -> Unit,
+    posterKey: String? = null,
+) {
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(onClick = onClick).padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NetImage(manga.coverUrl.orEmpty(), Modifier.width(64.dp).aspectRatio(0.7f).clip(MaterialTheme.shapes.small), null)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(manga.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.width(4.dp))
-            Text(
-                listOfNotNull(manga.type, manga.tags.take(2).joinToString(" • ").takeIf { it.isNotBlank() }).joinToString(" · "),                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        NetImage(
+            poster,
+            Modifier.width(76.dp).aspectRatio(2f / 3f).sharedKey(posterKey).clip(MaterialTheme.shapes.small),
+            // The clickable row merges its texts for TalkBack; an image description would replace them.
+            null,
+            ContentScale.Fit,
+        )
+        Column(Modifier.weight(1f).padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (caption.isNotBlank()) {
+                Text(
+                    caption,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (extra != null) Text(extra, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun ScheduleRowsSkeleton() {
+    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        repeat(5) {
+            Row {
+                SkeletonBox(Modifier.width(76.dp).aspectRatio(2f / 3f), MaterialTheme.shapes.small)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SkeletonBox(Modifier.fillMaxWidth().height(16.dp))
+                    SkeletonBox(Modifier.fillMaxWidth(0.6f).height(12.dp))
+                }
+            }
         }
     }
 }

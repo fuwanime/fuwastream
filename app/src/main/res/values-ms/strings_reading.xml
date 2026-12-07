@@ -7,7 +7,13 @@
     <string name="mode_switched_manga">Mod Manga aktif</string>
     <string name="browse_search_reading">Cari manga, manhwa, manhua, atau novel ringan</string>
     <string name="reading_schedule_title">Jadual Bacaan</string>
-    <string name="reading_schedule_subtitle">Chapter terkini manga, manhwa, manhua, dan novel ringan</string>
+    <string name="reading_schedule_subtitle">Chapter yang dikesan dalam Koleksi anda dan terkini daripada sumber</string>
+    <string name="reading_schedule_tab_latest">Terkini</string>
+    <string name="reading_schedule_detected">Dikesan %1$s</string>
+    <string name="reading_schedule_more">+%1$d chapter</string>
+    <string name="reading_schedule_note_tz">Hari mengikut WIB dan masa apl mengesan chapter, bukan masa keluaran rasmi.</string>
+    <string name="reading_schedule_empty_day">Belum ada chapter dikesan pada hari ini.</string>
+    <string name="reading_schedule_empty_library">Tambah manga yang masih berjalan ke Koleksi; chapter baharu akan muncul di sini.</string>
     <string name="reading_schedule_empty">Belum ada kemas kini chapter.</string>
     <string name="reading_library_title">Koleksi Bacaan</string>
     <string name="reading_library_subtitle">Teruskan membaca dan judul kegemaran</string>
