@@ -23,7 +23,7 @@
     <string name="browse_update_install_hint">Android will ask you to confirm the install. Your data and history stay.</string>
     <string name="browse_search">Search</string>
     <string name="browse_settings">Settings</string>
-    <string name="browse_hero_rank">#%1$d THIS SEASON</string>
+    <string name="browse_hero_rank">#%1$d this season</string>
     <string name="browse_search_hint">Title, genre, or studio</string>
     <string name="browse_clear">Clear</string>
     <string name="browse_recent_searches">Recent searches</string>

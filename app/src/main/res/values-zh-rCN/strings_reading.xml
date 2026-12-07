@@ -3,8 +3,6 @@
     <string name="mode_anime">动漫</string>
     <string name="mode_manga">漫画</string>
     <string name="mode_switch_desc">内容模式</string>
-    <string name="mode_switched_anime">已切换到动漫模式</string>
-    <string name="mode_switched_manga">已切换到漫画模式</string>
     <string name="browse_search_reading">搜索漫画、韩漫、国漫或轻小说</string>
     <string name="reading_schedule_title">阅读日程</string>
     <string name="reading_schedule_subtitle">在你的收藏中检测到的章节，以及各来源的最新更新</string>

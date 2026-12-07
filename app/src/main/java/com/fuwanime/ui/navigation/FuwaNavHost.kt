@@ -392,7 +392,9 @@ private fun FuwaNavHostBody(
                 exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + slideOutHorizontally { -it },
             ) {
                 NavigationRail(containerColor = colors.surfaceContainerLow) {
-                    Tab.entries.forEach { tab -> RailItem(tab, currentTab, reading, ::onTab, railColors) }
+                    Tab.entries.take(2).forEach { tab -> RailItem(tab, currentTab, reading, ::onTab, railColors) }
+                    ModeNavButton(reading, onToggle = { setMode(!reading) }, Modifier.padding(vertical = 8.dp))
+                    Tab.entries.drop(2).forEach { tab -> RailItem(tab, currentTab, reading, ::onTab, railColors) }
                 }
             }
         }
@@ -407,8 +409,6 @@ private fun FuwaNavHostBody(
                 exit = if (reduceMotion) ExitTransition.None else shrinkVertically(),
             ) {
                 ModeTopBar(
-                    reading = reading,
-                    onModeChange = setMode,
                     showSearch = currentTab != Tab.EXPLORE,
                     onSearch = { openExplore(null, true) },
                     onSettings = { nav.navigate(Routes.SETTINGS) },
@@ -700,7 +700,13 @@ private fun FuwaNavHostBody(
                             .drawBehind { drawLine(colors.outlineVariant, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) },
                         containerColor = colors.surfaceContainer,
                     ) {
-                        Tab.entries.forEach { tab ->
+                        // Home, Explore | mode switch | Schedule, Library: the switch sits dead centre.
+                        Tab.entries.forEachIndexed { i, tab ->
+                            if (i == 2) {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    ModeNavButton(reading, onToggle = { setMode(!reading) })
+                                }
+                            }
                             val selected = tab == currentTab
                             NavigationBarItem(
                                 selected = selected,

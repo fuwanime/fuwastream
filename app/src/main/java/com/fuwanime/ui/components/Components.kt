@@ -81,6 +81,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.fuwanime.data.Anime
@@ -105,6 +106,8 @@ fun NetImage(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     contentScale: ContentScale = ContentScale.Crop,
+    /** Width / height of the loaded image, for callers that size the frame to the picture. */
+    onAspect: ((Float) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)) {
@@ -115,6 +118,9 @@ fun NetImage(
                 contentDescription = contentDescription,
                 contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
+                onSuccess = onAspect?.let { cb ->
+                    { st: AsyncImagePainter.State.Success -> st.painter.intrinsicSize.let { if (it.width > 0f && it.height > 0f) cb(it.width / it.height) } }
+                },
             )
         }
     }
@@ -164,7 +170,7 @@ fun Pill(
             Icon(leading, null, Modifier.size(16.dp), tint = content)
             Spacer(Modifier.width(6.dp))
         }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

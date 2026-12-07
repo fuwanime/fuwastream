@@ -3,8 +3,6 @@
     <string name="mode_anime">Anime</string>
     <string name="mode_manga">Manga</string>
     <string name="mode_switch_desc">Mod kandungan</string>
-    <string name="mode_switched_anime">Mod Anime aktif</string>
-    <string name="mode_switched_manga">Mod Manga aktif</string>
     <string name="browse_search_reading">Cari manga, manhwa, manhua, atau novel ringan</string>
     <string name="reading_schedule_title">Jadual Bacaan</string>
     <string name="reading_schedule_subtitle">Chapter yang dikesan dalam Koleksi anda dan terkini daripada sumber</string>
