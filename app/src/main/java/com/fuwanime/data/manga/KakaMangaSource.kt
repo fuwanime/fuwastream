@@ -401,3 +401,7 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
 /** MangaKakalot listing paths in request order: the requested order first, the other as fallback. */
 internal fun kakaListingPaths(order: MangaOrder): List<String> =
     if (order == MangaOrder.LATEST) listOf("latest-manga", "hot-manga") else listOf("hot-manga", "latest-manga")
+
+/** LATEST leads with KakaManga (it sorts by date); MangaPark's list ignores the order. */
+internal fun <T> orderEnglishSources(order: MangaOrder, mangaPark: List<T>, kakaManga: List<T>): List<T> =
+    if (order == MangaOrder.LATEST) kakaManga + mangaPark else mangaPark + kakaManga

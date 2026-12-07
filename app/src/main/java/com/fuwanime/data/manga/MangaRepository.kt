@@ -160,7 +160,7 @@ class MangaRepository(
     private suspend fun browseEnglish(page: Int, order: MangaOrder): List<Manga> = coroutineScope {
         val mp = async { runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { mangaPark?.browse(page)?.items.orEmpty() } }.getOrNull().orEmpty() }
         val kk = async { runSuspendCatching { withTimeoutOrNull(EN_TIMEOUT_MS) { kakaManga?.browse(page, order)?.items.orEmpty() } }.getOrNull().orEmpty() }
-        dedupeByTitle(mp.await() + kk.await())
+        dedupeByTitle(orderEnglishSources(order, mp.await(), kk.await()))
     }
 
     /** Popular Indonesian titles (Shinigami). */
