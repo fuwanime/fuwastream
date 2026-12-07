@@ -1,10 +1,18 @@
 package com.fuwanime.ui.manga
 
 import com.fuwanime.ui.motion.OpenManga
+import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.remember
+import com.fuwanime.data.LibraryRepository
+import com.fuwanime.data.local.LibraryUpdateEntity
+import com.fuwanime.ui.home.MangaContinueCard
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -43,12 +51,14 @@ data class MangaHomeState(
     val popular: MangaShelf = MangaShelf(),
     val latest: MangaShelf = MangaShelf(),
     val continueReading: List<MangaHistoryEntity> = emptyList(),
+    /** Newest detected chapter per followed title (see [latestUpdatePerTitle]). */
+    val updates: List<LibraryUpdateEntity> = emptyList(),
     val refreshing: Boolean = false,
     /** Comix failed; the Indonesian shelves stay visible and the Comix ones are hidden. */
     val catalogDown: Boolean = false,
 )
 
-class MangaHomeViewModel(private val repo: MangaRepository, library: MangaLibrary) : ViewModel() {
+class MangaHomeViewModel(private val repo: MangaRepository, library: MangaLibrary, updates: LibraryRepository) : ViewModel() {
     private val indonesia = MutableStateFlow(MangaShelf())
     private val komiku = MutableStateFlow(MangaShelf())
     private val popular = MutableStateFlow(MangaShelf())
@@ -61,10 +71,13 @@ class MangaHomeViewModel(private val repo: MangaRepository, library: MangaLibrar
         combine(indonesia, komiku, ::Pair),
         popular,
         latest,
-        combine(library.continueReading, catalogDown, ::Pair),
+        combine(library.continueReading, catalogDown, updates.updates) { c, d, u -> Triple(c, d, u) },
         refreshing,
     ) { ik, p, l, cd, r ->
-        MangaHomeState(ik.first, ik.second, p, l, cd.first, r, catalogDown = cd.second)
+        MangaHomeState(
+            ik.first, ik.second, p, l, cd.first.take(MAX_CONTINUE), latestUpdatePerTitle(cd.third, MAX_UPDATES), r,
+            catalogDown = cd.second,
+        )
     }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MangaHomeState())
 
@@ -107,44 +120,59 @@ class MangaHomeViewModel(private val repo: MangaRepository, library: MangaLibrar
     }
 }
 
-/** Manga mode of Beranda: the items of the Home list. [topPad] clears the top bar and the mode switch. */
+/** Manga Home: the items of the shelf list, in [mangaHomeShelves] order. */
 fun LazyListScope.mangaHomeItems(
     state: MangaHomeState,
-    topPad: Dp,
     onRetry: () -> Unit,
     onMangaClick: OpenManga,
     onRead: (mangaId: String, chapterId: String) -> Unit,
-    /** Row between the Comix shelves and the Indonesian ones (genre shortcuts). */
-    middle: (@Composable () -> Unit)? = null,
+    onUpdatesAll: () -> Unit,
+    onGenre: (String) -> Unit,
 ) {
-    item(key = "mTop") { Spacer(Modifier.height(topPad)) }
     if (state.catalogDown) {
         item(key = "mCatalogDown") {
             MangaSourceNotice(onRetry, Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
         }
     }
-    if (state.continueReading.isNotEmpty()) {
-        item(key = "mContinue") {
-            val posters = state.continueReading.map { Anime(id = it.mangaId, title = it.mangaTitle, poster = it.coverUrl.orEmpty()) }
-            val labels = state.continueReading.associate { it.mangaId to it.chapterLabel }
-            val chapterOf = state.continueReading.associate { it.mangaId to it.chapterId }
+    for (key in mangaHomeShelves(state)) when (key) {
+        MangaShelfKey.CONTINUE -> item(key = "mContinue") {
             MangaSection(R.string.manga_home_continue) {
-                PosterRow(posters, loading = false, onClick = { a -> chapterOf[a.id]?.let { onRead(a.id, it) } ?: onMangaClick(a.id, "manga-continue") }, caption = { labels[it.id] }, origin = "manga-continue")
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(state.continueReading, key = { it.chapterId }) { h ->
+                        MangaContinueCard(h, onClick = { onRead(h.mangaId, h.chapterId) })
+                    }
+                }
             }
         }
+        MangaShelfKey.UPDATES -> item(key = "mUpdates") {
+            val now = remember { System.currentTimeMillis() }
+            val byId = state.updates.associateBy { it.contentId }
+            val captions = state.updates.associate {
+                it.contentId to stringResource(
+                    R.string.manga_update_caption, it.label,
+                    DateUtils.getRelativeTimeSpanString(it.foundAt, now, DateUtils.MINUTE_IN_MILLIS).toString(),
+                )
+            }
+            MangaSection(R.string.manga_home_updates, onSeeAll = onUpdatesAll) {
+                PosterRow(
+                    state.updates.map { Anime(id = it.contentId, title = it.title, poster = it.poster) },
+                    loading = false,
+                    onClick = { a -> byId[a.id]?.let { onRead(it.contentId, chapterIdOf(it)) } },
+                    caption = { captions[it.id] },
+                    isNew = { byId[it.id]?.seen == false },
+                )
+            }
+        }
+        MangaShelfKey.POPULAR -> shelf(R.string.manga_home_popular, "mPopular", state.popular, onRetry, onMangaClick)
+        MangaShelfKey.LATEST -> shelf(R.string.manga_home_latest, "mLatest", state.latest, onRetry, onMangaClick)
+        MangaShelfKey.GENRES -> item(key = "mGenres") { GenreTiles(onGenre) }
+        MangaShelfKey.INDONESIA -> shelf(R.string.manga_home_popular_id, "mIndonesia", state.indonesia, onRetry, onMangaClick)
+        MangaShelfKey.KOMIKU -> shelf(R.string.manga_home_komiku, "mKomiku", state.komiku, onRetry, onMangaClick)
     }
-    // Comix is the main catalogue, so its shelves come first; Indonesian sources stay below.
-    // Keep cached Comix shelves on screen, but don't show two error cards when Comix is blocked.
-    if (!state.catalogDown || state.popular.items.isNotEmpty()) {
-        shelf(R.string.manga_home_popular, "mPopular", state.popular, onRetry, onMangaClick)
-    }
-    if (!state.catalogDown || state.latest.items.isNotEmpty()) {
-        shelf(R.string.manga_home_latest, "mLatest", state.latest, onRetry, onMangaClick)
-    }
-    if (middle != null) item(key = "mMiddle") { middle() }
-    shelf(R.string.manga_home_popular_id, "mIndonesia", state.indonesia, onRetry, onMangaClick)
-    shelf(R.string.manga_home_komiku, "mKomiku", state.komiku, onRetry, onMangaClick)
 }
+
+private const val MAX_CONTINUE = 8
+private const val MAX_UPDATES = 12
 
 private fun LazyListScope.shelf(title: Int, key: String, shelf: MangaShelf, onRetry: () -> Unit, onMangaClick: OpenManga) {
     if (shelf.error != null && shelf.items.isEmpty()) {
@@ -161,9 +189,9 @@ private fun LazyListScope.shelf(title: Int, key: String, shelf: MangaShelf, onRe
 }
 
 @Composable
-private fun MangaSection(title: Int, content: @Composable () -> Unit) {
+private fun MangaSection(title: Int, onSeeAll: (() -> Unit)? = null, content: @Composable () -> Unit) {
     Column(Modifier.padding(top = 24.dp)) {
-        SectionHeader(stringResource(title))
+        SectionHeader(stringResource(title), onSeeAll = onSeeAll)
         Spacer(Modifier.height(12.dp))
         content()
     }

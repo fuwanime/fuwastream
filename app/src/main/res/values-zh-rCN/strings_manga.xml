@@ -12,7 +12,6 @@
     <string name="manga_home_popular">全球热门</string>
     <string name="manga_home_latest">最近更新</string>
     <string name="manga_filter_all">全部</string>
-    <string name="manga_search_hint">搜索漫画</string>
     <string name="manga_detail_start">开始阅读</string>
     <string name="manga_detail_resume">继续 %1$s</string>
     <string name="manga_detail_chapters">章节</string>
@@ -148,4 +147,6 @@
     <string name="manga_reader_filter_sepia">复古</string>
     <string name="manga_reader_filter_night">夜间</string>
     <string name="manga_reader_filter_gray">灰度</string>
+    <string name="manga_update_caption">第%1$s话 · %2$s</string>
+    <string name="manga_home_updates">最新更新</string>
 </resources>
