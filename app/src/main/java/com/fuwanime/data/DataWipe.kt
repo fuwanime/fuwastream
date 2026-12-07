@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Cache
 
 /** Private files that hold credentials or translated pages; the Coil and API caches are cleared through their own APIs. */
-internal val WIPE_FILES = listOf("mangatranslate_accounts.json", "ismanga_accounts.json", "webdav_auth.json")
+internal val WIPE_FILES = listOf("mangatranslate_accounts.json", "ismanga_accounts.json", "anilist_auth.json", "webdav_auth.json")
 /** Translated chapter pages; also cleared on their own from the storage screen. */
 internal val TRANSLATED_CACHE_DIRS = listOf("mangatranslate", "ismanga")
 internal val WIPE_CACHE_DIRS = TRANSLATED_CACHE_DIRS + listOf("cbz", "share", "update", "sources", "WebView") // "sources": copy from before it moved
@@ -78,7 +78,7 @@ suspend fun wipeLocalState(context: Context, db: FuwaDatabase, apiCache: Cache?,
 suspend fun cancelDataJobs(context: Context) {
     val wm = WorkManager.getInstance(context)
     val tags = listOf(MangaTranslateWorker.TAG_ALL, MangaTranslateWorker::class.java.name, MangaDownloadWorker::class.java.name)
-    val names = listOf(MangaDownloadRepository.WORK_NAME, BackupWorker.DAILY, WebDavSyncWorker.NAME)
+    val names = listOf(MangaDownloadRepository.WORK_NAME, BackupWorker.DAILY, WebDavSyncWorker.NAME, com.fuwanime.data.sync.AniListSyncWorker.WORK_NAME)
     suspend fun anyRunning() =
         tags.any { t -> wm.getWorkInfosByTagFlow(t).first().any { it.state == WorkInfo.State.RUNNING } } ||
             names.any { n -> wm.getWorkInfosForUniqueWorkFlow(n).first().any { it.state == WorkInfo.State.RUNNING } }

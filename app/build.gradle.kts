@@ -49,12 +49,15 @@ android {
     targetSdk = 37
     // F-Droid & CI pass VERSION_CODE/VERSION_NAME as env vars. Fallback to fixed
     // values when not set (deterministic, not epoch minutes).
-    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 42017000
-    versionName = System.getenv("VERSION_NAME") ?: "2.17.0"
+    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 43000000
+    versionName = System.getenv("VERSION_NAME") ?: "3.0.0"
     // Instrumented tests exercise the real Comix OCR/translation pipeline on an emulator.
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // Where the in-app updater looks for releases. Pinned to the official repo: a fork build or CI run must not
     // point users at another repo (UPDATE_REPO overrides it for a fork that ships its own releases).
+    // AniList sync stays hidden until the owner registers a client (redirect fuwastream://anilist) and passes its id.
+    val anilistClientId = (project.findProperty("ANILIST_CLIENT_ID") as String?) ?: System.getenv("ANILIST_CLIENT_ID") ?: ""
+    buildConfigField("String", "ANILIST_CLIENT_ID", "\"$anilistClientId\"")
     buildConfigField("boolean", "UPDATER", (!fdroidBuild).toString())
     buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("UPDATE_REPO") ?: "fuwanime/fuwastream"}\"")
   }

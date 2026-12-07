@@ -9,6 +9,8 @@
     <!-- Translator account stores: emails, passwords and API keys in plain text. -->
     <exclude domain="file" path="mangatranslate_accounts.json" />
     <exclude domain="file" path="ismanga_accounts.json" />
+    <!-- AniList access token. -->
+    <exclude domain="file" path="anilist_auth.json" />
     <exclude domain="file" path="webdav_auth.json" />
     <!-- Trailer WebView cookies (YouTube, Dailymotion). -->
     <exclude domain="root" path="app_webview" />
