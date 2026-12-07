@@ -41,7 +41,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
@@ -148,7 +150,13 @@ private fun ModeButton(
     ToggleButton(
         checked = checked,
         onCheckedChange = { if (it) onSelect() },
-        modifier = Modifier.heightIn(min = 48.dp).semantics { role = Role.RadioButton; selected = checked },
+        // Replace the toggle's own checkbox-style semantics so TalkBack only hears a radio button.
+        modifier = Modifier.heightIn(min = 48.dp).clearAndSetSemantics {
+            role = Role.RadioButton
+            selected = checked
+            contentDescription = label
+            onClick(label) { if (!checked) onSelect(); true }
+        },
         shapes = shapes,
         contentPadding = PaddingValues(horizontal = 12.dp),
     ) {

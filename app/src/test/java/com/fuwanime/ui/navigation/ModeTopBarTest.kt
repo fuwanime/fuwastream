@@ -3,6 +3,7 @@ package com.fuwanime.ui.navigation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
@@ -31,5 +32,11 @@ class ModeTopBarTest {
         assertEquals(Tab.LIBRARY.icon, tabIcon(Tab.LIBRARY, reading = false, selected = false))
         assertNotSame(Tab.LIBRARY.icon, tabIcon(Tab.LIBRARY, reading = true, selected = false))
         assertEquals(Tab.HOME.selectedIcon, tabIcon(Tab.HOME, reading = true, selected = true))
+    }
+
+    @Test fun modeButtonsExposeOnlyRadioSemantics() {
+        val src = File("src/main/java/com/fuwanime/ui/navigation/ModeTopBar.kt").readText()
+        assertTrue(src.contains("clearAndSetSemantics"))
+        assertTrue(src.contains("role = Role.RadioButton"))
     }
 }
