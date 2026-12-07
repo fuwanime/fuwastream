@@ -271,7 +271,7 @@ private fun NavHostController.navigateTab(route: String) = navigate(route) {
     restoreState = true
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FuwaNavHost(
     initialTarget: LaunchTarget? = null,
@@ -303,6 +303,7 @@ fun FuwaNavHost(
     ) { FuwaNavHostBody(initialTarget, onInitialTargetConsumed, nav) }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun FuwaNavHostBody(
     initialTarget: LaunchTarget?,
