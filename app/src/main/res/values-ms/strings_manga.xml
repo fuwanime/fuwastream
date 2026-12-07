@@ -12,7 +12,6 @@
     <string name="manga_home_popular">Trending dunia</string>
     <string name="manga_home_latest">Chapter Terkini</string>
     <string name="manga_filter_all">Semua</string>
-    <string name="manga_search_hint">Cari manga</string>
     <string name="manga_detail_start">Mula baca</string>
     <string name="manga_detail_resume">Sambung %1$s</string>
     <string name="manga_detail_chapters">Bab</string>
@@ -148,4 +147,6 @@
     <string name="manga_reader_filter_sepia">Sepia</string>
     <string name="manga_reader_filter_night">Malam</string>
     <string name="manga_reader_filter_gray">Kelabu</string>
+    <string name="manga_update_caption">Ch. %1$s · %2$s</string>
+    <string name="manga_home_updates">Kemas kini terkini</string>
 </resources>

@@ -438,7 +438,8 @@ private fun FuwaNavHostBody(
                                     MangaTabScreen(
                                         onMangaClick = openMangaFrom,
                                         onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
-                                        onNovel = { nav.navigate(Routes.NOVEL) },
+                                        onUpdatesAll = { nav.navigate(Routes.UPDATES) },
+                                        onGenre = { g -> openExplore(g, false) },
                                     )
                                 } else {
                                 HomeRoute(

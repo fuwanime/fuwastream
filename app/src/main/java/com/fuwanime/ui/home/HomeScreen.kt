@@ -447,68 +447,60 @@ private fun UpdatesSummary(updates: HomeUpdates) {
     }
 }
 
-/** Manga half of the Lanjutkan shelf: a tonal surfaceContainer card mirroring ContinueWatchingCard. */
+/**
+ * Resume card for a manga: whole 2:3 cover (never cropped) beside the title, one resume action that names
+ * the chapter, and a thin page-progress bar. Shared by anime Home's Lanjutkan row and Manga Home.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, onHide: () -> Unit) {
+internal fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, onHide: (() -> Unit)? = null) {
     val progress = if (entry.pageCount > 0) ((entry.page + 1f) / entry.pageCount).coerceIn(0f, 1f) else 0f
     val press = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(240.dp).pressScale(press),
+        modifier = Modifier.width(280.dp).pressScale(press),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
         interactionSource = press,
     ) {
-        Column(Modifier.padding(8.dp)) {
-            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
-                // Portrait cover shown whole (letterboxed), never cropped.
-                NetImage(
-                    entry.coverUrl.orEmpty(),
-                    Modifier.fillMaxSize(),
-                    "${entry.mangaTitle} — ${entry.chapterLabel}",
-                    contentScale = ContentScale.Fit,
-                )
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to ImageScrim.copy(alpha = 0.75f))))
-                Text(
-                    entry.chapterLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 10.dp),
-                )
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = Color.White.copy(alpha = 0.25f),
-                    drawStopIndicator = {},
-                    gapSize = 0.dp,
-                )
-                IconButton(
-                    onClick = onHide,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                        .background(ImageScrim.copy(alpha = 0.55f), CircleShape)
-                        .size(28.dp),
-                ) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.ux_hide_continue), tint = Color.White, modifier = Modifier.size(16.dp))
+        Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.height(120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            ) {
+                NetImage(entry.coverUrl.orEmpty(), Modifier.fillMaxSize(), entry.mangaTitle, contentScale = ContentScale.Fit)
+            }
+            Column(Modifier.weight(1f).height(120.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(
+                        entry.mangaTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(top = 4.dp),
+                    )
+                    if (onHide != null) {
+                        IconButton(onClick = onHide) {
+                            Icon(Icons.Rounded.Close, stringResource(R.string.ux_hide_continue), modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+                Column {
+                    Text(
+                        stringResource(R.string.manga_detail_resume, entry.chapterLabel),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp).fillMaxWidth().height(3.dp),
+                        drawStopIndicator = {},
+                        gapSize = 0.dp,
+                    )
                 }
             }
-            Text(
-                entry.mangaTitle,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp),
-            )
-            Text(
-                stringResource(R.string.manga_library_progress, entry.chapterLabel, entry.page + 1, entry.pageCount),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 4.dp),
-            )
         }
     }
 }
