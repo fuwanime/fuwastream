@@ -1,5 +1,11 @@
 package com.fuwanime.ui.navigation
 
+import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import com.fuwanime.data.local.AppSettings
+import com.fuwanime.ui.theme.LocalFuwaDark
+import com.fuwanime.ui.theme.modeAccent
+import com.fuwanime.ui.theme.withAccent
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -265,13 +271,44 @@ private fun NavHostController.navigateTab(route: String) = navigate(route) {
     restoreState = true
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FuwaNavHost(
     initialTarget: LaunchTarget? = null,
     onInitialTargetConsumed: () -> Unit = {},
     // Hoisted by the activity so the back stack survives the host leaving composition while locked.
     nav: androidx.navigation.NavHostController = rememberNavController(),
+) {
+    val store = (LocalContext.current.applicationContext as FuwaApp).container.settingsStore
+    val reading = store.contentMode.collectAsStateWithLifecycle(ContentMode.ANIME).value == ContentMode.READING
+    val settings by store.settings.collectAsStateWithLifecycle(AppSettings())
+    val base = MaterialTheme.colorScheme
+    val dynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val target = base.withAccent(if (dynamic) null else modeAccent(reading, LocalFuwaDark.current))
+    // Effects spec has no overshoot; reduce motion snaps.
+    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val snap = rememberReduceMotion()
+    @Composable fun anim(c: Color) = if (snap) c else animateColorAsState(c, spec, label = "accent").value
+    val scheme = base.copy(
+        primary = anim(target.primary),
+        onPrimary = anim(target.onPrimary),
+        primaryContainer = anim(target.primaryContainer),
+        onPrimaryContainer = anim(target.onPrimaryContainer),
+    )
+    MaterialTheme(
+        colorScheme = scheme,
+        motionScheme = MaterialTheme.motionScheme,
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+    ) { FuwaNavHostBody(initialTarget, onInitialTargetConsumed, nav) }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun FuwaNavHostBody(
+    initialTarget: LaunchTarget?,
+    onInitialTargetConsumed: () -> Unit,
+    nav: androidx.navigation.NavHostController,
 ) {
     val backStack by nav.currentBackStackEntryAsState()
     val destination = backStack?.destination
