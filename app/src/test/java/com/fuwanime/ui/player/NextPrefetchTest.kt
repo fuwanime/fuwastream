@@ -39,35 +39,37 @@ class NextPrefetchTest {
         assertFalse(p.fresh(1_000, "other"))
     }
 
-    @Test fun fasterBranchWinsAndLoserIsCancelled() = runTest {
+    // #135: the faster catalogue (ak) used to win and served video from a slow host; kr must keep priority.
+    @Test fun higherPriorityWinsEvenWhenSlower() = runTest {
+        assertEquals("kr", firstSuccess<String>(12_000, { delay(1_000); "kr" }, { delay(100); "ak" }))
+        assertEquals(1_000, currentTime)
+    }
+
+    @Test fun lowerPriorityUsedWhenHigherFailsAndLoserIsCancelled() = runTest {
         var loserFinished = false
-        val r = firstSuccess<String>(
-            12_000,
-            { delay(5_000); loserFinished = true; "slow" },
-            { delay(1_000); "fast" },
-        )
-        assertEquals("fast", r)
+        assertEquals("ak", firstSuccess<String>(12_000, { delay(500); null }, { delay(1_000); "ak" }, { delay(5_000); loserFinished = true; "rj" }))
         assertEquals(1_000, currentTime)
         assertFalse(loserFinished)
+        assertEquals("ak", firstSuccess<String>(12_000, { error("boom") }, { "ak" }))
+    }
+
+    @Test fun capReturnsFinishedLowerBranch() = runTest {
+        assertEquals("ak", firstSuccess<String>(12_000, { delay(20_000); "kr" }, { delay(1_000); "ak" }))
+        assertEquals(12_000, currentTime)
     }
 
     @Test fun aLoserStuckInBlockingIoDoesNotHoldTheWinner() = runTest {
         val start = System.nanoTime()
         val r = firstSuccess<String>(
             12_000,
-            { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Thread.sleep(2_000) }; "slow" },
             { "fast" },
+            { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Thread.sleep(2_000) }; "slow" },
         )
         assertEquals("fast", r)
         assertTrue((System.nanoTime() - start) / 1_000_000 < 1_000)
     }
 
-    @Test fun tieGoesToEarlierBranch() = runTest {
-        assertEquals("kr", firstSuccess<String>(12_000, { delay(10); "kr" }, { delay(10); "ak" }))
-    }
-
-    @Test fun failedOrNullBranchIsSkipped() = runTest {
-        assertEquals("ok", firstSuccess<String>(12_000, { error("boom") }, { delay(100); null }, { delay(500); "ok" }))
+    @Test fun allNullReturnsNull() = runTest {
         assertNull(firstSuccess<String>(12_000, { null }, { error("x") }))
     }
 
