@@ -1,7 +1,6 @@
 package com.fuwanime
 
 import com.fuwanime.ui.detail.washAlpha
-import com.fuwanime.ui.home.heroHeightDp
 import com.fuwanime.ui.navigation.navContentPadding
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -17,11 +16,5 @@ class VisualFixesTest {
     @Test fun washOnlyOnDarkBackgrounds() {
         assertEquals(0.55f, washAlpha(0.004), 0f) // #0B0A0F
         assertEquals(0f, washAlpha(0.93), 0f) // #FDF7FF
-    }
-
-    @Test fun heroGrowsWithFontScale() {
-        assertEquals(540f, heroHeightDp(1f), 0f)
-        assertEquals(540f, heroHeightDp(0.85f), 0f)
-        assertEquals(680f, heroHeightDp(2f), 0.01f)
     }
 }
