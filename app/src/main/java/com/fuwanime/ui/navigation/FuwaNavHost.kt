@@ -425,7 +425,13 @@ fun FuwaNavHost(
                                     origin = entry.from(),
                                     onBack = { nav.popBackStack() },
                                     onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
-                                    onGenre = { g -> openExplore(g, false) },
+                                    onGenre = { g ->
+                                        // A manga genre only makes sense in the reading-mode Explore.
+                                        modeScope.launch {
+                                            container.settingsStore.setContentMode(ContentMode.READING)
+                                            openExplore(g, false)
+                                        }
+                                    },
                                 )
                             }
                         }
