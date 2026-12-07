@@ -58,11 +58,6 @@ enum class TypeFilter(@StringRes val label: Int, val apiType: String?) {
     MANHUA(R.string.browse_type_manhua, "MANHUA"),
     LIGHT_NOVEL(R.string.browse_type_light_novel, "LIGHT_NOVEL");
 
-    /** Reading-mode type chips. */
-    companion object {
-        val readingEntries = listOf(MANGA, MANHWA, MANHUA, LIGHT_NOVEL)
-    }
-
     /** Content-type match for manga results (Manhwa/Manhua from the source's own type). */
     fun matchesManga(manga: Manga): Boolean = when (this) {
         ALL -> true

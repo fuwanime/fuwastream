@@ -6,7 +6,6 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import com.fuwanime.ui.manga.MangaTabScreen
 import com.fuwanime.ui.manga.MangaReaderRoute
 import com.fuwanime.ui.manga.MangaDetailRoute
-import com.fuwanime.ui.manga.pendingMangaGenre
 import com.fuwanime.ui.novel.NovelRoute
 import com.fuwanime.ui.novel.NovelDetailRoute
 import com.fuwanime.ui.novel.NovelReaderRoute
@@ -154,7 +153,6 @@ internal object Routes {
     const val LEGAL = "legal/{type}"
     const val SOURCE_STATUS = "source_status"
     const val STORAGE = "storage"
-    const val MANGA_TAB = "manga_tab"
     const val MANGA_DETAIL = "manga/{mangaId}?from={from}"
 
     /** [from] names the row the cover was tapped in; it keys the shared poster transition. */
@@ -409,11 +407,9 @@ fun FuwaNavHost(
                                     onMangaClick = openMangaFrom,
                                     onNovelClick = { nav.navigate(Routes.NOVEL) },
                                     mangaMode = reading,
+                                    genre = entry.arguments?.getString("genre").orEmpty(),
                                 )
                             }
-                        }
-                        composable(Routes.MANGA_TAB) {
-                            Scoped { MangaTabScreen(onMangaClick = openMangaFrom, onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) }, onNovel = { nav.navigate(Routes.NOVEL) }) }
                         }
                         composable(
                             Routes.MANGA_DETAIL,
@@ -429,7 +425,7 @@ fun FuwaNavHost(
                                     origin = entry.from(),
                                     onBack = { nav.popBackStack() },
                                     onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
-                                    onGenre = { pendingMangaGenre.value = it; nav.navigateTab(Routes.MANGA_TAB) },
+                                    onGenre = { g -> openExplore(g, false) },
                                 )
                             }
                         }
