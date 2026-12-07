@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nav_to_manga">Switch to Reading (manga, manhwa, manhua, light novel)</string>
-    <string name="nav_to_anime">Switch to Anime and Donghua</string>
+    <string name="mode_anime">Anime</string>
+    <string name="mode_manga">Manga</string>
+    <string name="mode_switch_desc">Content mode</string>
+    <string name="mode_switched_anime">Anime mode on</string>
+    <string name="mode_switched_manga">Manga mode on</string>
     <string name="browse_search_reading">Search manga, manhwa, manhua, or light novel</string>
     <string name="reading_schedule_title">Reading Schedule</string>
     <string name="reading_schedule_subtitle">Latest chapters of manga, manhwa, manhua, and light novels</string>

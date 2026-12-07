@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nav_to_manga">Beralih ke Baca (manga, manhwa, manhua, light novel)</string>
-    <string name="nav_to_anime">Beralih ke Anime dan Donghua</string>
+    <string name="mode_anime">Anime</string>
+    <string name="mode_manga">Manga</string>
+    <string name="mode_switch_desc">Mode konten</string>
+    <string name="mode_switched_anime">Mode Anime aktif</string>
+    <string name="mode_switched_manga">Mode Manga aktif</string>
     <string name="browse_search_reading">Cari manga, manhwa, manhua, atau light novel</string>
     <string name="reading_schedule_title">Jadwal Bacaan</string>
     <string name="reading_schedule_subtitle">Chapter terbaru manga, manhwa, manhua, dan light novel</string>

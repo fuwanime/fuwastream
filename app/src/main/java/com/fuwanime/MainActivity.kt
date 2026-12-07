@@ -169,16 +169,6 @@ class MainActivity : ComponentActivity() {
                                     initialTarget = pendingTarget.value,
                                     onInitialTargetConsumed = { pendingTarget.value = null },
                                 )
-                                val incognito by store.incognito.collectAsStateWithLifecycle(initialValue = false)
-                                if (incognito) {
-                                    IncognitoBadge(
-                                        onTurnOff = { scope.launch { store.setIncognito(false) } },
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .windowInsetsPadding(WindowInsets.statusBars)
-                                            .padding(end = 8.dp, top = 2.dp),
-                                    )
-                                }
                             }
                             if (showWhatsNew && crashReport == null) {
                                 WhatsNewDialog { scope.launch { store.setLastSeenVersionCode(BuildConfig.VERSION_CODE) } }
