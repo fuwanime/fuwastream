@@ -116,6 +116,7 @@ import com.fuwanime.ui.motion.OpenAnime
 import com.fuwanime.ui.motion.OpenManga
 import com.fuwanime.ui.motion.rememberStaggerState
 import com.fuwanime.ui.motion.staggerIn
+import com.fuwanime.ui.manga.MangaCatalogueScreen
 import com.fuwanime.util.fuwaViewModel
 import kotlin.math.roundToInt
 
