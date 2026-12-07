@@ -23,7 +23,7 @@
     <string name="browse_update_install_hint">Android akan meminta pengesahan pemasangan. Data dan sejarah kekal selamat.</string>
     <string name="browse_search">Cari</string>
     <string name="browse_settings">Tetapan</string>
-    <string name="browse_hero_rank">#%1$d MUSIM INI</string>
+    <string name="browse_hero_rank">#%1$d musim ini</string>
     <string name="browse_search_hint">Tajuk, genre atau studio</string>
     <string name="browse_clear">Padam</string>
     <string name="browse_recent_searches">Carian terkini</string>

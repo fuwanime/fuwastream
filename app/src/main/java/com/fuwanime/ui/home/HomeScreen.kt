@@ -77,6 +77,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -708,17 +709,20 @@ private fun HeroCard(page: HeroPage, index: Int, onOpen: (Anime) -> Unit, onCont
             )
             Row(Modifier.fillMaxSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 val shared = if (page is HeroPage.Spotlight) Modifier.sharedKey(sharedPosterKey(page.anime.id, "home-hero")) else Modifier
+                // The frame takes the picture's own shape, so the whole poster shows with no empty bands.
+                var ratio by remember(poster) { mutableFloatStateOf(2f / 3f) }
                 NetImage(
                     poster,
                     Modifier
                         .fillMaxHeight()
-                        .aspectRatio(2f / 3f)
+                        .aspectRatio(heroPosterRatio(ratio))
                         .pressScale(press)
                         .then(shared)
                         .shadow(16.dp, MaterialTheme.shapes.medium)
                         .clip(MaterialTheme.shapes.medium),
                     when (page) { is HeroPage.Continue -> page.entry.animeTitle; is HeroPage.Spotlight -> page.anime.title },
                     ContentScale.Fit,
+                    onAspect = { ratio = it },
                 )
                 Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.Center) {
                     when (page) {
@@ -773,6 +777,9 @@ private fun HeroCard(page: HeroPage, index: Int, onOpen: (Anime) -> Unit, onCont
         }
     }
 }
+
+/** Poster frame ratio from the image's own; clamped so a banner or a strip cannot squeeze the text column. */
+internal fun heroPosterRatio(imageRatio: Float): Float = imageRatio.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.55f, 0.9f) ?: (2f / 3f)
 
 @Composable
 private fun HeroTitle(title: String) {
