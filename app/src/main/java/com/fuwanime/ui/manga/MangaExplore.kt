@@ -1,5 +1,26 @@
 package com.fuwanime.ui.manga
 import com.fuwanime.ui.components.FuwaLoading
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fuwanime.util.fuwaViewModel
 
 import com.fuwanime.ui.motion.OpenManga
 import androidx.compose.runtime.setValue
@@ -10,6 +31,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -84,8 +106,11 @@ fun shouldLoadMore(lastVisible: Int, loaded: Int, total: Int): Boolean =
 /** The Comix genre id a genre name from any source stands for, or null (Indonesian-only names have none). */
 fun genreTagId(name: String, tags: List<MangaTag>): String? = tags.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }?.id
 
-/** A genre tapped on a manga page, waiting for the Manga tab to show it as a filter. */
-val pendingMangaGenre = MutableStateFlow<String?>(null)
+/** Shows one genre: the tag filter if the name is a known tag, else a text search. */
+fun withGenre(s: MangaExploreState, name: String, tags: List<MangaTag>): MangaExploreState {
+    val id = genreTagId(name, tags)
+    return if (id != null) s.copy(query = "", status = null, tagIds = setOf(id)) else s.copy(query = name, status = null, tagIds = emptySet())
+}
 
 private fun orderFor(query: String) = if (query.isBlank()) MangaOrder.POPULAR else MangaOrder.RELEVANCE
 
@@ -158,8 +183,7 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
     fun applyGenre(name: String) {
         viewModelScope.launch {
             val tags = withTimeoutOrNull(3_000) { _state.first { it.tags.isNotEmpty() }.tags }.orEmpty()
-            val id = genreTagId(name, tags)
-            _state.update { if (id != null) it.copy(query = "", status = null, tagIds = setOf(id)) else it.copy(query = name, status = null, tagIds = emptySet()) }
+            _state.update { withGenre(it, name, tags) }
         }
     }
 
@@ -394,5 +418,61 @@ private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewM
                 }
             }
         }
+    }
+}
+
+/** Reading-mode Explore: a catalogue that lists popular titles at once, narrowed by search and filters. */
+@Composable
+fun MangaCatalogueScreen(focusSearch: Boolean, genre: String, onMangaClick: OpenManga, onNovelClick: () -> Unit) {
+    val vm: MangaExploreViewModel = fuwaViewModel { c, _ -> MangaExploreViewModel(c.mangaRepository) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val focusRequester = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(Unit) { vm.start() }
+    LaunchedEffect(focusSearch) { if (focusSearch) focusRequester.requestFocus() }
+    // Saved with the nav entry, so coming back from a detail page does not re-apply (and wipe the user's filters).
+    var genreApplied by rememberSaveable(genre) { mutableStateOf(false) }
+    LaunchedEffect(genre) {
+        if (genre.isNotBlank() && !genreApplied) { genreApplied = true; vm.applyGenre(genre) }
+    }
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Text(
+            stringResource(R.string.common_tab_explore),
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 12.dp),
+        )
+        TextField(
+            value = state.query,
+            onValueChange = vm::onQueryChange,
+            placeholder = { Text(stringResource(R.string.browse_search_reading)) },
+            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            trailingIcon = {
+                if (state.query.isNotEmpty()) {
+                    IconButton(onClick = { vm.onQueryChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.browse_clear)) }
+                }
+            },
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge,
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = colors.surfaceContainerHigh,
+                unfocusedContainerColor = colors.surfaceContainerHigh,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                cursorColor = colors.primary,
+            ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focusRequester),
+        )
+        AssistChip(
+            onClick = onNovelClick,
+            label = { Text(stringResource(R.string.reading_tab_light_novel)) },
+            leadingIcon = { Icon(Icons.Rounded.MenuBook, null) },
+            modifier = Modifier.padding(start = 16.dp, top = 8.dp).defaultMinSize(minHeight = 48.dp),
+        )
+        MangaFilterBar(state, vm)
+        MangaResultsGrid(state, vm, onMangaClick, topPad = 0.dp)
     }
 }
