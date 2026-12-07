@@ -733,13 +733,6 @@ private fun HeroCard(page: HeroPage, index: Int, onOpen: (Anime) -> Unit, onCont
                         is HeroPage.Continue -> {
                             Pill(stringResource(R.string.browse_home_continue), container = colors.primary, content = colors.onPrimary)
                             HeroTitle(page.entry.animeTitle)
-                            Text(
-                                stringResource(R.string.mine_ep_badge, page.entry.episodeNumber),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
                             LinearProgressIndicator(
                                 progress = { page.entry.progress },
                                 modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp),
