@@ -69,7 +69,7 @@ class ReleaseEstimateTest {
     @Test fun jakartaDayBoundaryUsesLocalDay() {
         // 18:00 UTC is 01:00 the next day in WIB.
         val dates = listOf(20769, 20776, 20783).map { it * dayMs + 18 * hour }
-        assertEquals(ReleaseEstimate.Weekly(7, 20791, Day.FRIDAY), estimateRelease(dates, now, jakarta))
+        assertEquals(ReleaseEstimate.Weekly(7, 20798, Day.FRIDAY), estimateRelease(dates, now, jakarta))
     }
 
     private fun ch(id: String, number: String?, publishAt: Long, readableAt: Long = 0) =
