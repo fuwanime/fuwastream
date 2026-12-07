@@ -88,6 +88,9 @@ data class HomeUiState(
         .filter { it.poster.isNotBlank() }
         .sortedByDescending { it.views }
         .take(8)
+
+    /** Hero pages plus the Continue items the hero did not take. */
+    val heroPages: HeroItems get() = heroItems(continueItems, hero)
 }
 
 class HomeViewModel(
@@ -130,14 +133,6 @@ class HomeViewModel(
     /** Non-null when a newer GitHub release exists (checked at most once every 6 hours). */
     private val _update = MutableStateFlow<UpdateRepository.UpdateInfo?>(null)
     val update: StateFlow<UpdateRepository.UpdateInfo?> = _update.asStateFlow()
-
-    val favoriteIds: StateFlow<Set<String>> = library.favoriteList
-        .map { list -> list.mapTo(HashSet()) { it.animeId } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
-
-    fun toggleFavorite(anime: Anime) {
-        viewModelScope.launch { library.setFavorite(anime, anime.id !in favoriteIds.value) }
-    }
 
     /** Where the in-app update stands: idle, downloading (0..1, or -1 when the size is unknown), or failed. */
     sealed interface Install {

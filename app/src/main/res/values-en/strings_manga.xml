@@ -12,7 +12,6 @@
     <string name="manga_home_popular">Trending worldwide</string>
     <string name="manga_home_latest">Just updated</string>
     <string name="manga_filter_all">All</string>
-    <string name="manga_search_hint">Search manga</string>
     <string name="manga_detail_start">Start reading</string>
     <string name="manga_detail_resume">Continue %1$s</string>
     <string name="manga_detail_chapters">Chapters</string>
@@ -152,4 +151,6 @@
     <string name="manga_reader_filter_sepia">Sepia</string>
     <string name="manga_reader_filter_night">Night</string>
     <string name="manga_reader_filter_gray">Grayscale</string>
+    <string name="manga_update_caption">Ch. %1$s · %2$s</string>
+    <string name="manga_home_updates">Latest updates</string>
 </resources>

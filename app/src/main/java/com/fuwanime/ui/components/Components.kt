@@ -237,6 +237,7 @@ fun PosterCard(
                 // Dim outside the shared element so the flying copy stays at full brightness.
                 Modifier.fillMaxSize().alpha(if (marked) 0.55f else 1f).sharedKey(poster).clip(MaterialTheme.shapes.small),
                 null,
+                ContentScale.Fit,
             )
             val cornerBadge = Modifier.align(Alignment.TopStart).aboveSharedElements().revealWhenLanded(poster).padding(8.dp)
             when {
