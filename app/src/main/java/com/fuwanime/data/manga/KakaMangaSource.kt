@@ -73,10 +73,10 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
         return runSuspendCatching { detail(idFor(slug)) }.getOrNull()?.takeIf { it.title.isNotBlank() }
     }
 
-    suspend fun browse(page: Int = 1): MangaPage {
+    suspend fun browse(page: Int = 1, order: MangaOrder = MangaOrder.LATEST): MangaPage {
+        val paths = kakaListingPaths(order)
         for (base in mirrors) {
-            val html = get("$base/manga-list/latest-manga?page=$page", "$base/")
-                ?: get("$base/manga-list/hot-manga?page=$page", "$base/") ?: continue
+            val html = paths.firstNotNullOfOrNull { get("$base/manga-list/$it?page=$page", "$base/") } ?: continue
             val items = parseList(html, base)
             if (items.isNotEmpty()) return MangaPage(items, items.size, 0)
         }
@@ -397,3 +397,11 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
         const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
     }
 }
+
+/** MangaKakalot listing paths in request order: the requested order first, the other as fallback. */
+internal fun kakaListingPaths(order: MangaOrder): List<String> =
+    if (order == MangaOrder.LATEST) listOf("latest-manga", "hot-manga") else listOf("hot-manga", "latest-manga")
+
+/** LATEST leads with KakaManga (it sorts by date); MangaPark's list ignores the order. */
+internal fun <T> orderEnglishSources(order: MangaOrder, mangaPark: List<T>, kakaManga: List<T>): List<T> =
+    if (order == MangaOrder.LATEST) kakaManga + mangaPark else mangaPark + kakaManga
