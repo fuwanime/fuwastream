@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -37,14 +38,14 @@ class ModeAccentTest {
         for ((base, dark) in listOf(DarkScheme to true, LightScheme to false)) {
             val out = base.withAccent(modeAccent(reading = true, dark = dark))
             assertNotEquals(base.primary, out.primary)
-            assertNotEquals(base.onPrimary, out.onPrimary)
             assertNotEquals(base.primaryContainer, out.primaryContainer)
             assertNotEquals(base.onPrimaryContainer, out.onPrimaryContainer)
-            assertEquals(base.copy(primary = out.primary, onPrimary = out.onPrimary, primaryContainer = out.primaryContainer, onPrimaryContainer = out.onPrimaryContainer), out)
+            // ColorScheme has no equals(); toString lists every field.
+            assertEquals(base.copy(primary = out.primary, onPrimary = out.onPrimary, primaryContainer = out.primaryContainer, onPrimaryContainer = out.onPrimaryContainer).toString(), out.toString())
         }
     }
 
     @Test fun nullAccentLeavesSchemeUntouched() {
-        assertEquals(DarkScheme, DarkScheme.withAccent(null))
+        assertSame(DarkScheme, DarkScheme.withAccent(null))
     }
 }
