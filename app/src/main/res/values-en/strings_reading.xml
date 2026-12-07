@@ -33,4 +33,9 @@
     <string name="novel_next_chapter">Chapter %1$d →</string>
     <string name="novel_font_smaller">Smaller text</string>
     <string name="novel_font_larger">Larger text</string>
+    <string name="reading_schedule_estimated">Estimate</string>
+    <string name="reading_schedule_estimated_every">About every %1$d days</string>
+    <string name="reading_schedule_estimated_daily">About every day</string>
+    <string name="reading_schedule_estimated_note">Estimated from earlier chapter dates; it can be off.</string>
+    <string name="reading_schedule_unknown">Not enough data, or on hiatus</string>
 </resources>

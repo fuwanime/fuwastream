@@ -33,4 +33,9 @@
     <string name="novel_next_chapter">Bab %1$d →</string>
     <string name="novel_font_smaller">Kecilkan</string>
     <string name="novel_font_larger">Besarkan</string>
+    <string name="reading_schedule_estimated">Anggaran</string>
+    <string name="reading_schedule_estimated_every">Kira-kira setiap %1$d hari</string>
+    <string name="reading_schedule_estimated_daily">Kira-kira setiap hari</string>
+    <string name="reading_schedule_estimated_note">Dianggar daripada tarikh chapter terdahulu; mungkin meleset.</string>
+    <string name="reading_schedule_unknown">Data belum mencukupi atau hiatus</string>
 </resources>
