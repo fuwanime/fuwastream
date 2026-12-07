@@ -1,7 +1,7 @@
 package com.fuwanime.data
 
 import com.fuwanime.R
-import com.fuwanime.ui.player.firstSuccess
+import com.fuwanime.ui.player.firstByPriority
 import com.fuwanime.util.UiText
 import com.fuwanime.util.UiTextException
 import androidx.annotation.StringRes
@@ -325,7 +325,7 @@ class AnimeRepository(
         val key = titleKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
         if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
-        // One branch per catalogue, run in parallel: the first valid stream wins (kr before ak on a tie).
+        // One branch per catalogue, run in parallel; kr keeps priority over ak however fast ak answers (#135).
         suspend fun branch(
             search: suspend (String) -> List<Anime>,
             episodes: suspend (String) -> List<Episode>,
@@ -343,7 +343,7 @@ class AnimeRepository(
             kuramanime?.takeIf { enabled("kr") }?.let { kr -> { branch(kr::search, kr::episodes, kr::stream) } },
             animekompi?.takeIf { enabled("ak") }?.let { ak -> { branch(ak::search, ak::episodes, ak::stream) } },
         )
-        firstSuccess(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
+        firstByPriority(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
         throw IOException("No alternate source")
     }
 
