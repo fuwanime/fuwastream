@@ -41,26 +41,26 @@ class NextPrefetchTest {
 
     // #135: the faster catalogue (ak) used to win and served video from a slow host; kr must keep priority.
     @Test fun higherPriorityWinsEvenWhenSlower() = runTest {
-        assertEquals("kr", firstSuccess<String>(12_000, { delay(1_000); "kr" }, { delay(100); "ak" }))
+        assertEquals("kr", firstByPriority<String>(12_000, { delay(1_000); "kr" }, { delay(100); "ak" }))
         assertEquals(1_000, currentTime)
     }
 
     @Test fun lowerPriorityUsedWhenHigherFailsAndLoserIsCancelled() = runTest {
         var loserFinished = false
-        assertEquals("ak", firstSuccess<String>(12_000, { delay(500); null }, { delay(1_000); "ak" }, { delay(5_000); loserFinished = true; "rj" }))
+        assertEquals("ak", firstByPriority<String>(12_000, { delay(500); null }, { delay(1_000); "ak" }, { delay(5_000); loserFinished = true; "rj" }))
         assertEquals(1_000, currentTime)
         assertFalse(loserFinished)
-        assertEquals("ak", firstSuccess<String>(12_000, { error("boom") }, { "ak" }))
+        assertEquals("ak", firstByPriority<String>(12_000, { error("boom") }, { "ak" }))
     }
 
     @Test fun capReturnsFinishedLowerBranch() = runTest {
-        assertEquals("ak", firstSuccess<String>(12_000, { delay(20_000); "kr" }, { delay(1_000); "ak" }))
+        assertEquals("ak", firstByPriority<String>(12_000, { delay(20_000); "kr" }, { delay(1_000); "ak" }))
         assertEquals(12_000, currentTime)
     }
 
     @Test fun aLoserStuckInBlockingIoDoesNotHoldTheWinner() = runTest {
         val start = System.nanoTime()
-        val r = firstSuccess<String>(
+        val r = firstByPriority<String>(
             12_000,
             { "fast" },
             { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Thread.sleep(2_000) }; "slow" },
@@ -70,11 +70,11 @@ class NextPrefetchTest {
     }
 
     @Test fun allNullReturnsNull() = runTest {
-        assertNull(firstSuccess<String>(12_000, { null }, { error("x") }))
+        assertNull(firstByPriority<String>(12_000, { null }, { error("x") }))
     }
 
     @Test fun timeoutReturnsNull() = runTest {
-        assertNull(firstSuccess<String>(12_000, { delay(20_000); "late" }))
+        assertNull(firstByPriority<String>(12_000, { delay(20_000); "late" }))
         assertEquals(12_000, currentTime)
     }
 }
