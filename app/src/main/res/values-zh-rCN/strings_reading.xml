@@ -7,7 +7,13 @@
     <string name="mode_switched_manga">已切换到漫画模式</string>
     <string name="browse_search_reading">搜索漫画、韩漫、国漫或轻小说</string>
     <string name="reading_schedule_title">阅读日程</string>
-    <string name="reading_schedule_subtitle">漫画、韩漫、国漫和轻小说的最新章节</string>
+    <string name="reading_schedule_subtitle">在你的收藏中检测到的章节，以及各来源的最新更新</string>
+    <string name="reading_schedule_tab_latest">最新</string>
+    <string name="reading_schedule_detected">%1$s检测到</string>
+    <string name="reading_schedule_more">另有%1$d章</string>
+    <string name="reading_schedule_note_tz">按WIB计日，以应用检测到章节的时间为准，并非官方发布时间。</string>
+    <string name="reading_schedule_empty_day">这一天还没有检测到章节。</string>
+    <string name="reading_schedule_empty_library">把连载中的漫画加入收藏，新章节会显示在这里。</string>
     <string name="reading_schedule_empty">还没有章节更新。</string>
     <string name="reading_library_title">阅读收藏</string>
     <string name="reading_library_subtitle">继续阅读和收藏的作品</string>

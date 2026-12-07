@@ -7,7 +7,13 @@
     <string name="mode_switched_manga">Manga mode on</string>
     <string name="browse_search_reading">Search manga, manhwa, manhua, or light novel</string>
     <string name="reading_schedule_title">Reading Schedule</string>
-    <string name="reading_schedule_subtitle">Latest chapters of manga, manhwa, manhua, and light novels</string>
+    <string name="reading_schedule_subtitle">Chapters detected in your Library and the latest from sources</string>
+    <string name="reading_schedule_tab_latest">Latest</string>
+    <string name="reading_schedule_detected">Detected %1$s</string>
+    <string name="reading_schedule_more">+%1$d chapters</string>
+    <string name="reading_schedule_note_tz">Days follow WIB and the time the app detected a chapter, not the official release time.</string>
+    <string name="reading_schedule_empty_day">No chapters detected on this day.</string>
+    <string name="reading_schedule_empty_library">Add ongoing manga to your Library; new chapters will show up here.</string>
     <string name="reading_schedule_empty">No chapter updates yet.</string>
     <string name="reading_library_title">Reading Collection</string>
     <string name="reading_library_subtitle">Continue reading and your favourites</string>

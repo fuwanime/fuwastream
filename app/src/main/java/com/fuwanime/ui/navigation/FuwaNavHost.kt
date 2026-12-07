@@ -507,7 +507,10 @@ fun FuwaNavHost(
                         composable(Routes.SCHEDULE) {
                             Scoped { ModeCrossfade(reading) { r ->
                                 if (r) {
-                                    ReadingScheduleRoute(onMangaClick = openManga, onNovelClick = { nav.navigate(Routes.NOVEL) })
+                                    ReadingScheduleRoute(
+                                        onMangaClick = openMangaFrom,
+                                        onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
+                                        onNovelClick = { nav.navigate(Routes.NOVEL) })
                                 } else {
                                     ScheduleRoute(onAnimeClick = openAnime)
                                 }
