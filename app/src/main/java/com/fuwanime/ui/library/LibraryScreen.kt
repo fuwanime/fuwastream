@@ -261,7 +261,6 @@ fun LibraryRoute(
     onResume: (WatchHistoryEntity) -> Unit,
     onPlayDownload: (DownloadEntity) -> Unit,
     onStats: () -> Unit,
-    onSettings: () -> Unit,
     onUpdates: () -> Unit,
     onMangaClick: (String) -> Unit,
     onQrSend: () -> Unit = {},
@@ -335,7 +334,6 @@ fun LibraryRoute(
                     IconWithTooltip(stringResource(R.string.updates_title), Icons.Rounded.NewReleases, onUpdates)
                 }
                 IconWithTooltip(stringResource(R.string.mine_qr_transfer), Icons.Rounded.QrCode2, { transferChooser = true })
-                IconWithTooltip(stringResource(R.string.mine_settings), Icons.Rounded.Settings, onSettings)
             }
         }
         week?.takeIf { !selecting }?.let { WeekCard(it, onStats) }

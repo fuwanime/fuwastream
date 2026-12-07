@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nav_to_manga">切换到阅读（漫画、韩漫、国漫、轻小说）</string>
-    <string name="nav_to_anime">切换到动画和国漫动画</string>
+    <string name="mode_anime">动漫</string>
+    <string name="mode_manga">漫画</string>
+    <string name="mode_switch_desc">内容模式</string>
+    <string name="mode_switched_anime">已切换到动漫模式</string>
+    <string name="mode_switched_manga">已切换到漫画模式</string>
     <string name="browse_search_reading">搜索漫画、韩漫、国漫或轻小说</string>
     <string name="reading_schedule_title">阅读日程</string>
     <string name="reading_schedule_subtitle">漫画、韩漫、国漫和轻小说的最新章节</string>

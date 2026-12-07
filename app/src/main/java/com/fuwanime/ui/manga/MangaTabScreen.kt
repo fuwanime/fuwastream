@@ -59,15 +59,12 @@ import com.fuwanime.util.fuwaViewModel
 fun MangaTabScreen(
     onMangaClick: OpenManga,
     onRead: (mangaId: String, chapterId: String) -> Unit,
-    @StringRes headerRes: Int = R.string.manga_tab,
-    onSettings: (() -> Unit)? = null,
     onNovel: (() -> Unit)? = null,
 ) {
     val homeVm: MangaHomeViewModel = fuwaViewModel { c, _ -> MangaHomeViewModel(c.mangaRepository, c.mangaLibrary) }
     val exploreVm: MangaExploreViewModel = fuwaViewModel { c, _ -> MangaExploreViewModel(c.mangaRepository) }
     val home by homeVm.state.collectAsStateWithLifecycle()
     val explore by exploreVm.state.collectAsStateWithLifecycle()
-    val searchFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         homeVm.start()
         exploreVm.start()
@@ -78,24 +75,6 @@ fun MangaTabScreen(
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(headerRes),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { searchFocus.requestFocus() }) {
-                Icon(Icons.Rounded.Search, stringResource(R.string.browse_search))
-            }
-            if (onSettings != null) {
-                IconButton(onClick = onSettings) {
-                    Icon(Icons.Rounded.Settings, stringResource(R.string.browse_settings))
-                }
-            }
-        }
         ReadingTypeTabs(
             selected = explore.type,
             onAll = { exploreVm.setType(null) },
@@ -115,7 +94,7 @@ fun MangaTabScreen(
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             shape = RoundedCornerShape(50),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp).focusRequester(searchFocus),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp),
         )
         Column(Modifier.padding(top = 12.dp)) { MangaFilterBar(explore, exploreVm) }
         if (explore.filtered) {

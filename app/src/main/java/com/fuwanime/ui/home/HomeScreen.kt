@@ -150,8 +150,6 @@ fun HomeRoute(
     onAnimeClick: OpenAnime,
     onContinue: (WatchHistoryEntity) -> Unit,
     onMangaContinue: (MangaHistoryEntity) -> Unit,
-    onSearch: () -> Unit,
-    onSettings: () -> Unit,
     onSchedule: () -> Unit,
     onExplore: (genre: String?) -> Unit,
 ) {
@@ -196,8 +194,6 @@ fun HomeRoute(
             onContinue = onContinue,
             onMangaContinue = onMangaContinue,
             onHideContinue = vm::hideFromContinue,
-            onSearch = onSearch,
-            onSettings = onSettings,
             onSchedule = onSchedule,
             onExplore = onExplore,
         )
@@ -227,8 +223,6 @@ private fun HomeScreen(
     onContinue: (WatchHistoryEntity) -> Unit,
     onMangaContinue: (MangaHistoryEntity) -> Unit,
     onHideContinue: (HomeContinue) -> Unit,
-    onSearch: () -> Unit,
-    onSettings: () -> Unit,
     onSchedule: () -> Unit,
     onExplore: (String?) -> Unit,
 ) {
@@ -236,13 +230,6 @@ private fun HomeScreen(
     val feed = state.feed
     ReportDrawnWhen { feed.popular.isNotEmpty() }
     var showUpdateSheet by remember { mutableStateOf(false) }
-
-    // The bar turns tonal once the hero card has mostly slid underneath it.
-    val density = LocalDensity.current
-    val solidThresholdPx = with(density) { (heroCardHeightDp(density.fontScale) * 0.6f).dp.toPx() }
-    val solid by remember(solidThresholdPx) {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > solidThresholdPx }
-    }
 
     PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current), modifier = Modifier.fillMaxSize()) {
@@ -258,7 +245,7 @@ private fun HomeScreen(
                     } else if (state.hero.isNotEmpty()) {
                         HeroPager(state.hero, favoriteIds, onToggleFavorite) { onAnimeClick(it, "home-hero") }
                     } else {
-                        Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars).height(72.dp))
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }
@@ -396,12 +383,8 @@ private fun HomeScreen(
             }
         }
 
-        HomeTopBar(
-            solid = solid,
-            syncing = feed.syncing,
-            onSearch = onSearch,
-            onSettings = onSettings,
-        )
+        // Sync progress hairline along the top edge, just under the shared mode bar.
+        RefreshHairline(feed.syncing)
     }
 
     if (showUpdateSheet && update != null) {
@@ -409,9 +392,8 @@ private fun HomeScreen(
     }
 }
 
-/** Status bar + the floating top bar (56dp) + 8dp of breathing room above the hero card. */
-@Composable
-private fun heroClearance(): Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+/** Breathing room above the hero card; the shared top bar above the list already clears the status bar. */
+private fun heroClearance(): Dp = 8.dp
 
 /** Tonal update banner: a primaryContainer card, whole card taps through to the release notes. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -626,31 +608,6 @@ private fun Section(
         SectionHeader(title, subtitle = subtitle, onSeeAll = onSeeAll)
         Spacer(Modifier.height(12.dp))
         content()
-    }
-}
-
-/** Floating M3 top bar: transparent over the surface at rest, tonal surfaceContainer once scrolled. */
-@Composable
-private fun HomeTopBar(solid: Boolean, syncing: Boolean, onSearch: () -> Unit, onSettings: () -> Unit) {
-    val bg by animateColorAsState(
-        if (solid) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
-        tween(Motion.Medium, easing = Motion.Emphasized),
-        label = "topbarBg",
-    )
-    Column(Modifier.background(bg)) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Wordmark()
-            Spacer(Modifier.weight(1f))
-            IconWithTooltip(stringResource(R.string.browse_search), Icons.Rounded.Search, onSearch, tint = MaterialTheme.colorScheme.onSurface)
-            IconWithTooltip(stringResource(R.string.browse_settings), Icons.Rounded.Settings, onSettings, tint = MaterialTheme.colorScheme.onSurface)
-        }
-        RefreshHairline(syncing)
     }
 }
 
