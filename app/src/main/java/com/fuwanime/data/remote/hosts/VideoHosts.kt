@@ -4,6 +4,8 @@ import com.fuwanime.data.StreamSource
 
 /** Resolvers for video hosts whose stream URL is readable without running JavaScript. */
 object VideoHosts {
+    private val VIDEO_EXT = listOf(".mp4", ".mkv", ".webm", ".m3u8")
+
     /** [fetch] returns the page body or null on failure; any failure yields an empty list. */
     fun resolve(url: String, label: String, fetch: (String) -> String?): List<StreamSource> = runCatching {
         val direct = when {
@@ -30,7 +32,9 @@ object VideoHosts {
     fun parseFiledon(html: String): String? {
         val page = Regex("""data-page="([^"]*)"""").find(html)?.groupValues?.get(1) ?: return null
         val json = page.replace("&quot;", "\"").replace("&amp;", "&").replace("\\/", "/")
-        return Regex(""""url"\s*:\s*"(https?://[^"]+)"""").find(json)?.groupValues?.get(1)
+        // Only a url that points at a video file; the page also carries non-media urls (ziggy routes).
+        return Regex(""""url"\s*:\s*"(https?://[^"]+)"""").findAll(json).map { it.groupValues[1] }
+            .firstOrNull { u -> VIDEO_EXT.any { u.substringBefore('?').lowercase().endsWith(it) } }
     }
 
     fun parseKrakenfiles(html: String): String? {

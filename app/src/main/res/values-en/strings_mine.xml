@@ -287,7 +287,7 @@
     <string name="firstrun_next">Next</string>
     <string name="firstrun_done">Done</string>
     <string name="whats_new_title">What is new in %1$s</string>
-    <string name="whats_new_body_3_2">• Auto quality on Wi-Fi now goes up to 1080p when the source has it\n• 1080p option for mobile data\n• Profile avatar with its border at the top right; tap to switch borders\n• Borders now have rarity: Sakura, gradient Ocean, spinning Gold</string>
+    <string name="whats_new_body_3_3">• New source Otakudesu: catalogue, search and streams up to 1080p (Pixeldrain)\n• More Animekompi servers: Krakenfiles and Vidhide/StreamWish players now play\n• More servers to pick from, so fewer episodes stop at 720p</string>
     <string name="mine_whats_new">What is new</string>
     <string name="mine_whats_new_desc">Changes in this version</string>
     <string name="storage_title">Storage</string>
