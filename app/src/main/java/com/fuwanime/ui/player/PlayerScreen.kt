@@ -668,7 +668,7 @@ fun PlayerRoute(
             if (nobarLocked) {
                 Text(
                     stringResource(R.string.nobar_locked), style = MaterialTheme.typography.labelSmall, color = Color.White,
-                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp).background(Color.Black.copy(alpha = PILL_SCRIM), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp),
                 )
             }
         }
