@@ -81,7 +81,7 @@ jobs:
         env:
           LIVE_SOURCES: "1"
         run: |
-          gradle cleanTestDebugUnitTest testDebugUnitTest --tests '*SourceHealthLiveTest' --stacktrace
+          gradle cleanTestDebugUnitTest testDebugUnitTest -PskipRust=true --tests '*SourceHealthLiveTest' --stacktrace
           test -s app/build/source-health/result.json
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -166,6 +166,35 @@ jobs:
           IFS='.' read -r V_MAJOR V_MINOR V_PATCH <<< "${VERSION_NAME%%-*}"
           echo "VERSION_CODE=$((40000000 + V_MAJOR * 1000000 + V_MINOR * 1000 + V_PATCH))" >> "$GITHUB_ENV"
 
+      # Rust core (rust/README.md): pinned toolchain from rust/rust-toolchain.toml, cargo-ndk, runner NDK (r28+ for 16 KB pages).
+      - name: Cache cargo
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-ndk
+            rust/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust/rust-toolchain.toml', 'rust/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Install Rust toolchain, cargo-ndk and NDK
+        working-directory: rust
+        run: |
+          rustup toolchain install
+          rustc --version
+          command -v cargo-ndk || cargo install cargo-ndk --locked --version 4.1.2
+          NDK="$ANDROID_NDK_LATEST_HOME"
+          NDK_MAJOR=$(basename "$NDK" | cut -d. -f1)
+          echo "NDK: $NDK (r$NDK_MAJOR)"
+          test "$NDK_MAJOR" -ge 28
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+
+      - name: Rust tests
+        working-directory: rust
+        run: cargo test --workspace
+
       - name: Decode signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

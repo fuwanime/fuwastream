@@ -1,0 +1,14 @@
+[workspace]
+members = ["fuwa-core", "uniffi-bindgen"]
+resolver = "2"
+
+[workspace.dependencies]
+uniffi = "0.31.2"
+
+# Size first: the .so ships once per ABI. panic stays "unwind" so UniFFI can turn a Rust panic into a Kotlin exception.
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "unwind"
