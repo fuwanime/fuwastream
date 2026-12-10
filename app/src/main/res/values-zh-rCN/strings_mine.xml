@@ -311,4 +311,7 @@
     <string name="updates_empty">你的收藏暂时没有新剧集或新章节。</string>
     <string name="updates_mark_seen">全部标为已读</string>
     <string name="updates_clear">清空列表</string>
+    <string name="mine_group_support">支持</string>
+    <string name="mine_donate_title">支持 FuwaStream</string>
+    <string name="mine_donate_desc">通过 Trakteer 帮助支付域名、服务器和开发费用。</string>
 </resources>

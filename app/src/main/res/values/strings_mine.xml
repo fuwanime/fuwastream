@@ -311,4 +311,7 @@
     <string name="updates_empty">Belum ada episode atau chapter baru dari koleksimu.</string>
     <string name="updates_mark_seen">Tandai semua dibaca</string>
     <string name="updates_clear">Hapus daftar</string>
+    <string name="mine_group_support">Dukungan</string>
+    <string name="mine_donate_title">Dukung FuwaStream</string>
+    <string name="mine_donate_desc">Bantu biaya domain, server, dan pengembangan aplikasi lewat Trakteer.</string>
 </resources>

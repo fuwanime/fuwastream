@@ -317,4 +317,7 @@
     <string name="updates_empty">No new episodes or chapters from your collection yet.</string>
     <string name="updates_mark_seen">Mark all as read</string>
     <string name="updates_clear">Clear list</string>
+    <string name="mine_group_support">Support</string>
+    <string name="mine_donate_title">Support FuwaStream</string>
+    <string name="mine_donate_desc">Help cover domain, server and development costs via Trakteer.</string>
 </resources>
