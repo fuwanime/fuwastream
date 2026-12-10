@@ -281,7 +281,7 @@
     <string name="firstrun_next">Lanjut</string>
     <string name="firstrun_done">Selesai</string>
     <string name="whats_new_title">Yang baru di %1$s</string>
-    <string name="whats_new_body_3_1">• Pengalih Anime | Manga berlabel di bilah atas\n• Jelajah mode Manga kini menampilkan katalog tanpa perlu mencari\n• Warna aksen merah muda untuk mode Manga\n• Beranda Manga dimulai dari Lanjutkan membaca dan Update terbaru\n• Sorotan Beranda anime: lanjutkan menonton dan trending\n• Jadwal Manga per hari dari chapter terdeteksi, plus perkiraan hari rilis</string>
+    <string name="whats_new_body_3_2">• Kualitas Otomatis di Wi-Fi kini sampai 1080p kalau sumbernya punya\n• Pilihan 1080p untuk data seluler\n• Avatar profil dengan border di kanan atas, ketuk untuk ganti border\n• Border kini punya tingkat kelangkaan: Sakura, Ocean bergradasi, Gold berputar</string>
     <string name="mine_whats_new">Yang baru</string>
     <string name="mine_whats_new_desc">Perubahan di versi ini</string>
     <string name="storage_title">Penyimpanan</string>

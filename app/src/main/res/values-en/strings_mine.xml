@@ -287,7 +287,7 @@
     <string name="firstrun_next">Next</string>
     <string name="firstrun_done">Done</string>
     <string name="whats_new_title">What is new in %1$s</string>
-    <string name="whats_new_body_3_1">• Labelled Anime | Manga switch in the top bar\n• Manga Explore now shows the catalogue without searching\n• Pink accent colour for Manga mode\n• Manga Home starts with Continue reading and Latest updates\n• Anime Home spotlight: continue watching and trending\n• Daily Manga schedule from detected chapters, plus estimated release days</string>
+    <string name="whats_new_body_3_2">• Auto quality on Wi-Fi now goes up to 1080p when the source has it\n• 1080p option for mobile data\n• Profile avatar with its border at the top right; tap to switch borders\n• Borders now have rarity: Sakura, gradient Ocean, spinning Gold</string>
     <string name="mine_whats_new">What is new</string>
     <string name="mine_whats_new_desc">Changes in this version</string>
     <string name="storage_title">Storage</string>

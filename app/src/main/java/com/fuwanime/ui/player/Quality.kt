@@ -16,8 +16,13 @@ fun preferredHeight(settings: AppSettings, metered: Boolean, sessionHeight: Int?
     settings.qualityMode == QUALITY_BEST -> 1080
     settings.qualityMode == QUALITY_DATA_SAVER -> 480
     metered && settings.mobileDataQuality > 0 -> settings.mobileDataQuality
-    else -> settings.preferredQuality
+    metered -> settings.preferredQuality
+    // Auto on Wi-Fi aims for the best a source has; the old 720 default kept 1080 sources hidden.
+    else -> AUTO_UNMETERED_HEIGHT
 }
+
+/** Ceiling for auto on unmetered networks; no Indonesian source serves 2160p (research, 2026-12). */
+const val AUTO_UNMETERED_HEIGHT = 1080
 
 /** Errors a smaller file can plausibly avoid. A dropped connection is not one of them. */
 fun shouldFallBack(errorCode: Int): Boolean = when (errorCode) {

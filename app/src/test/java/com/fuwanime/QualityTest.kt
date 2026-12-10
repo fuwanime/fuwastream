@@ -33,8 +33,17 @@ class QualityTest {
         val s = AppSettings(preferredQuality = 720, mobileDataQuality = 360)
         assertEquals(1080, preferredHeight(s, metered = true, sessionHeight = 1080))
         assertEquals(360, preferredHeight(s, metered = true, sessionHeight = null))
-        assertEquals(720, preferredHeight(s, metered = false, sessionHeight = null))
         assertEquals(720, preferredHeight(s.copy(mobileDataQuality = 0), metered = true, sessionHeight = null))
+    }
+
+    @Test
+    fun autoOnWifiReachesFullHdOtherModesUnchanged() {
+        val s = AppSettings(preferredQuality = 720)
+        assertEquals(1080, preferredHeight(s, metered = false, sessionHeight = null))
+        assertEquals(720, preferredHeight(s, metered = true, sessionHeight = null))
+        assertEquals(720, preferredHeight(s.copy(qualityMode = "manual"), metered = false, sessionHeight = null))
+        assertEquals(480, preferredHeight(s.copy(qualityMode = "data_saver"), metered = false, sessionHeight = null))
+        assertEquals(480, preferredHeight(s, metered = false, sessionHeight = 480))
     }
 
     @Test

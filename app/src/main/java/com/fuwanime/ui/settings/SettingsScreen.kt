@@ -416,7 +416,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ChoiceRow(
                     Icons.Rounded.SignalCellularAlt,
                     stringResource(R.string.mine_mobile_quality),
-                    listOf(0, 360, 480, 720),
+                    listOf(0, 360, 480, 720, 1080),
                     s.mobileDataQuality,
                     { if (it == 0) res.getString(R.string.mine_follow_default) else "${it}p" },
                 ) {
