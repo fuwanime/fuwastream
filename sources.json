@@ -11,6 +11,7 @@
     "ak": { "enabled": true },
     "rj": { "enabled": true },
     "od": { "enabled": true },
-    "nv": { "enabled": true }
+    "nv": { "enabled": true },
+    "nb": { "enabled": true, "baseUrl": "https://fuwastream-nobar.fuwastream-nobar.workers.dev" }
   }
 }
