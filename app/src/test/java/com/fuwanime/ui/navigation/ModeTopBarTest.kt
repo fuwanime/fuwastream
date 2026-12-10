@@ -37,4 +37,12 @@ class ModeTopBarTest {
         assertTrue(nav.contains("ProfileSheet("))
         assertTrue(nav.contains("reduceMotion = reduceMotion"))
     }
+
+    @Test fun trakteerReplacesSearchAndSharesOneUrl() {
+        val top = File("src/main/java/com/fuwanime/ui/navigation/ModeTopBar.kt").readText()
+        val settings = File("src/main/java/com/fuwanime/ui/settings/SettingsScreen.kt").readText()
+        assertFalse(top.contains("onSearch"))
+        assertTrue(top.contains("onSupport"))
+        assertFalse(settings.contains("https://trakteer.id"))
+    }
 }

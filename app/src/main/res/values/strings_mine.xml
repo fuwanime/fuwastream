@@ -340,5 +340,7 @@
     <string name="nobar_close_chat">Tutup chat</string>
     <string name="nobar_waiting_host">Bergabung. Menunggu host memulai episode</string>
     <string name="nobar_room_code_cd">Kode ruangan %1$s</string>
-    <string name="whats_new_body_3_4">• Nonton bareng: putar episode yang sama dengan teman, tersinkron otomatis\n• Chat dan reaksi emoji di dalam ruangan\n• Muncul setelah server nonton bareng diaktifkan</string>
+    <string name="whats_new_body_3_4_1">• Kualitas video otomatis naik ke 1080p dari sumber lain, Otakudesu diprioritaskan
+• Halaman Jelajah terus memuat judul saat digulir
+• Tombol Trakteer di bar atas untuk mendukung aplikasi</string>
 </resources>

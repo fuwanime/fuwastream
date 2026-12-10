@@ -346,5 +346,7 @@
     <string name="nobar_close_chat">Close chat</string>
     <string name="nobar_waiting_host">Joined. Waiting for the host to start an episode</string>
     <string name="nobar_room_code_cd">Room code %1$s</string>
-    <string name="whats_new_body_3_4">• Watch party: play the same episode with friends, kept in sync automatically\n• Chat and emoji reactions inside the room\n• Appears once the watch-party server is switched on</string>
+    <string name="whats_new_body_3_4_1">• Video quality now upgrades to 1080p from other sources automatically, with Otakudesu first
+• Explore keeps loading titles as you scroll
+• Trakteer button in the top bar to support the app</string>
 </resources>

@@ -340,5 +340,7 @@
     <string name="nobar_close_chat">关闭聊天</string>
     <string name="nobar_waiting_host">已加入，等待房主开始播放</string>
     <string name="nobar_room_code_cd">房间代码 %1$s</string>
-    <string name="whats_new_body_3_4">• 一起看：与朋友同步播放同一集\n• 房间内聊天与表情互动\n• 一起看服务器启用后才会出现</string>
+    <string name="whats_new_body_3_4_1">• 画质自动从其他来源升级到 1080p，优先使用 Otakudesu
+• 探索页滚动时持续加载更多标题
+• 顶栏新增 Trakteer 支持按钮</string>
 </resources>
