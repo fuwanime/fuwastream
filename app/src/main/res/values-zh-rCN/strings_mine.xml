@@ -340,6 +340,6 @@
     <string name="nobar_close_chat">关闭聊天</string>
     <string name="nobar_waiting_host">已加入，等待房主开始播放</string>
     <string name="nobar_room_code_cd">房间代码 %1$s</string>
-    <string name="whats_new_body_3_6">• 备份与恢复现由 Rust 核心引擎校验
-• Otakudesu 页面由 Rust 核心引擎解析，更不易出错</string>
+    <string name="whats_new_body_3_6_1">• 现在能为更多作品找到 Otakudesu 的 1080p 来源，包括第二季及之后
+• 关闭的一起看聊天可通过视频上方的聊天按钮重新打开</string>
 </resources>
