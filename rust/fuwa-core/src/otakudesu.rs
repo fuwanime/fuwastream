@@ -238,7 +238,8 @@ pub fn od_episode_title(html: String) -> String {
 
 /// Base64 as android.util.Base64.DEFAULT reads it: ASCII whitespace skipped, padding optional, anything else outside the alphabet fails.
 fn base64_bytes(s: &str) -> Option<Vec<u8>> {
-    let (mut out, mut acc, mut state) = (Vec::new(), 0u32, 0u8);
+    // n = data characters in the current group of four, pad = '=' seen (a group can only be closed by padding after 2 or 3 of them).
+    let (mut out, mut acc, mut n, mut pad) = (Vec::new(), 0u32, 0u8, 0u8);
     for b in s.bytes() {
         let v = match b {
             b'A'..=b'Z' => b - b'A',
@@ -248,29 +249,29 @@ fn base64_bytes(s: &str) -> Option<Vec<u8>> {
             b'/' => 63,
             b' ' | b'\t' | b'\n' | b'\r' => continue,
             b'=' => {
-                state = match state {
-                    2 => 4,
-                    3 | 4 => 5,
+                pad = match (n, pad) {
+                    (2, 0) => 1,
+                    (2, 1) | (3, 0) => 2,
                     _ => return None,
                 };
                 continue;
             }
             _ => return None,
         };
-        if state >= 4 {
+        if pad > 0 {
             return None;
         }
         acc = (acc << 6) | u32::from(v);
-        state += 1;
-        if state == 4 {
+        n += 1;
+        if n == 4 {
             out.extend([(acc >> 16) as u8, (acc >> 8) as u8, acc as u8]);
-            state = 0;
+            n = 0;
         }
     }
-    match state {
-        0 | 5 => {}
-        2 => out.push((acc >> 4) as u8),
-        3 => out.extend([(acc >> 10) as u8, (acc >> 2) as u8]),
+    match (n, pad) {
+        (0, _) => {}
+        (2, 0) | (2, 2) => out.push((acc >> 4) as u8),
+        (3, 0) | (3, 2) => out.extend([(acc >> 10) as u8, (acc >> 2) as u8]),
         _ => return None,
     }
     Some(out)

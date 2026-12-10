@@ -117,31 +117,32 @@ internal object OtakudesuKotlin {
     fun decodeBase64(s: String): String? {
         val out = java.io.ByteArrayOutputStream()
         var acc = 0
-        var state = 0
+        var n = 0 // data characters in the current group of four
+        var pad = 0 // '=' seen; a group can only be closed by padding after 2 or 3 of them
         for (c in s) {
             if (c == ' ' || c == '\t' || c == '\n' || c == '\r') continue
             if (c == '=') {
-                state = when (state) {
-                    2 -> 4
-                    3, 4 -> 5
+                pad = when {
+                    n == 2 && pad == 0 -> 1
+                    (n == 2 && pad == 1) || (n == 3 && pad == 0) -> 2
                     else -> return null
                 }
                 continue
             }
             val v = B64.indexOf(c)
-            if (v < 0 || state >= 4) return null
+            if (v < 0 || pad > 0) return null
             acc = (acc shl 6) or v
-            if (++state == 4) {
+            if (++n == 4) {
                 out.write(acc shr 16)
                 out.write(acc shr 8)
                 out.write(acc)
-                state = 0
+                n = 0
             }
         }
-        when (state) {
-            0, 5 -> {}
-            2 -> out.write(acc shr 4)
-            3 -> {
+        when {
+            n == 0 -> {}
+            n == 2 && pad != 1 -> out.write(acc shr 4)
+            n == 3 && pad != 1 -> {
                 out.write(acc shr 10)
                 out.write(acc shr 2)
             }
