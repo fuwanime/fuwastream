@@ -104,8 +104,8 @@ android {
   }
   if (rustEnabled) {
     // The generated bindings and RustCore.kt are compiled only here, so a Rust-less build never sees `uniffi.*`.
-    sourceSets["main"].java.srcDir("src/rust/kotlin")
-    sourceSets["main"].java.srcDir(files(uniffiKotlinDir).builtBy("generateUniffiBindings"))
+    sourceSets["main"].kotlin.srcDir("src/rust/kotlin")
+    sourceSets["main"].kotlin.srcDir(files(uniffiKotlinDir).builtBy("generateUniffiBindings"))
     sourceSets["main"].jniLibs.srcDir(files(rustJniLibsDir).builtBy("cargoNdkBuild"))
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }
