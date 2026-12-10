@@ -78,7 +78,7 @@ class ProfileViewModel(private val repo: ProfileRepository) : ViewModel() {
 }
 
 @StringRes
-private fun titleRes(level: Int): Int = when (level) {
+internal fun titleRes(level: Int): Int = when (level) {
     1 -> R.string.profile_title_1
     2 -> R.string.profile_title_2
     3 -> R.string.profile_title_3
@@ -99,7 +99,7 @@ private fun questRes(id: String): Int = when (id) {
 }
 
 @StringRes
-private fun borderRes(id: String): Int = when (id) {
+internal fun borderRes(id: String): Int = when (id) {
     ProfileRules.BORDER_SAKURA -> R.string.profile_border_sakura
     ProfileRules.BORDER_OCEAN -> R.string.profile_border_ocean
     else -> R.string.profile_border_gold

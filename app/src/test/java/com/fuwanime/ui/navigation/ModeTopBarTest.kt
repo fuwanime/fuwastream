@@ -27,4 +27,14 @@ class ModeTopBarTest {
         assertNotSame(Tab.LIBRARY.icon, tabIcon(Tab.LIBRARY, reading = true, selected = false))
         assertEquals(Tab.HOME.selectedIcon, tabIcon(Tab.HOME, reading = true, selected = true))
     }
+
+    @Test fun avatarSitsTopRightAndOpensTheSheet() {
+        val top = File("src/main/java/com/fuwanime/ui/navigation/ModeTopBar.kt").readText()
+        val nav = File("src/main/java/com/fuwanime/ui/navigation/FuwaNavHost.kt").readText()
+        // Settings comes before the avatar in the row, so the avatar is the last item on the right.
+        assertTrue(top.indexOf("TopBarAvatar(profile") > top.indexOf("R.string.browse_settings"))
+        assertTrue(top.contains("Role.Button"))
+        assertTrue(nav.contains("ProfileSheet("))
+        assertTrue(nav.contains("reduceMotion = reduceMotion"))
+    }
 }

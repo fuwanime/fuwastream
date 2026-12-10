@@ -37,4 +37,6 @@
     <string name="profile_title_8">大师</string>
     <string name="profile_title_9">传奇</string>
     <string name="profile_title_10">神</string>
+    <string name="profile_avatar_cd">个人资料，等级 %1$d，%2$s</string>
+    <string name="profile_open_full">查看完整资料</string>
 </resources>
