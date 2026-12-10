@@ -79,6 +79,7 @@ data class AppSettings(
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
 internal object Keys {
+    val nobarDeviceId = stringPreferencesKey("nobar_device_id")
     val themeMode = stringPreferencesKey("theme_mode")
     val dynamicColor = booleanPreferencesKey("dynamic_color")
     val amoledBlack = booleanPreferencesKey("amoled_black")
@@ -210,6 +211,14 @@ class SettingsStore(private val context: Context) {
     }
 
 
+
+    /** Random id this install uses in watch-party rooms; created on first use and never backed up. */
+    suspend fun nobarDeviceId(): String {
+        context.dataStore.data.first()[Keys.nobarDeviceId]?.let { return it }
+        var id = ""
+        context.dataStore.edit { p -> id = p[Keys.nobarDeviceId] ?: java.util.UUID.randomUUID().toString().also { p[Keys.nobarDeviceId] = it } }
+        return id
+    }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { it.toSettings() }
 

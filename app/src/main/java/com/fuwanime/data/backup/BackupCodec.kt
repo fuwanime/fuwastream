@@ -104,7 +104,7 @@ fun isBackedUpSetting(key: String): Boolean =
     key != "incognito" && !key.startsWith("app_lock_") && key != "update_last_check_ms" && key != "update_dismissed_tag" && key != "home_last_open_ms" &&
         key != "bookmark_hint_shown" && key != "first_run_done" && key != "last_seen_version_code" && key != "source_last_outcomes" &&
         !key.startsWith("notify_baseline_") && !key.startsWith("notify_release_") &&
-        !key.startsWith("notify_manga_") && !key.startsWith("manga_checked_") && !key.startsWith("download_baseline_") && !key.startsWith("backup_") && key != "pin_airing" && !key.startsWith("webdav_")
+        !key.startsWith("notify_manga_") && !key.startsWith("manga_checked_") && !key.startsWith("download_baseline_") && !key.startsWith("backup_") && key != "pin_airing" && !key.startsWith("webdav_") && key != "nobar_device_id"
 
 /**
  * A backup already in the folder is only replaced once this install has adopted the folder (restored from it, or
