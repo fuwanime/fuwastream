@@ -29,10 +29,11 @@ fn header_int(v: &Value) -> Option<i64> {
 }
 
 /// Reads only `app` and `format`, so a newer format is reported as such rather than as a parse failure.
-/// shortcut: strict JSON only; Moshi's lenient header read also accepts unquoted names and comments, which the full read rejects anyway.
+/// Like Moshi's lenient header read, only the first JSON value is looked at (trailing text is ignored; the full read rejects it later).
+/// shortcut: strict JSON syntax only; Moshi lenient also accepts unquoted names and comments, which the full read rejects anyway.
 #[uniffi::export]
 pub fn backup_header_status(json: String) -> i32 {
-    let Ok(Value::Object(o)) = serde_json::from_str::<Value>(&json) else { return HEADER_CORRUPT };
+    let Some(Ok(Value::Object(o))) = serde_json::Deserializer::from_str(&json).into_iter::<Value>().next() else { return HEADER_CORRUPT };
     if o.get("app").and_then(Value::as_str) != Some(APP) {
         return HEADER_CORRUPT;
     }

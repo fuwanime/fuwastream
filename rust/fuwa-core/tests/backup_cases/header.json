@@ -63,7 +63,7 @@
   },
   {
    "json": "{\"format\":5,\"app\":\"fuwanime\"} x",
-   "expected": "corrupt"
+   "expected": "readable"
   },
   {
    "json": "{\"format\":\"7\",\"app\":\"fuwanime\"}",
@@ -99,6 +99,10 @@
   },
   {
    "json": "{\"app\":\"fuwanime\",\"format\":12,\"favorites\":\"not even a list\"}",
+   "expected": "tooNew"
+  },
+  {
+   "json": "{\"format\":7,\"app\":\"fuwanime\"} x",
    "expected": "tooNew"
   }
  ]
