@@ -508,8 +508,8 @@ class ExploreViewModel(
                     StatusFilter.FINISHED -> !a.isOngoing && !a.isUpcoming
                 } && f.type.matches(a) && animeAllowed(a)
         }
-        // Sources merge into one deduped list; donghua only ever appears through its own chip.
-        val merged = (filtered + krFiltered + akFiltered + odFiltered + rjdFiltered)
+        // Sources merge into one deduped list, Otakudesu first (it carries the 1080p downloads); donghua only ever appears through its own chip.
+        val merged = (odFiltered + filtered + krFiltered + akFiltered + rjdFiltered)
             .distinctBy { it.id }
             .distinctBy { titleKey(it.title).ifEmpty { it.title.trim().lowercase() } }
         val mangaShown = if (f.kind.includesManga) {

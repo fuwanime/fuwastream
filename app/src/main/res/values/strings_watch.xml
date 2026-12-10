@@ -181,4 +181,5 @@
     <string name="pin_airing_channel_name">Pin tayang</string>
     <string name="pin_airing_channel_desc">Hitung mundur episode yang kamu pin</string>
     <string name="pin_airing_unavailable">Waktu tayang belum diketahui atau sudah lewat</string>
+    <string name="watch_msg_quality_found">Kualitas %1$s ditemukan</string>
 </resources>

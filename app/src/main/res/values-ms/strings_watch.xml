@@ -181,4 +181,5 @@
     <string name="pin_airing_channel_name">Tayangan dipin</string>
     <string name="pin_airing_channel_desc">Kiraan detik untuk episod yang anda pin</string>
     <string name="pin_airing_unavailable">Masa tayangan tidak diketahui atau sudah lepas</string>
+    <string name="watch_msg_quality_found">Kualiti %1$s ditemui</string>
 </resources>
