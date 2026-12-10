@@ -4,16 +4,21 @@ import com.fuwanime.data.StreamSource
 
 /** Resolvers for video hosts whose stream URL is readable without running JavaScript. */
 object VideoHosts {
-    /** [fetch] returns the page body or null on failure; unknown hosts and failures yield an empty list. */
-    fun resolve(url: String, label: String, fetch: (String) -> String?): List<StreamSource> {
+    /** [fetch] returns the page body or null on failure; any failure yields an empty list. */
+    fun resolve(url: String, label: String, fetch: (String) -> String?): List<StreamSource> = runCatching {
         val direct = when {
             "pixeldrain.com" in url -> pixeldrainDirect(url)
             "filedon." in url -> fetch(url)?.let(::parseFiledon)
             "krakenfiles.com" in url -> fetch(url)?.let(::parseKrakenfiles)
-            else -> null
+            // Vidhide/StreamWish/FileLions-style players and any other embed: only a packed eval yields a stream.
+            else -> fetch(url)?.let(JsUnpacker::unpack)?.let(::parseUnpacked)
         }
-        return listOfNotNull(direct?.let { StreamSource(it, quality(label, it), label) })
-    }
+        listOfNotNull(direct?.let { StreamSource(it, quality(label, it), label) })
+    }.getOrDefault(emptyList())
+
+    /** First `file:"...m3u8..."` (also inside `sources:[{file:...}]`) of an unpacked player script. */
+    fun parseUnpacked(script: String): String? =
+        Regex("""file\s*:\s*["'](https?://[^"']*\.m3u8[^"']*)["']""").find(script)?.groupValues?.get(1)
 
     /** https://pixeldrain.com/u/<id> (page) -> https://pixeldrain.com/api/file/<id> (direct file). */
     fun pixeldrainDirect(url: String): String {

@@ -218,8 +218,8 @@ class AnimekompiSource(
         // The native player only opens direct files (mp4/m3u8/webm). The API now hands out
         // embed pages for most servers, so the playable ones are resolved here on the fly:
         // Pixeldrain/Filedon/Krakenfiles go through VideoHosts and Blogger pages are scraped
-        // for their googlevideo mp4 formats. Everything else (vidhide, abyssplayer, mp4upload)
-        // needs JS to reveal the stream and is dropped instead of failing in ExoPlayer.
+        // for their googlevideo mp4 formats. Other embeds are tried by VideoHosts and
+        // dropped when they do not reveal a direct stream, instead of failing in ExoPlayer.
         val sources = ArrayList<StreamSource>()
         val srcs = json.optJSONArray("sources").orEmpty()
         for (i in 0 until srcs.length()) {
@@ -236,7 +236,7 @@ class AnimekompiSource(
                     server = "AK $label",
                 )
                 isBloggerVideo(url) -> sources += resolveBlogger(url, label)
-                // Pixeldrain, Filedon, Krakenfiles: resolved without JS by the shared host resolvers.
+                // Pixeldrain, Filedon, Krakenfiles and packed-JS players (vidhide...): shared resolvers; empty when unresolvable.
                 else -> sources += VideoHosts.resolve(url, "AK $label", ::fetchText)
             }
         }

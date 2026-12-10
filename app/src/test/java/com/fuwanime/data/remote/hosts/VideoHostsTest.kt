@@ -44,4 +44,23 @@ class VideoHostsTest {
         assertTrue(VideoHosts.resolve("https://unknown.test/e/1", "X", noFetch).isEmpty())
         assertTrue(VideoHosts.resolve("https://filedon.co/embed/abc", "X", { null }).isEmpty())
     }
+
+    private val packedPage = """<script>eval(function(p,a,c,k,e,d){}('0 1=2("3");1.4({5:[{6:"7://8.9/a/b.c?d=e"}],f:"g.jpg"});',62,18,'var|player|jwplayer|vp|setup|sources|file|https|cdn|test|hls|master|m3u8|t|1|image|x|'.split('|'),0,{}))</script>"""
+
+    @Test fun packedPlayerYieldsM3u8() {
+        val out = VideoHosts.resolve("https://vidhide.test/e/abc", "AK VH", { packedPage })
+        assertEquals("https://cdn.test/hls/master.m3u8?t=1", out.single().url)
+        assertEquals("Auto", out.single().quality)
+        assertEquals("AK VH", out.single().server)
+    }
+
+    @Test fun m3u8FromSourcesArrayAndPlainFile() {
+        assertEquals("https://a.test/x.m3u8", VideoHosts.parseUnpacked("""sources:[{file:"https://a.test/x.m3u8"}]"""))
+        assertEquals("https://a.test/y.m3u8", VideoHosts.parseUnpacked("""player({file:'https://a.test/y.m3u8'})"""))
+        assertEquals(null, VideoHosts.parseUnpacked("nothing here"))
+    }
+
+    @Test fun unknownHostWithPackedEvalStillResolves() {
+        assertEquals(1, VideoHosts.resolve("https://some.test/e/1", "X", { packedPage }).size)
+    }
 }
