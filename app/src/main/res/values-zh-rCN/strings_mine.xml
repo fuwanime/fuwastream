@@ -340,6 +340,6 @@
     <string name="nobar_close_chat">关闭聊天</string>
     <string name="nobar_waiting_host">已加入，等待房主开始播放</string>
     <string name="nobar_room_code_cd">房间代码 %1$s</string>
-    <string name="whats_new_body_3_5">• 全新 Rust 核心引擎，用于将动画标题与 AniList 匹配
-• F-Droid 版本继续使用相同的 Kotlin 实现</string>
+    <string name="whats_new_body_3_6">• 备份与恢复现由 Rust 核心引擎校验
+• Otakudesu 页面由 Rust 核心引擎解析，更不易出错</string>
 </resources>
