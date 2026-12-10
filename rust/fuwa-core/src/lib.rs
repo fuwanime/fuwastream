@@ -1,7 +1,12 @@
 //! FuwaStream native core: pure logic exposed to Kotlin through UniFFI (proc-macro style).
 
+mod backup;
 mod meta;
 
+pub use backup::{
+    backup_header_status, is_backed_up_setting, merge_profile, merge_quests, missing_indices, newer_indices, setting_type_accepted,
+    should_write_backup, KeyStamp, ProfileRow, QuestRow,
+};
 pub use meta::{norm_title, pick_match_index, MatchCandidate};
 
 uniffi::setup_scaffolding!();

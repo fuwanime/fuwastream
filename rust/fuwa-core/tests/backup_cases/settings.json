@@ -1,0 +1,306 @@
+{
+ "_comment": "isBackedUpSetting, settingTypeAccepted and shouldWriteBackup evaluated by hand from BackupCodec.kt.",
+ "backed": [
+  {
+   "key": "theme_mode",
+   "expected": true
+  },
+  {
+   "key": "op_start_123",
+   "expected": true
+  },
+  {
+   "key": "op_end_9",
+   "expected": true
+  },
+  {
+   "key": "hide_mature",
+   "expected": true
+  },
+  {
+   "key": "notify_new_episodes",
+   "expected": true
+  },
+  {
+   "key": "app_lock",
+   "expected": true
+  },
+  {
+   "key": "backup",
+   "expected": true
+  },
+  {
+   "key": "webdav",
+   "expected": true
+  },
+  {
+   "key": "notifybaseline",
+   "expected": true
+  },
+  {
+   "key": "Incognito",
+   "expected": true
+  },
+  {
+   "key": "incognito2",
+   "expected": true
+  },
+  {
+   "key": "",
+   "expected": true
+  },
+  {
+   "key": "incognito",
+   "expected": false
+  },
+  {
+   "key": "app_lock_pin",
+   "expected": false
+  },
+  {
+   "key": "app_lock_",
+   "expected": false
+  },
+  {
+   "key": "update_last_check_ms",
+   "expected": false
+  },
+  {
+   "key": "update_dismissed_tag",
+   "expected": false
+  },
+  {
+   "key": "home_last_open_ms",
+   "expected": false
+  },
+  {
+   "key": "bookmark_hint_shown",
+   "expected": false
+  },
+  {
+   "key": "first_run_done",
+   "expected": false
+  },
+  {
+   "key": "last_seen_version_code",
+   "expected": false
+  },
+  {
+   "key": "source_last_outcomes",
+   "expected": false
+  },
+  {
+   "key": "notify_baseline_9",
+   "expected": false
+  },
+  {
+   "key": "notify_release_9",
+   "expected": false
+  },
+  {
+   "key": "notify_manga_1",
+   "expected": false
+  },
+  {
+   "key": "manga_checked_1",
+   "expected": false
+  },
+  {
+   "key": "download_baseline_1",
+   "expected": false
+  },
+  {
+   "key": "backup_tree_uri",
+   "expected": false
+  },
+  {
+   "key": "pin_airing",
+   "expected": false
+  },
+  {
+   "key": "nobar_device_id",
+   "expected": false
+  },
+  {
+   "key": "webdav_password",
+   "expected": false
+  }
+ ],
+ "types": [
+  {
+   "key": "theme_mode",
+   "type": "string",
+   "expected": true
+  },
+  {
+   "key": "theme_mode",
+   "type": "boolean",
+   "expected": false
+  },
+  {
+   "key": "theme_mode",
+   "type": "String",
+   "expected": false
+  },
+  {
+   "key": "reduce_transparency",
+   "type": "boolean",
+   "expected": true
+  },
+  {
+   "key": "reduce_transparency",
+   "type": "string",
+   "expected": false
+  },
+  {
+   "key": "manga_brightness",
+   "type": "int",
+   "expected": true
+  },
+  {
+   "key": "manga_brightness",
+   "type": "long",
+   "expected": false
+  },
+  {
+   "key": "preferred_quality",
+   "type": "int",
+   "expected": true
+  },
+  {
+   "key": "preferred_quality",
+   "type": "double",
+   "expected": false
+  },
+  {
+   "key": "manga_tap_zones",
+   "type": "string",
+   "expected": true
+  },
+  {
+   "key": "manga_dual_cover_alone",
+   "type": "boolean",
+   "expected": true
+  },
+  {
+   "key": "op_start_5",
+   "type": "long",
+   "expected": true
+  },
+  {
+   "key": "op_start_5",
+   "type": "int",
+   "expected": false
+  },
+  {
+   "key": "op_end_5",
+   "type": "long",
+   "expected": true
+  },
+  {
+   "key": "op_end_5",
+   "type": "int",
+   "expected": false
+  },
+  {
+   "key": "op_start_",
+   "type": "long",
+   "expected": true
+  },
+  {
+   "key": "unknown_key",
+   "type": "string",
+   "expected": true
+  },
+  {
+   "key": "unknown_key",
+   "type": "double",
+   "expected": true
+  },
+  {
+   "key": "unknown_key",
+   "type": "long",
+   "expected": true
+  },
+  {
+   "key": "unknown_key",
+   "type": "float",
+   "expected": false
+  },
+  {
+   "key": "unknown_key",
+   "type": "",
+   "expected": false
+  },
+  {
+   "key": "unknown_key",
+   "type": "list",
+   "expected": false
+  },
+  {
+   "key": "download_quality",
+   "type": "int",
+   "expected": true
+  },
+  {
+   "key": "auto_pip",
+   "type": "boolean",
+   "expected": true
+  },
+  {
+   "key": "auto_pip",
+   "type": "int",
+   "expected": false
+  }
+ ],
+ "write": [
+  {
+   "localEmpty": false,
+   "fileExists": false,
+   "folderAdopted": false,
+   "expected": true
+  },
+  {
+   "localEmpty": false,
+   "fileExists": false,
+   "folderAdopted": true,
+   "expected": true
+  },
+  {
+   "localEmpty": false,
+   "fileExists": true,
+   "folderAdopted": false,
+   "expected": false
+  },
+  {
+   "localEmpty": false,
+   "fileExists": true,
+   "folderAdopted": true,
+   "expected": true
+  },
+  {
+   "localEmpty": true,
+   "fileExists": false,
+   "folderAdopted": false,
+   "expected": true
+  },
+  {
+   "localEmpty": true,
+   "fileExists": false,
+   "folderAdopted": true,
+   "expected": true
+  },
+  {
+   "localEmpty": true,
+   "fileExists": true,
+   "folderAdopted": false,
+   "expected": false
+  },
+  {
+   "localEmpty": true,
+   "fileExists": true,
+   "folderAdopted": true,
+   "expected": false
+  }
+ ]
+}

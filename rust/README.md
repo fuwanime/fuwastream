@@ -24,6 +24,11 @@ Needs rustup (reads `rust-toolchain.toml`), `cargo install cargo-ndk --locked`, 
 - `cd rust && cargo test` runs the Rust tests; `cargo build --release -p fuwa-core` builds the host library. When
   `rust/target/release/libfuwa_core.so` exists, JVM unit tests load it (`jna.library.path`) and the host-library tests run; otherwise they are skipped.
 
+## Shared cases
+
+`fuwa-core/tests/meta_cases.json` and `tests/backup_cases/*.json` hold the expected values (derived from the Kotlin semantics). `cargo test` and the JVM
+tests (`MetaCasesTest`, `BackupCasesTest`) run the same files; `MetaParityTest` and `BackupParityTest` also run the Rust bridge and CI fails if they were skipped.
+
 ## Add a function
 
 1. Write it in `fuwa-core/src/` and mark it `#[uniffi::export]` (records: `#[derive(uniffi::Record)]`).

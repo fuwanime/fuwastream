@@ -1,0 +1,586 @@
+{
+ "_comment": "Merge rules evaluated by hand from BackupMerge.kt. newer/missing return indices into backup; profile.border is already checked against the known borders; quests.backup[].cap is the quest target.",
+ "newer": [
+  {
+   "local": [],
+   "backup": [
+    [
+     "a",
+     5
+    ],
+    [
+     "b",
+     6
+    ]
+   ],
+   "expected": [
+    0,
+    1
+   ]
+  },
+  {
+   "local": [
+    [
+     "a",
+     10
+    ]
+   ],
+   "backup": [
+    [
+     "a",
+     10
+    ],
+    [
+     "b",
+     1
+    ]
+   ],
+   "expected": [
+    1
+   ]
+  },
+  {
+   "local": [
+    [
+     "a",
+     10
+    ]
+   ],
+   "backup": [
+    [
+     "a",
+     11
+    ]
+   ],
+   "expected": [
+    0
+   ]
+  },
+  {
+   "local": [
+    [
+     "a",
+     10
+    ]
+   ],
+   "backup": [
+    [
+     "a",
+     9
+    ]
+   ],
+   "expected": []
+  },
+  {
+   "local": [
+    [
+     "a",
+     3
+    ]
+   ],
+   "backup": [
+    [
+     "a",
+     5
+    ],
+    [
+     "a",
+     5
+    ]
+   ],
+   "expected": [
+    0,
+    1
+   ]
+  },
+  {
+   "local": [
+    [
+     "a",
+     9
+    ],
+    [
+     "a",
+     2
+    ]
+   ],
+   "backup": [
+    [
+     "a",
+     5
+    ]
+   ],
+   "expected": [
+    0
+   ]
+  },
+  {
+   "local": [
+    [
+     "a",
+     -5
+    ]
+   ],
+   "backup": [
+    [
+     "a",
+     -4
+    ]
+   ],
+   "expected": [
+    0
+   ]
+  },
+  {
+   "local": [],
+   "backup": [],
+   "expected": []
+  },
+  {
+   "local": [
+    [
+     "x",
+     1
+    ]
+   ],
+   "backup": [],
+   "expected": []
+  },
+  {
+   "local": [
+    [
+     "a",
+     1
+    ],
+    [
+     "b",
+     2
+    ],
+    [
+     "c",
+     3
+    ]
+   ],
+   "backup": [
+    [
+     "c",
+     4
+    ],
+    [
+     "b",
+     2
+    ],
+    [
+     "d",
+     0
+    ],
+    [
+     "a",
+     0
+    ]
+   ],
+   "expected": [
+    0,
+    2
+   ]
+  }
+ ],
+ "missing": [
+  {
+   "local": [],
+   "backup": [],
+   "expected": []
+  },
+  {
+   "local": [
+    "a"
+   ],
+   "backup": [
+    "a",
+    "b",
+    "b"
+   ],
+   "expected": [
+    1,
+    2
+   ]
+  },
+  {
+   "local": [],
+   "backup": [
+    "a",
+    "b"
+   ],
+   "expected": [
+    0,
+    1
+   ]
+  },
+  {
+   "local": [
+    "a",
+    "b"
+   ],
+   "backup": [
+    "b",
+    "a"
+   ],
+   "expected": []
+  },
+  {
+   "local": [
+    "a"
+   ],
+   "backup": [
+    "A"
+   ],
+   "expected": [
+    0
+   ]
+  }
+ ],
+ "profile": [
+  {
+   "local": {
+    "name": "Pino",
+    "xp": 100,
+    "border": "ocean"
+   },
+   "backup": {
+    "name": "Other",
+    "xp": 250,
+    "border": "gold"
+   },
+   "expected": {
+    "name": "Pino",
+    "xp": 250,
+    "border": "ocean"
+   }
+  },
+  {
+   "local": {
+    "name": "Pino",
+    "xp": 100,
+    "border": "ocean"
+   },
+   "backup": {
+    "name": "x",
+    "xp": 40,
+    "border": null
+   },
+   "expected": {
+    "name": "Pino",
+    "xp": 100,
+    "border": "ocean"
+   }
+  },
+  {
+   "local": {
+    "name": "",
+    "xp": 0,
+    "border": null
+   },
+   "backup": {
+    "name": "Pino",
+    "xp": 5,
+    "border": "gold"
+   },
+   "expected": {
+    "name": "Pino",
+    "xp": 5,
+    "border": "gold"
+   }
+  },
+  {
+   "local": {
+    "name": "  ",
+    "xp": 0,
+    "border": null
+   },
+   "backup": {
+    "name": "Pino",
+    "xp": 5,
+    "border": null
+   },
+   "expected": {
+    "name": "Pino",
+    "xp": 5,
+    "border": null
+   }
+  },
+  {
+   "local": null,
+   "backup": {
+    "name": "n",
+    "xp": -50,
+    "border": null
+   },
+   "expected": {
+    "name": "n",
+    "xp": 0,
+    "border": null
+   }
+  },
+  {
+   "local": null,
+   "backup": null,
+   "expected": null
+  },
+  {
+   "local": {
+    "name": "X",
+    "xp": 3,
+    "border": null
+   },
+   "backup": null,
+   "expected": {
+    "name": "X",
+    "xp": 3,
+    "border": null
+   }
+  },
+  {
+   "local": {
+    "name": "a",
+    "xp": 5,
+    "border": null
+   },
+   "backup": {
+    "name": "b",
+    "xp": 1,
+    "border": "gold"
+   },
+   "expected": {
+    "name": "a",
+    "xp": 5,
+    "border": "gold"
+   }
+  },
+  {
+   "local": null,
+   "backup": {
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "xp": 99999999999,
+    "border": null
+   },
+   "expected": {
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "xp": 10000000,
+    "border": null
+   }
+  },
+  {
+   "local": {
+    "name": "",
+    "xp": 5,
+    "border": null
+   },
+   "backup": {
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "xp": 9223372036854775807,
+    "border": null
+   },
+   "expected": {
+    "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+    "xp": 10000000,
+    "border": null
+   }
+  },
+  {
+   "local": {
+    "name": "é",
+    "xp": 1,
+    "border": null
+   },
+   "backup": {
+    "name": "ü",
+    "xp": 1,
+    "border": null
+   },
+   "expected": {
+    "name": "é",
+    "xp": 1,
+    "border": null
+   }
+  }
+ ],
+ "quests": [
+  {
+   "local": [
+    {
+     "id": "q1",
+     "progress": 5,
+     "claimed": 1
+    },
+    {
+     "id": "q2",
+     "progress": 2,
+     "claimed": 0
+    }
+   ],
+   "backup": [
+    {
+     "id": "q1",
+     "progress": 3,
+     "claimed": 0,
+     "cap": 5
+    },
+    {
+     "id": "q2",
+     "progress": 4,
+     "claimed": 1,
+     "cap": 5
+    },
+    {
+     "id": "q3",
+     "progress": -1,
+     "claimed": 0,
+     "cap": 5
+    }
+   ],
+   "expected": [
+    {
+     "id": "q2",
+     "progress": 4,
+     "claimed": 1
+    },
+    {
+     "id": "q3",
+     "progress": 0,
+     "claimed": 0
+    }
+   ]
+  },
+  {
+   "local": [],
+   "backup": [
+    {
+     "id": "watch_episodes",
+     "progress": 2147483647,
+     "claimed": 0,
+     "cap": 5
+    },
+    {
+     "id": "mystery",
+     "progress": 2147483647,
+     "claimed": 0,
+     "cap": 1000000
+    }
+   ],
+   "expected": [
+    {
+     "id": "watch_episodes",
+     "progress": 5,
+     "claimed": 0
+    },
+    {
+     "id": "mystery",
+     "progress": 1000000,
+     "claimed": 0
+    }
+   ]
+  },
+  {
+   "local": [
+    {
+     "id": "q",
+     "progress": 9,
+     "claimed": 0
+    }
+   ],
+   "backup": [
+    {
+     "id": "q",
+     "progress": 3,
+     "claimed": 0,
+     "cap": 5
+    }
+   ],
+   "expected": []
+  },
+  {
+   "local": [
+    {
+     "id": "q",
+     "progress": 1,
+     "claimed": 0
+    }
+   ],
+   "backup": [
+    {
+     "id": "q",
+     "progress": 1,
+     "claimed": 1,
+     "cap": 5
+    }
+   ],
+   "expected": [
+    {
+     "id": "q",
+     "progress": 1,
+     "claimed": 1
+    }
+   ]
+  },
+  {
+   "local": [],
+   "backup": [
+    {
+     "id": "q",
+     "progress": 0,
+     "claimed": 2,
+     "cap": 3
+    }
+   ],
+   "expected": [
+    {
+     "id": "q",
+     "progress": 0,
+     "claimed": 0
+    }
+   ]
+  },
+  {
+   "local": [
+    {
+     "id": "q",
+     "progress": 2,
+     "claimed": 2
+    }
+   ],
+   "backup": [
+    {
+     "id": "q",
+     "progress": 2,
+     "claimed": 0,
+     "cap": 3
+    }
+   ],
+   "expected": [
+    {
+     "id": "q",
+     "progress": 2,
+     "claimed": 0
+    }
+   ]
+  },
+  {
+   "local": [
+    {
+     "id": "q",
+     "progress": 4,
+     "claimed": 1
+    }
+   ],
+   "backup": [
+    {
+     "id": "q",
+     "progress": 4,
+     "claimed": 1,
+     "cap": 5
+    }
+   ],
+   "expected": []
+  }
+ ]
+}
