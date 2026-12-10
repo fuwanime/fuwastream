@@ -65,6 +65,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bookmark
@@ -584,6 +585,8 @@ fun PlayerRoute(
             onToggleFullscreen = { setFullscreen(!fullscreen) },
             onOpenSettings = { showSettings = true },
             onEnterPip = { pip?.enter() },
+            // A closed nobar chat (the X in landscape) comes back from the top bar, not only from the nobar sheet.
+            onShowNobarChat = if (nobarInRoom && !showNobarChat) ({ showNobarChat = true }) else null,
             pipSupported = pip?.isSupported == true,
             onNext = onNext,
             onPrevious = onPrevious,
@@ -821,6 +824,7 @@ private fun VideoSurface(
     onToggleFullscreen: () -> Unit,
     onOpenSettings: () -> Unit,
     onEnterPip: () -> Unit,
+    onShowNobarChat: (() -> Unit)? = null,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     /** Watch-party guest: seeking, play/pause and skipping are the host's. */
@@ -1080,6 +1084,7 @@ private fun VideoSurface(
                 onToggleFullscreen = onToggleFullscreen,
                 onOpenSettings = onOpenSettings,
                 onEnterPip = onEnterPip,
+                onShowNobarChat = onShowNobarChat,
                 onNext = onNext,
                 onPrevious = onPrevious,
                 nobarLocked = nobarLocked,
@@ -1241,6 +1246,7 @@ private fun Controls(
     onToggleFullscreen: () -> Unit,
     onOpenSettings: () -> Unit,
     onEnterPip: () -> Unit,
+    onShowNobarChat: (() -> Unit)? = null,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     nobarLocked: Boolean,
@@ -1306,6 +1312,9 @@ private fun Controls(
                         Text(remainingText, color = Color.White, style = MaterialTheme.typography.labelMedium)
                     }
                 }
+            }
+            onShowNobarChat?.let { show ->
+                IconWithTooltip(stringResource(R.string.nobar_show_chat), Icons.AutoMirrored.Rounded.Chat, { show(); onInteract() }, tint = Color.White)
             }
             if (fullscreen) {
                 IconWithTooltip(stringResource(R.string.watch_lock_screen), Icons.Rounded.Lock, onLock, tint = Color.White)
