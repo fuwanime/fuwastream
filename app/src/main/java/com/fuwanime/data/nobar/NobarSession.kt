@@ -88,7 +88,10 @@ class NobarSession(
     }
 
     /** Joins an existing room; false when [code] is not a valid room code or the feature is off. */
-    suspend fun join(code: String): Boolean = open(RoomCode.normalize(code) ?: return false, create = false)
+    suspend fun join(code: String): Boolean {
+        val c = RoomCode.normalize(code) ?: return false
+        return open(c, create = false)
+    }
 
     private suspend fun open(code: String, create: Boolean): Boolean {
         val h = host() ?: return false
