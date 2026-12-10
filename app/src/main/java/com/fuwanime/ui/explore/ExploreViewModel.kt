@@ -12,9 +12,7 @@ import com.fuwanime.data.Anime
 import com.fuwanime.data.AnimeRepository
 import com.fuwanime.data.LibraryRepository
 import com.fuwanime.data.SortOrder
-import com.fuwanime.data.isMatureAnimeGenre
 import com.fuwanime.data.hasMatureGenre
-import com.fuwanime.data.remote.isKuramanimeId
 import com.fuwanime.data.remote.isRajadonghuaId
 import com.fuwanime.data.local.SettingsStore
 import com.fuwanime.data.manga.MangaRepository
@@ -34,7 +32,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -94,13 +91,7 @@ enum class SearchKind(@StringRes val label: Int) {
     val includesManga: Boolean get() = this != ANIME
 }
 
-/** Age facet; the initial value follows the hide-18+ setting. */
-enum class MaturityFilter(@StringRes val label: Int) {
-    ALL(R.string.browse_maturity_all),
-    ALL_AGES(R.string.browse_maturity_all_ages),
-    ADULT(R.string.browse_maturity_adult),
-}
-
+/** The 18+ switch is the only age control; no in-place age facet can override it. */
 data class ExploreFilters(
     val query: String = "",
     val kind: SearchKind = SearchKind.ANIME,
@@ -109,12 +100,10 @@ data class ExploreFilters(
     val status: StatusFilter = StatusFilter.ALL,
     val type: TypeFilter = TypeFilter.ALL,
     val sort: SortOrder = SortOrder.POPULAR,
-    val maturity: MaturityFilter = MaturityFilter.ALL_AGES,
 ) {
     val activeCount: Int get() = genres.size + listOfNotNull(
         status.takeIf { it != StatusFilter.ALL },
         type.takeIf { it != TypeFilter.ALL },
-        maturity.takeIf { it == MaturityFilter.ADULT },
     ).size
 }
 
@@ -149,10 +138,7 @@ class ExploreViewModel(
     val recentSearches: StateFlow<List<String>> =
         library.recentSearches.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val matureContent: StateFlow<Boolean> =
-        settingsStore.hideMature.map { !it }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-
-    /** Default-on 18+ filter; the age facet can still reveal explicit titles on demand. */
+    /** Default-on 18+ filter; it cannot be overridden from the browse UI. */
     val hideMature: StateFlow<Boolean> =
         settingsStore.hideMature.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
@@ -177,23 +163,10 @@ class ExploreViewModel(
                 .takeIf { it.isNotBlank() }
                 ?.let { name -> runCatching { SearchKind.valueOf(name) }.getOrNull() }
                 ?.let { kind -> _state.update { s -> s.copy(filters = s.filters.copy(kind = kind)) } }
-            settingsStore.hideMature.first().let { hidden ->
-                val facet = if (hidden) MaturityFilter.ALL_AGES else MaturityFilter.ALL
-                _state.update { s -> s.copy(filters = s.filters.copy(maturity = facet)) }
-            }
             reload()
         }
         viewModelScope.launch {
-            settingsStore.hideMature.distinctUntilChanged().drop(1).collect { hidden ->
-                // Keep an explicit adult ask; otherwise the facet follows the switch.
-                _state.update { s ->
-                    val facet = when {
-                        s.filters.maturity == MaturityFilter.ADULT -> MaturityFilter.ADULT
-                        hidden -> MaturityFilter.ALL_AGES
-                        else -> MaturityFilter.ALL
-                    }
-                    s.copy(filters = s.filters.copy(maturity = facet))
-                }
+            settingsStore.hideMature.distinctUntilChanged().drop(1).collect {
                 reload()
             }
         }
@@ -222,7 +195,6 @@ class ExploreViewModel(
     fun setStatus(status: StatusFilter) = updateFilters { it.copy(status = status) }
     fun setType(type: TypeFilter) = updateFilters { it.copy(type = type) }
     fun setSort(sort: SortOrder) = updateFilters { it.copy(sort = sort) }
-    fun setMaturity(maturity: MaturityFilter) = updateFilters { it.copy(maturity = maturity) }
 
     fun setKind(kind: SearchKind) {
         if (_state.value.filters.kind == kind) return
@@ -236,41 +208,24 @@ class ExploreViewModel(
             genres = emptySet(),
             status = StatusFilter.ALL,
             type = TypeFilter.ALL,
-            maturity = if (hideMature.value) MaturityFilter.ALL_AGES else MaturityFilter.ALL,
         )
     }
 
-    /** Applies the age facet: adult-only, all-ages, or everything except what the switch hides. */
-    private fun allowsMature(isMature: Boolean): Boolean {
-        val f = _state.value.filters
-        return when (f.maturity) {
-            MaturityFilter.ADULT -> isMature
-            MaturityFilter.ALL_AGES -> !isMature
-            MaturityFilter.ALL -> !hideMature.value || !isMature
-        }
-    }
+    /** The 18+ switch is authoritative: no UI facet can bring explicit titles back. */
+    private fun animeAllowed(anime: Anime): Boolean =
+        !hideMature.value || !anime.hasMatureGenre()
 
-    /** Facet check for a title from any anime source. Kuramanime cards carry no genres, so they pass. */
-    private fun animeAllowed(anime: Anime): Boolean {
-        val mature = anime.hasMatureGenre()
-        return when (_state.value.filters.maturity) {
-            MaturityFilter.ADULT -> mature || (isKuramanimeId(anime.id) && anime.genres.isEmpty())
-            MaturityFilter.ALL_AGES -> !mature
-            MaturityFilter.ALL -> !hideMature.value || !mature
-        }
-    }
-
-    /** includeMature for repository fetches: the adult facet needs the titles the setting would drop. */
-    private fun includeMature(): Boolean = _state.value.filters.maturity != MaturityFilter.ALL_AGES
+    /** Repository fetches respect the switch; there is no adult-only override anymore. */
+    private fun includeMature(): Boolean = !hideMature.value
 
     private fun updateFilters(change: (ExploreFilters) -> ExploreFilters) {
         val before = _state.value.filters
         val after = change(before)
         if (after == before) return
         _state.update { it.copy(filters = after) }
-        // Sort, query, type, genre and the adult facet affect the server query; status is filtered client-side.
+        // Sort, query, type and genre affect the server query; status is filtered client-side.
         if (after.sort != before.sort || after.query != before.query || after.type != before.type ||
-            after.genres != before.genres || after.maturity != before.maturity
+            after.genres != before.genres
         ) reload()
         else refilter(fillPage = true)
     }
@@ -348,7 +303,7 @@ class ExploreViewModel(
                 id.await() to en.await()
             }
             val merged = dedupeByTitle((local + english).distinctBy { it.id })
-                .filter { allowsMature(it.hasMatureTag()) }
+                .filter { !hideMature.value || !it.hasMatureTag() }
                 .take(60)
             _state.update { it.copy(mangaResults = merged, mangaLoading = false) }
         }
@@ -520,7 +475,7 @@ class ExploreViewModel(
                 matchesGenres(m, f.genres) &&
                 f.type.matchesManga(m) &&
                     (f.query.trim().length >= 2 || f.genres.isEmpty()) &&
-                    allowsMature(m.hasMatureTag())
+                    !hideMature.value || !m.hasMatureTag()
             }
         } else emptyList()
         _state.update { it.copy(results = merged, mangaResults = mangaShown) }

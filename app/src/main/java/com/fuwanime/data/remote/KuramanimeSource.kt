@@ -240,6 +240,8 @@ class KuramanimeSource(
             val statusRaw = cleanText(statusRe.find(body)?.groupValues?.get(1).orEmpty())
             val type = cleanText(typeRe.find(body)?.groupValues?.get(1).orEmpty())
             val rating = cleanText(ratingRe.find(body)?.groupValues?.get(1).orEmpty()).takeUnless { it == "?" }
+            // Kuramanime marks explicit cards with a droplet icon; cards carry no genre list.
+            val adult = Regex("""fa-droplet""", RegexOption.IGNORE_CASE).containsMatchIn(body)
             val status = when (statusRaw.lowercase(Locale.ROOT)) {
                 "sedang tayang", "ongoing" -> "Ongoing"
                 "selesai", "tamat", "completed" -> "Completed"
@@ -252,7 +254,7 @@ class KuramanimeSource(
                 cover = cover,
                 type = type,
                 status = status,
-                // rating stored nowhere in Anime model; views/favorites not on cards
+                genres = if (adult) listOf("Hentai") else emptyList(),
             )
         }
         return out.distinctBy { it.id }

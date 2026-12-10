@@ -57,6 +57,9 @@ class AnimeRepository(
 
     private val animeCache = ConcurrentHashMap<String, Anime>()
 
+    /** Shinigami/Animekompi schedule cards have no genres; cache whether their detail is explicit. */
+    private val animekompiAdult = ConcurrentHashMap<String, Boolean>()
+
     /** animeId -> (page -> episodes newest-first). Pages are fixed windows of 30 from the API. */
     private val episodePages = ConcurrentHashMap<String, MutableMap<Int, List<Episode>>>()
     private val episodeLock = Mutex()
@@ -402,7 +405,26 @@ class AnimeRepository(
 
     suspend fun animekompiSchedule(day: String): Result<List<Anime>> = io {
         val ak = animekompi?.takeIf { enabled("ak") } ?: return@io emptyList()
-        remember(visible(ak.schedule(day)))
+        val items = ak.schedule(day)
+        // Schedule payloads carry no genres; resolve details only while the 18+ filter is on.
+        val visibleItems = if (mature()) items else filterAnimekompiAdults(items)
+        remember(visibleItems)
+    }
+
+    private suspend fun filterAnimekompiAdults(items: List<Anime>): List<Anime> {
+        if (items.isEmpty()) return items
+        val flags = coroutineScope {
+            items.chunked(6).flatMap { chunk ->
+                chunk.map { anime -> async { anime.hasMatureGenre() || isAnimekompiAdult(anime.id) } }.awaitAll()
+            }
+        }
+        return items.filterIndexed { index, _ -> !flags[index] }
+    }
+
+    private suspend fun isAnimekompiAdult(id: String): Boolean {
+        animekompiAdult[id]?.let { return it }
+        val detail = runCatching { animekompi?.detail(id) }.getOrNull() ?: return false
+        return detail.hasMatureGenre().also { animekompiAdult[id] = it }
     }
 
     // --- Raja Donghua browse/search (donghua-only additive source) ---

@@ -256,7 +256,7 @@
     <string name="mine_qr_scan_failed">恢复失败：%1$s</string>
 
     <string name="mine_hide_mature">隐藏 18+ 内容</string>
-    <string name="mine_hide_mature_desc">成人动画和漫画不会出现在搜索中，除非将年龄筛选设为成人</string>
+    <string name="mine_hide_mature_desc">成人动画和漫画不会出现在搜索、探索和日程中</string>
     <string name="crash_title">应用意外停止</string>
     <string name="crash_body">最近一次崩溃报告仅保存在你的设备上，并已移除个人信息。是否分享由你决定，不会自动发送任何内容。</string>
     <string name="crash_share">分享报告</string>

@@ -35,10 +35,10 @@ data class Anime(
 }
 
 /** Explicit mature genres offered by the anime catalogs; broad demographics such as Seinen/Harem are not included. */
-val MATURE_ANIME_GENRES = listOf("Ecchi", "Erotica", "Hentai")
+val MATURE_ANIME_GENRES = listOf("Ecchi", "Erotica", "Hentai", "Hentong")
 
 private val MATURE_ANIME_GENRE_KEYS = setOf(
-    "ecchi", "erotica", "hentai", "adult", "mature", "smut",
+    "ecchi", "erotica", "hentai", "hentong", "adult", "mature", "smut",
     "sexual content", "explicit sexual content", "18+", "r18", "r 18", "rx",
     // Explicit sub-genres people search for by name.
     "ntr", "netorare", "netori", "doujinshi", "uncensored", "borderline h",

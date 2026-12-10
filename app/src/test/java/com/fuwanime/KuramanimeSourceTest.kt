@@ -89,6 +89,24 @@ class KuramanimeSourceTest {
         assertEquals("/anime/50/one-piece?page=3", server.takeRequest().path)
     }
 
+    @Test fun searchMarksDropletCardsAsMature() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(
+                """<a href="https://v20.kuramanime.ing/anime/5208/yukionna">""" +
+                    """<div class="product__sidebar__view__item set-bg" data-setbg="https://r2/cover.jpg">""" +
+                    """<div class="view">WEB-DL</div>""" +
+                    """<div class="view-v2"><ul><li><i class="fa-solid fa-droplet"></i></li></ul></div>""" +
+                    """<div class="d-none"><span>SELESAI</span></div>""" +
+                    """<h5 class="sidebar-title-h5">Yukionna</h5></div></a>""",
+            ),
+        )
+
+        val result = source.search("Yukionna")
+
+        assertEquals(1, result.size)
+        assertTrue(result.single().genres.contains("Hentai"))
+    }
+
     @Test fun detailDropsTrailingCommaFromGenres() = runBlocking {
         server.enqueue(
             MockResponse().setBody(

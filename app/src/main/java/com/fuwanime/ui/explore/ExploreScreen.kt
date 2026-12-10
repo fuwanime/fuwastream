@@ -101,7 +101,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fuwanime.data.SortOrder
-import com.fuwanime.data.MATURE_ANIME_GENRES
 import com.fuwanime.ui.components.ErrorState
 import com.fuwanime.ui.components.LocalNavBarPadding
 import com.fuwanime.ui.components.MessageState
@@ -127,9 +126,6 @@ private val GeneralAnimeGenres = listOf(
     "Shoujo", "Harem", "Horror", "Thriller", "Game", "Parody", "Demons",
 )
 
-fun availableAnimeGenres(matureContent: Boolean): List<String> =
-    if (matureContent) GeneralAnimeGenres + MATURE_ANIME_GENRES else GeneralAnimeGenres
-
 @Composable
 fun ExploreRoute(focusSearch: Boolean, onAnimeClick: OpenAnime, onMangaClick: OpenManga, onNovelClick: () -> Unit, mangaMode: Boolean = false, genre: String = "") {
     if (mangaMode) MangaCatalogueScreen(focusSearch, genre, onMangaClick, onNovelClick) else AnimeExploreRoute(focusSearch, onAnimeClick, onMangaClick)
@@ -142,15 +138,13 @@ private fun AnimeExploreRoute(focusSearch: Boolean, onAnimeClick: OpenAnime, onM
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val recent by vm.recentSearches.collectAsStateWithLifecycle()
-    val matureContent by vm.matureContent.collectAsStateWithLifecycle()
-    ExploreScreen(state, recent, matureContent, focusSearch, vm, onAnimeClick, onMangaClick)
+    ExploreScreen(state, recent, focusSearch, vm, onAnimeClick, onMangaClick)
 }
 
 @Composable
 private fun ExploreScreen(
     state: ExploreUiState,
     recent: List<String>,
-    matureContent: Boolean,
     focusSearch: Boolean,
     vm: ExploreViewModel,
     onAnimeClick: OpenAnime,
@@ -265,7 +259,7 @@ private fun ExploreScreen(
 
         if (!showRecent) {
             Spacer(Modifier.height(12.dp))
-            FilterBar(state.filters, matureContent, vm)
+            FilterBar(state.filters, vm)
             ResultsHeader(state.filters, vm, onRandom = state.results.takeIf { it.isNotEmpty() }?.let { r -> { pickRandom(r)?.let { onAnimeClick(it, "explore") } } })
         }
     }
@@ -316,10 +310,9 @@ private fun RecentSearches(items: List<String>, topPad: Dp, onPick: (String) -> 
 }
 
 @Composable
-private fun FilterBar(filters: ExploreFilters, matureContent: Boolean, vm: ExploreViewModel) {
-    // One row: the genre picker (a sheet), content types, then the age facet — instead of endless genre chips.
+private fun FilterBar(filters: ExploreFilters, vm: ExploreViewModel) {
+    // One row: the genre picker (a sheet) and content types — instead of endless genre chips.
     var genresOpen by remember { mutableStateOf(false) }
-    var maturityOpen by remember { mutableStateOf(false) }
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (filters.kind.includesAnime) item(key = "genre") { GenreChip(filters.genres.size) { genresOpen = true } }
         if (filters.kind.includesAnime) {
@@ -327,38 +320,10 @@ private fun FilterBar(filters: ExploreFilters, matureContent: Boolean, vm: Explo
                 TagChip(stringResource(t.label), onClick = { vm.setType(t) }, selected = t == filters.type)
             }
         }
-        item(key = "maturity") {
-            Box {
-                TagChip(
-                    stringResource(filters.maturity.label),
-                    onClick = { maturityOpen = true },
-                    selected = filters.maturity != MaturityFilter.ALL,
-                )
-                DropdownMenu(
-                    maturityOpen,
-                    onDismissRequest = { maturityOpen = false },
-                    shape = MaterialTheme.shapes.medium,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                ) {
-                    MenuLabel(stringResource(R.string.browse_maturity_menu))
-                    MaturityFilter.entries.forEach { m ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(m.label)) },
-                            onClick = { vm.setMaturity(m); maturityOpen = false },
-                            trailingIcon = { if (m == filters.maturity) Icon(Icons.Rounded.Check, null) },
-                            colors = MenuDefaults.itemColors(
-                                textColor = MaterialTheme.colorScheme.onSurface,
-                                trailingIconColor = MaterialTheme.colorScheme.primary,
-                            ),
-                        )
-                    }
-                }
-            }
-        }
     }
     if (genresOpen) {
         GenreSheet(
-            genres = availableAnimeGenres(matureContent).map { it to it },
+            genres = GeneralAnimeGenres.map { it to it },
             selected = filters.genres,
             onToggle = vm::toggleGenre,
             onClear = { filters.genres.forEach(vm::toggleGenre) },

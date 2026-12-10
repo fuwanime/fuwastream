@@ -262,7 +262,7 @@
     <string name="mine_qr_scan_failed">Restore failed: %1$s</string>
 
     <string name="mine_hide_mature">Hide 18+ content</string>
-    <string name="mine_hide_mature_desc">Adult anime and manga stay out of search until the age filter is set to Adult</string>
+    <string name="mine_hide_mature_desc">Adult anime and manga are hidden from search, Explore and Schedule</string>
     <string name="crash_title">The app stopped unexpectedly</string>
     <string name="crash_body">The last crash report is stored only on your device and had personal data removed. You decide whether to share it; nothing is sent automatically.</string>
     <string name="crash_share">Share report</string>

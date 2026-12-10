@@ -256,7 +256,7 @@
     <string name="mine_qr_scan_failed">Gagal memulihkan: %1$s</string>
 
     <string name="mine_hide_mature">Sembunyikan konten 18+</string>
-    <string name="mine_hide_mature_desc">Anime dan manga dewasa tidak muncul di pencarian sampai filter usia diubah ke Dewasa</string>
+    <string name="mine_hide_mature_desc">Anime dan manga dewasa tidak muncul di pencarian, Jelajah, maupun Jadwal</string>
     <string name="crash_title">Aplikasi berhenti tiba-tiba</string>
     <string name="crash_body">Laporan crash terakhir tersimpan hanya di perangkatmu dan sudah dibersihkan dari data pribadi. Kamu yang memutuskan membagikannya; tidak ada yang dikirim otomatis.</string>
     <string name="crash_share">Bagikan laporan</string>
