@@ -335,7 +335,7 @@
     <string name="nobar_send">Send</string>
     <string name="nobar_host_cd">Host</string>
     <string name="nobar_react_cd">Reaction %1$s</string>
-    <string name="nobar_switch_episode">Go to the host's episode</string>
+    <string name="nobar_switch_episode">Go to the host\'s episode</string>
     <string name="nobar_locked">Only the host controls playback</string>
     <string name="nobar_err_full">Room is full</string>
     <string name="nobar_err_notfound">Room not found</string>
