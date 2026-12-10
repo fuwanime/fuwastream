@@ -26,15 +26,15 @@ AutoName: FuwaStream
 RepoType: git
 Repo: https://github.com/fuwanime/fuwastream.git
 Builds:
-  - versionName: 3.6.0
-    versionCode: 43006000
-    commit: v3.6.0
+  - versionName: 3.6.1
+    versionCode: 43006001
+    commit: v3.6.1
     gradle: yes
     gradleprops:
       - skipRust=true
 UpdateCheckMode: Tags
 UpdateCheckTags: v\d+\.\d+
-CurrentVersion: 3.6.0
-CurrentVersionCode: 43006000
+CurrentVersion: 3.6.1
+CurrentVersionCode: 43006001
 AntiFeatures:
   - NonFreeNet

@@ -340,6 +340,6 @@
     <string name="nobar_close_chat">Tutup chat</string>
     <string name="nobar_waiting_host">Bergabung. Menunggu host memulai episode</string>
     <string name="nobar_room_code_cd">Kode ruangan %1$s</string>
-    <string name="whats_new_body_3_6">• Cadangan dan pemulihan data kini diperiksa oleh mesin inti Rust
-• Halaman Otakudesu dibaca oleh mesin inti Rust, lebih tahan error</string>
+    <string name="whats_new_body_3_6_1">• Sumber 1080p dari Otakudesu kini ditemukan untuk lebih banyak judul, termasuk Season 2 dan seterusnya
+• Chat nonton bareng yang ditutup bisa dibuka lagi dari tombol chat di atas video</string>
 </resources>
