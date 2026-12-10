@@ -349,7 +349,7 @@ class AnimeRepository(
      * Matching is exact after normalising case/punctuation, so it never silently plays a different show.
      */
     suspend fun alternateStream(title: String, episodeNumber: String): Result<EpisodeStream> = io {
-        val key = titleKey(title)
+        val key = matchKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
         if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
         // One branch per catalogue, run in parallel; Otakudesu has priority (1080p downloads), then kr over ak however fast ak answers (#135).
@@ -361,7 +361,7 @@ class AnimeRepository(
     /** Sources above [above]p for the same title and episode from every catalogue except the one whose id starts with [skipPrefix]. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     suspend fun higherSources(title: String, episodeNumber: String, skipPrefix: String?, above: Int): Result<List<StreamSource>> = io {
-        val key = titleKey(title)
+        val key = matchKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
         if (key.isBlank() || number.isBlank()) return@io emptyList()
         val branches = catalogueBranches(title, key, number).filter { it.first != skipPrefix }.map { it.second }
@@ -382,7 +382,7 @@ class AnimeRepository(
             episodes: suspend (String) -> List<Episode>,
             stream: suspend (String) -> EpisodeStream?,
         ): EpisodeStream? {
-            for (candidate in runCatching { search(title) }.getOrDefault(emptyList()).filter { titleKey(it.title) == key }) {
+            for (candidate in runCatching { search(searchQuery(title)) }.getOrDefault(emptyList()).filter { matchKey(it.title) == key }) {
                 val episode = runCatching { episodes(candidate.id) }.getOrDefault(emptyList())
                     .firstOrNull { episodeKey(it.number) == number } ?: continue
                 val s = runCatching { stream(episode.id) }.getOrNull()
@@ -400,8 +400,6 @@ class AnimeRepository(
     /** Referer/Origin base for Animekompi and the Referer base for Rajadonghua downloads, following any remote override. */
     val animekompiBase: String get() = animekompi?.currentBase ?: AnimekompiSource.BASE
     val rajadonghuaBase: String get() = rajadonghua?.currentBase ?: RajadonghuaSource.BASE
-
-    private fun titleKey(value: String): String = value.lowercase().filter { it.isLetterOrDigit() }
 
     private fun episodeKey(value: String): String = value.trim().substringBefore('.').trim()
 
@@ -521,7 +519,36 @@ class AnimeRepository(
     }
 }
 
-/** Cross-catalogue title key (stub). */
-internal fun matchKey(title: String): String = title.lowercase().filter { it.isLetterOrDigit() }
+private val ROMAN_SEASON = mapOf("ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6)
+private val SEASON_PATTERNS = listOf(
+    Regex("""\s+season\s+(\d+)$""", RegexOption.IGNORE_CASE),
+    Regex("""\s+(\d+)(?:st|nd|rd|th)\s+season$""", RegexOption.IGNORE_CASE),
+    Regex("""\s+s(\d+)$""", RegexOption.IGNORE_CASE),
+)
 
-internal fun searchQuery(title: String): String = title
+/** The title without site suffixes, split into its base name and season number (1 when none is written). */
+private fun splitSeason(title: String): Pair<String, Int> {
+    val t = title.replace("&#8211;", "-").trim()
+        .replace(Regex("""\s*\(episode[^)]*\)""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""\s+(subtitle indonesia|sub indo)$""", RegexOption.IGNORE_CASE), "")
+        .trim()
+    for (re in SEASON_PATTERNS) {
+        val m = re.find(t) ?: continue
+        return t.substring(0, m.range.first).trim() to (m.groupValues[1].toIntOrNull() ?: 1)
+    }
+    val last = t.substringAfterLast(' ')
+    ROMAN_SEASON[last.lowercase()]?.let { n -> if (' ' in t) return t.dropLast(last.length).trim() to n }
+    return t to 1
+}
+
+/**
+ * Key that matches one show across catalogues: Kuramanime writes "II" or "2nd Season" where Otakudesu writes
+ * "Season 2", and Otakudesu adds "(Episode 1 – 12) Subtitle Indonesia". Different seasons keep different keys.
+ */
+internal fun matchKey(title: String): String {
+    val (base, season) = splitSeason(title)
+    return base.lowercase().filter { it.isLetterOrDigit() } + if (season > 1) "s$season" else ""
+}
+
+/** What to type into another catalogue's search: the base name, since site search misses "II" or "2nd Season". */
+internal fun searchQuery(title: String): String = splitSeason(title).first
