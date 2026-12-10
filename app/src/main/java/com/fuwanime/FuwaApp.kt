@@ -14,7 +14,9 @@ import com.fuwanime.data.manga.MangaDns
 import com.fuwanime.data.manga.MangaSources
 import com.fuwanime.data.manga.SH_API_HOST
 import com.fuwanime.data.remote.RemoteSourcesStore
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import com.fuwanime.data.backup.BackupWorker
 import com.fuwanime.data.backup.WebDavSync
 import com.fuwanime.data.backup.WebDavStore
@@ -230,6 +232,15 @@ class AppContainer(private val app: Application) {
     /** Anime and novel hosts: the validated override as `https://host`, else the compiled base. */
     private fun remoteBase(id: String, compiled: String): () -> String = { remoteHost(id)()?.let { "https://$it" } ?: compiled }
     private fun remoteEnabled(id: String) = remoteSources.state.value.isEnabled(id, BuildConfig.VERSION_CODE.toLong())
+    /** Watch-party server host from the `nb` entry, or null while the entry is missing, disabled or has no host: the feature stays hidden. */
+    private fun nobarHost(): String? = remoteSources.state.value.let { if (it.isEnabled("nb", BuildConfig.VERSION_CODE.toLong())) it.host("nb") else null }
+    val nobarHostFlow: kotlinx.coroutines.flow.Flow<String?> by lazy { remoteSources.state.map { s -> if (s.isEnabled("nb", BuildConfig.VERSION_CODE.toLong())) s.host("nb") else null }.distinctUntilChanged() }
+    val nobarSession by lazy {
+        com.fuwanime.data.nobar.NobarSession(
+            http = metaHttpClient, host = ::nobarHost, deviceId = settingsStore::nobarDeviceId,
+            profile = { profileRepository.observe().first().let { it.name to it.equippedBorder } }, scope = appScope,
+        )
+    }
     private val shinigami by lazy { ShinigamiSource(ShinigamiApi.create(mangaHttpClient), remoteHost("sh")) }
     private val komiku by lazy { KomikuSource(mangaHttpClient, remoteHost("km")) }
     private val webtoon by lazy { WebtoonSource(mangaHttpClient) }
