@@ -110,6 +110,12 @@ fun List<StreamSource>.smartOrder(
     ),
 )
 
+/** The best of [extra] that beats every [current] source without passing the [preferred] height; null when none does. */
+fun upgradeTarget(current: List<StreamSource>, extra: List<StreamSource>, preferred: Int): StreamSource? {
+    val best = current.maxOfOrNull { it.height } ?: 0
+    return extra.filter { it.height in (best + 1)..preferred }.maxByOrNull { it.height }
+}
+
 /** Where the opening sits in an anime's episodes, as marked by the user. */
 data class OpMark(val startMs: Long, val endMs: Long) {
     val isValid: Boolean get() = endMs > startMs

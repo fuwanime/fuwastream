@@ -4,6 +4,7 @@ import com.fuwanime.data.SourceReliability
 import com.fuwanime.data.StreamSource
 import com.fuwanime.data.reliabilityKey
 import com.fuwanime.data.smartOrder
+import com.fuwanime.data.upgradeTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,5 +63,23 @@ class SmartSourceTest {
         assertEquals(0.5, SourceReliability(0, 0, 0).rate, 0.0)
         assertTrue(SourceReliability(0, 10, 0).rate > 0.0)
         assertTrue(SourceReliability(10, 0, 0).rate < 1.0)
+    }
+
+    @Test
+    fun upgradeTargetPicksHighestWithinPreferred() {
+        val current = listOf(source("a", 720), source("b", 480))
+        val extra = listOf(source("c", 480), source("d", 1080), source("e", 720))
+        assertEquals("d", upgradeTarget(current, extra, 1080)?.url)
+        assertEquals(null, upgradeTarget(current, extra, 720))
+        assertEquals(null, upgradeTarget(current, emptyList(), 1080))
+    }
+
+    @Test
+    fun otakudesuBranchComesBeforeKuramanimeAndAnimekompi() {
+        val src = java.io.File("src/main/java/com/fuwanime/data/AnimeRepository.kt").readText()
+        val od = src.indexOf("\"od:\" to")
+        val kr = src.indexOf("\"kr:\" to")
+        val ak = src.indexOf("\"ak:\" to")
+        assertTrue(od in 0 until kr && kr < ak)
     }
 }

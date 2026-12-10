@@ -187,4 +187,5 @@
     <string name="pin_airing_channel_name">Pinned airing</string>
     <string name="pin_airing_channel_desc">Countdown for the episode you pinned</string>
     <string name="pin_airing_unavailable">The airing time is unknown or already past</string>
+    <string name="watch_msg_quality_found">%1$s quality found</string>
 </resources>

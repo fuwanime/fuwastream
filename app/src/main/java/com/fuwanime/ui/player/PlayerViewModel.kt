@@ -20,6 +20,10 @@ import com.fuwanime.data.DownloadRepository
 import com.fuwanime.data.SourceReliability
 import com.fuwanime.data.reliabilityKey
 import com.fuwanime.data.smartOrder
+import com.fuwanime.data.upgradeTarget
+import com.fuwanime.data.remote.AK_PREFIX
+import com.fuwanime.data.remote.KR_PREFIX
+import com.fuwanime.data.remote.OD_PREFIX
 import com.fuwanime.data.AnimeRepository
 import com.fuwanime.data.Episode
 import com.fuwanime.data.EpisodeStream
@@ -202,11 +206,14 @@ class PlayerViewModel(
         }
     }
 
+    @Volatile private var lastPositionMs = 0L
+
     private var prefetched: PreResolved<EpisodeStream>? = null
     private var prefetchKey: String? = null
 
     /** Resolves the next episode's stream near the end so "next" starts without the serial lookup. Never touches state. */
     fun onProgressTick(positionMs: Long, durationMs: Long) {
+        lastPositionMs = positionMs
         val s = _state.value
         val next = s.next ?: return
         val now = System.currentTimeMillis()
@@ -277,7 +284,32 @@ class PlayerViewModel(
             }
             sourceStartedAt = System.currentTimeMillis()
             sourceSuccessRecordedFor = null
+            val currentMax = ranked.maxOf { it.height }
+            if (preferred > currentMax) launchUpgrade(merged, currentMax, preferred, stats)
             loadNeighbours(merged)
+        }
+    }
+
+    /** Looks for a sharper source on the other catalogues and moves playback to it unless the user already chose one. */
+    private fun CoroutineScope.launchUpgrade(episode: Episode, currentMax: Int, preferred: Int, stats: Map<String, SourceReliability>) {
+        launch {
+            val title = _state.value.anime?.title.orEmpty().ifBlank { repo.detailWithSeasons(animeId).getOrNull()?.anime?.title.orEmpty() }
+            val number = episode.number.ifBlank { _state.value.episode.number }
+            val skip = listOf(KR_PREFIX, AK_PREFIX, OD_PREFIX).firstOrNull { episode.id.startsWith(it) }
+            val extra = repo.higherSources(title, number, skip, currentMax).getOrNull().orEmpty()
+            if (extra.isEmpty() || _state.value.episode.id != episode.id) return@launch
+            _state.update { st ->
+                if (st.episode.id != episode.id) return@update st
+                val all = (st.sources + extra).distinctBy { it.url }.smartOrder(preferred, stats)
+                val pick = upgradeTarget(st.sources, extra, preferred)
+                if (pick == null || st.source != st.recommended) return@update st.copy(sources = all)
+                sourceStartedAt = System.currentTimeMillis()
+                sourceSuccessRecordedFor = null
+                st.copy(
+                    sources = all, source = pick, recommended = pick, startPositionMs = lastPositionMs,
+                    message = UiText(R.string.watch_msg_quality_found, listOf(pick.quality)),
+                )
+            }
         }
     }
 

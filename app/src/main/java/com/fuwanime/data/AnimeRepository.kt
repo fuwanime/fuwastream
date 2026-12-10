@@ -16,6 +16,10 @@ import com.fuwanime.data.remote.isOtakudesuId
 import com.fuwanime.data.remote.isRajadonghuaId
 import com.fuwanime.data.manga.Coalescer
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
@@ -348,7 +352,31 @@ class AnimeRepository(
         val key = titleKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
         if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
-        // One branch per catalogue, run in parallel; kr keeps priority over ak however fast ak answers (#135).
+        // One branch per catalogue, run in parallel; Otakudesu has priority (1080p downloads), then kr over ak however fast ak answers (#135).
+        val branches = catalogueBranches(title, key, number).map { it.second }
+        firstByPriority(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
+        throw IOException("No alternate source")
+    }
+
+    /** Sources above [above]p for the same title and episode from every catalogue except the one whose id starts with [skipPrefix]. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    suspend fun higherSources(title: String, episodeNumber: String, skipPrefix: String?, above: Int): Result<List<StreamSource>> = io {
+        val key = titleKey(title)
+        val number = episodeNumber.trim().substringBefore('.').trim()
+        if (key.isBlank() || number.isBlank()) return@io emptyList()
+        val branches = catalogueBranches(title, key, number).filter { it.first != skipPrefix }.map { it.second }
+        // Detached scope: a branch stuck in a blocking call ignores cancellation, so it must not hold the timeout.
+        val scope = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
+        val jobs = branches.map { b -> scope.async { runCatching { b() }.getOrNull() } }
+        try {
+            withTimeoutOrNull(ALTERNATE_TIMEOUT_MS) { jobs.awaitAll() }
+            jobs.filter { it.isCompleted && !it.isCancelled }.flatMap { it.getCompleted()?.sources.orEmpty() }
+                .filter { it.height > above }.distinctBy { it.url }
+        } finally { scope.cancel() }
+    }
+
+    /** One lookup per enabled catalogue as (episode id prefix, lookup), in priority order: Otakudesu, Kuramanime, Animekompi. */
+    private fun catalogueBranches(title: String, key: String, number: String): List<Pair<String, suspend () -> EpisodeStream?>> {
         suspend fun branch(
             search: suspend (String) -> List<Anime>,
             episodes: suspend (String) -> List<Episode>,
@@ -362,13 +390,11 @@ class AnimeRepository(
             }
             return null
         }
-        val branches = listOfNotNull<suspend () -> EpisodeStream?>(
-            kuramanime?.takeIf { enabled("kr") }?.let { kr -> { branch(kr::search, kr::episodes, kr::stream) } },
-            animekompi?.takeIf { enabled("ak") }?.let { ak -> { branch(ak::search, ak::episodes, ak::stream) } },
-            otakudesu?.takeIf { enabled("od") }?.let { od -> { branch(od::search, od::episodes, od::stream) } },
+        return listOfNotNull<Pair<String, suspend () -> EpisodeStream?>>(
+            otakudesu?.takeIf { enabled("od") }?.let { od -> "od:" to { branch(od::search, od::episodes, od::stream) } },
+            kuramanime?.takeIf { enabled("kr") }?.let { kr -> "kr:" to { branch(kr::search, kr::episodes, kr::stream) } },
+            animekompi?.takeIf { enabled("ak") }?.let { ak -> "ak:" to { branch(ak::search, ak::episodes, ak::stream) } },
         )
-        firstByPriority(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
-        throw IOException("No alternate source")
     }
 
     /** Referer/Origin base for Animekompi and the Referer base for Rajadonghua downloads, following any remote override. */
