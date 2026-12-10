@@ -237,6 +237,7 @@ class PlayerViewModel(
         }
         loadJob = viewModelScope.launch {
             val resumeAt = library.savedPosition(episode.id)
+            lastPositionMs = resumeAt // an upgrade that lands before the first tick resumes this episode, not the last one
             if (playOffline(episode, resumeAt)) return@launch
             val pre = prefetched?.takeIf { it.fresh(System.currentTimeMillis(), episode.id) }?.value
             prefetched = null
