@@ -281,7 +281,7 @@
     <string name="firstrun_next">Lanjut</string>
     <string name="firstrun_done">Selesai</string>
     <string name="whats_new_title">Yang baru di %1$s</string>
-    <string name="whats_new_body_3_2">• Kualitas Otomatis di Wi-Fi kini sampai 1080p kalau sumbernya punya\n• Pilihan 1080p untuk data seluler\n• Avatar profil dengan border di kanan atas, ketuk untuk ganti border\n• Border kini punya tingkat kelangkaan: Sakura, Ocean bergradasi, Gold berputar</string>
+    <string name="whats_new_body_3_3">• Sumber baru Otakudesu: katalog, cari, dan stream sampai 1080p (Pixeldrain)\n• Server Animekompi tambahan: Krakenfiles dan player Vidhide/StreamWish kini bisa diputar\n• Pemilihan server makin banyak pilihan, jadi lebih jarang mentok 720p</string>
     <string name="mine_whats_new">Yang baru</string>
     <string name="mine_whats_new_desc">Perubahan di versi ini</string>
     <string name="storage_title">Penyimpanan</string>

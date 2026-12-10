@@ -28,6 +28,13 @@ class VideoHostsTest {
         assertEquals("1080p", out.single().quality)
     }
 
+    // Real Filedon view pages only carry the app's route table (ziggy url) and a storage path; never emit those.
+    @Test fun filedonIgnoresNonVideoUrls() {
+        val html = """<div id="app" data-page="{&quot;props&quot;:{&quot;ziggy&quot;:{&quot;url&quot;:&quot;https:\/\/filedon.co&quot;},&quot;files&quot;:{&quot;path&quot;:&quot;uploads\/x.mp4&quot;}}}"></div>"""
+        assertEquals(null, VideoHosts.parseFiledon(html))
+        assertTrue(VideoHosts.resolve("https://filedon.co/view/abc", "FD", { html }).isEmpty())
+    }
+
     @Test fun krakenfilesSourceTagAndDataSrcUrl() {
         assertEquals("https://s1.kraken.test/a.mp4", VideoHosts.parseKrakenfiles("""<video><source src="//s1.kraken.test/a.mp4" type="video/mp4"></video>"""))
         assertEquals("https://s1.kraken.test/b.mp4", VideoHosts.parseKrakenfiles("""<div data-src-url="https://s1.kraken.test/b.mp4"></div>"""))

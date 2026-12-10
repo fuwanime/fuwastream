@@ -49,8 +49,8 @@ android {
     targetSdk = 37
     // F-Droid & CI pass VERSION_CODE/VERSION_NAME as env vars. Fallback to fixed
     // values when not set (deterministic, not epoch minutes).
-    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 43002000
-    versionName = System.getenv("VERSION_NAME") ?: "3.2.0"
+    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 43003000
+    versionName = System.getenv("VERSION_NAME") ?: "3.3.0"
     // Instrumented tests exercise the real Comix OCR/translation pipeline on an emulator.
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // Where the in-app updater looks for releases. Pinned to the official repo: a fork build or CI run must not
