@@ -146,6 +146,11 @@ class ExploreViewModel(
     private val raw = mutableListOf<Anime>()
     private val seen = HashSet<String>()
     private var nextPage = 0
+    private var legacyEnd = false
+
+    /** Next browse page and exhaustion per extra catalogue ("kr", "ak", "od"); the first pages come from the search* loaders. */
+    private val cataloguePage = mutableMapOf("kr" to 4, "ak" to 4, "od" to 2)
+    private val catalogueEnd = mutableSetOf<String>()
     private var loadJob: Job? = null
     private var debounceJob: Job? = null
     private var kuramanimeJob: Job? = null
@@ -244,6 +249,11 @@ class ExploreViewModel(
         raw.clear()
         seen.clear()
         nextPage = 0
+        legacyEnd = false
+        cataloguePage.putAll(mapOf("kr" to 4, "ak" to 4, "od" to 2))
+        catalogueEnd.clear()
+        // Keyword searches return one result list; only idle browsing has more catalogue pages.
+        if (f.query.trim().length >= 2 || f.type == TypeFilter.DONGHUA) catalogueEnd.addAll(listOf("kr", "ak", "od"))
         kuramanimeRaw = emptyList()
         animekompiRaw = emptyList()
         otakudesuRaw = emptyList()
@@ -337,7 +347,7 @@ class ExploreViewModel(
             } catch (e: Exception) {
                 Result.failure(e)
             }
-            kuramanimeRaw = result.getOrDefault(emptyList()).take(if (q.length >= 2) 50 else 60)
+            kuramanimeRaw = result.getOrDefault(emptyList()).let { if (q.length >= 2) it.take(50) else it }
             _state.update { it.copy(kuramanimeLoading = false) }
             refilter(fillPage = false)
         }
@@ -363,7 +373,7 @@ class ExploreViewModel(
             } catch (e: Exception) {
                 Result.failure(e)
             }
-            animekompiRaw = result.getOrDefault(emptyList()).take(if (q.length >= 2) 50 else 60)
+            animekompiRaw = result.getOrDefault(emptyList()).let { if (q.length >= 2) it.take(50) else it }
             _state.update { it.copy(animekompiLoading = false) }
             refilter(fillPage = false)
         }
@@ -389,7 +399,7 @@ class ExploreViewModel(
             } catch (e: Exception) {
                 Result.failure(e)
             }
-            otakudesuRaw = result.getOrDefault(emptyList()).take(if (q.length >= 2) 50 else 60)
+            otakudesuRaw = result.getOrDefault(emptyList()).let { if (q.length >= 2) it.take(50) else it }
             _state.update { it.copy(otakudesuLoading = false) }
             refilter(fillPage = false)
         }
@@ -408,22 +418,60 @@ class ExploreViewModel(
             // Genre/status filtering can be client-side, so keep fetching until enough new matches show up.
             repeat(MAX_PAGES_PER_BATCH) {
                 val f = _state.value.filters
-                val page = repo.explore(nextPage, f.sort, f.query, f.type.apiType, f.genres.sorted().firstOrNull(), includeMature = includeMature()).getOrElse { e ->
-                    _state.update { it.copy(loading = false, loadingMore = false, error = e.friendlyText()) }
-                    return@launch
+                var progressed = false
+                if (!legacyEnd) {
+                    val page = repo.explore(nextPage, f.sort, f.query, f.type.apiType, f.genres.sorted().firstOrNull(), includeMature = includeMature()).getOrElse { e ->
+                        _state.update { it.copy(loading = false, loadingMore = false, error = e.friendlyText()) }
+                        return@launch
+                    }
+                    nextPage++
+                    page.forEach { if (seen.add(it.id)) raw += it }
+                    if (page.size < AnimeApiService.EXPLORE_PAGE_SIZE) legacyEnd = true
+                    progressed = true
                 }
-                nextPage++
-                page.forEach { if (seen.add(it.id)) raw += it }
-                val end = page.size < AnimeApiService.EXPLORE_PAGE_SIZE
+                if (loadCataloguePages()) progressed = true
+                val end = exploreEnded(legacyEnd, listOf("kr", "ak", "od").map { it in catalogueEnd })
                 if (end) _state.update { it.copy(endReached = true) }
                 val matches = refilter(fillPage = false)
-                if (end || matches - startCount >= MIN_BATCH) {
+                if (end || !progressed || matches - startCount >= MIN_BATCH) {
                     _state.update { it.copy(loading = false, loadingMore = false) }
                     return@launch
                 }
             }
             _state.update { it.copy(loading = false, loadingMore = false) }
         }
+    }
+
+    /** Fetches the next page of every extra catalogue that still has one and finished its first load; true when any was asked. */
+    private suspend fun loadCataloguePages(): Boolean = coroutineScope {
+        val inc = includeMature()
+        fun idle(job: Job?) = job?.isActive != true
+        val krJob = if ("kr" !in catalogueEnd && idle(kuramanimeJob)) async {
+            nextCataloguePage("kr", kuramanimeRaw) { repo.kuramanimeBrowse("popular", it, inc).getOrNull() }.also { kuramanimeRaw = it }
+        } else null
+        val akJob = if ("ak" !in catalogueEnd && idle(animekompiJob)) async {
+            nextCataloguePage("ak", animekompiRaw) { repo.animekompiBrowse("popular", it, inc).getOrNull() }.also { animekompiRaw = it }
+        } else null
+        val odJob = if ("od" !in catalogueEnd && idle(otakudesuJob)) async {
+            nextCataloguePage("od", otakudesuRaw) { p ->
+                coroutineScope { listOf("ongoing", "complete").map { async { repo.otakudesuBrowse(it, p, inc).getOrNull() } }.awaitAll() }
+                    .let { pages -> if (pages.all { it == null }) null else pages.filterNotNull().flatten() }
+            }.also { otakudesuRaw = it }
+        } else null
+        listOfNotNull(krJob, akJob, odJob).awaitAll().isNotEmpty()
+    }
+
+    /** [current] plus the next page of a catalogue; a failed, empty or repeated page marks it exhausted. */
+    private suspend fun nextCataloguePage(key: String, current: List<Anime>, fetch: suspend (Int) -> List<Anime>?): List<Anime> {
+        val page = cataloguePage.getValue(key)
+        val items = fetch(page)
+        cataloguePage[key] = page + 1
+        val known = current.mapTo(HashSet()) { it.id }
+        if (items == null || pageExhausted(items, known)) {
+            catalogueEnd += key
+            return current
+        }
+        return current + items.filter { it.id !in known }
     }
 
     /** Donghua has its own pager: browse pages when idle, one search batch when a keyword is typed. */
