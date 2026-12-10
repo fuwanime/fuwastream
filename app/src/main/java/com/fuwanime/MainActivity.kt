@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
     /** Where a notification, shortcut or widget tap wants to land; consumed once by the nav host. */
     private val pendingTarget = mutableStateOf<LaunchTarget?>(null)
 
-    private fun Intent.launchTarget() = parseLaunchTarget(
+    private fun Intent.launchTarget() = parseNobarLink(dataString)?.let { LaunchTarget.Nobar(it) } ?: parseLaunchTarget(
         getStringExtra(EXTRA_OPEN_ANIME_ID), getStringExtra(EXTRA_OPEN_TAB), getStringExtra(EXTRA_RESUME_EPISODE_ID),
         getStringExtra(EXTRA_OPEN_MANGA_ID),
         getStringExtra(EXTRA_OPEN_EPISODE_ID), getStringExtra(EXTRA_OPEN_EPISODE_NUMBER), getStringExtra(EXTRA_OPEN_CHAPTER_ID),

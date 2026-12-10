@@ -91,7 +91,7 @@ class PlayerViewModel(
     private val profile: ProfileRepository? = null,
 ) : ViewModel() {
 
-    private val animeId: String = checkNotNull(saved["animeId"])
+    val animeId: String = checkNotNull(saved["animeId"])
 
     private val _state = MutableStateFlow(
         PlayerUiState(

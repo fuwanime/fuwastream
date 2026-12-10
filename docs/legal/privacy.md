@@ -62,6 +62,8 @@ User-Agent, Referer, dan judul atau kata kunci yang kamu cari).
 
 **Sinkronisasi WebDAV bersifat opsional dan nonaktif secara bawaan.** Jika kamu mengisi alamat server WebDAV sendiri (wajib https), aplikasi mengirim dan mengambil file cadangan (favorit, riwayat tonton, progres) ke server itu dengan nama pengguna dan kata sandi yang kamu isi. Server tersebut milikmu, bukan milik kami, dan file-nya tidak dienkripsi di sisi aplikasi. Kredensial disimpan di file privat yang tidak ikut cadangan dan dihapus oleh "Hapus semua data" (file di server tidak ikut terhapus). Penghapusan item tidak ikut tersinkron.
 
+**Nonton bareng bersifat opsional dan hanya muncul jika pengembang mengaktifkan servernya.** Saat kamu membuat atau bergabung ke ruangan, aplikasi terhubung ke server relai milik pengembang dan mengirim kode ruangan, nama profil (maks. 16 karakter), id bingkai, id acak perangkat ini, posisi dan status putar, serta pesan chat dan reaksi yang kamu kirim. Chat bersifat sementara: pesan hanya diteruskan ke anggota ruangan, tidak disimpan di perangkat maupun di basis data, dan hanya 50 pesan terakhir yang ditahan di memori server selama ruangan masih ada. Video tidak lewat server ini. Keluar dari ruangan memutus koneksi.
+
 **Terjemahan manga memakai layanan cloud, bukan di perangkat.** Saat pengguna menerjemahkan chapter,
 gambar halaman manga diunggah ke server MangaTranslate dan hasilnya diunduh kembali. Agar bisa memakai
 layanan itu, aplikasi membuat akun MangaTranslate sendiri secara otomatis dengan kotak masuk email

@@ -116,9 +116,19 @@ class NobarSession(
         _isHost.value = false; _everyone.value = false; _me.value = null; seq.set(0)
     }
 
+    /** Also stored as the current state (authored by this device), so the sync loop never chases an older state the server did not echo back. */
     fun sendState(playing: Boolean, posMs: Long, episodeId: String, animeId: String) {
-        client.send(ClientMsg.State(playing, posMs, episodeId, animeId, seq.incrementAndGet()))
+        val n = seq.incrementAndGet()
+        if (client.send(ClientMsg.State(playing, posMs, episodeId, animeId, n))) _state.value = RoomState(playing, posMs, episodeId, animeId, n, _me.value, serverNow())
     }
+
+    @Volatile private var holdUntil = 0L
+
+    /** Called before the player route is replaced by another episode's route, so that exit does not count as leaving the room. */
+    fun holdOnExit() { holdUntil = now() + 3_000 }
+
+    /** Leave when the player closes, unless [holdOnExit] announced a hand-over to the next player route. */
+    fun leaveOnExit() { if (now() >= holdUntil) leave() }
 
     /** False when the text is blank, too long or over the local rate limit (5 per 10 s). Longer text is rejected, not cut. */
     fun chat(text: String): Boolean {

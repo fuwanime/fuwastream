@@ -68,6 +68,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Check
@@ -239,7 +240,7 @@ private fun StreamSource.isLocal() = url.startsWith("file:")
 private fun StreamSource.label(): String = if (isLocal()) stringResource(R.string.watch_quality_offline, quality) else quality
 
 /** Snapshot of ExoPlayer state, polled for the Compose controls. */
-private class PlaybackState {
+internal class PlaybackState {
     var isPlaying by mutableStateOf(false)
     var buffering by mutableStateOf(true)
     var ended by mutableStateOf(false)
@@ -261,7 +262,7 @@ private class PlaybackState {
     var firstFrame by mutableStateOf(false)
 }
 
-private fun ExoPlayer.seekSafely(positionMs: Long, playback: PlaybackState) {
+internal fun ExoPlayer.seekSafely(positionMs: Long, playback: PlaybackState) {
     val target = positionMs.coerceAtLeast(0).let { t -> if (duration > 0) t.coerceAtMost(duration - 1_000) else t }
     if (isCurrentMediaItemSeekable) {
         playback.pendingSeek = null
@@ -273,7 +274,7 @@ private fun ExoPlayer.seekSafely(positionMs: Long, playback: PlaybackState) {
 }
 
 /** Position the user expects to be at, counting a seek that is still waiting for the index. */
-private fun ExoPlayer.effectivePosition(playback: PlaybackState): Long = playback.pendingSeek ?: currentPosition
+internal fun ExoPlayer.effectivePosition(playback: PlaybackState): Long = playback.pendingSeek ?: currentPosition
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -283,6 +284,8 @@ fun PlayerRoute(
     onBack: () -> Unit,
     /** Opens another anime's Detail (the next season at the end of this one). */
     onOpenAnime: (Anime) -> Unit = {},
+    /** Replaces this player with another episode's (watch party: "Pindah ke episode host"). */
+    onOpenEpisode: (animeId: String, episodeId: String) -> Unit = { _, _ -> },
 ) {
     val gate = rememberDownloadGate()
     val appContext = LocalContext.current.applicationContext
@@ -336,6 +339,19 @@ fun PlayerRoute(
     // The nav-arg thumbnail, which is what flew in; the stream may report a different URL for the same image.
     val initialThumbnail = remember { state.episode.thumbnail }
     val playback = remember { PlaybackState() }
+    // --- Watch party (nobar) -----------------------------------------------------------------
+    val container = remember(context) { (context.applicationContext as FuwaApp).container }
+    val nobar = container.nobarSession
+    val nobarHost by container.nobarHostFlow.collectAsStateWithLifecycle(null)
+    val nobarCode by nobar.code.collectAsStateWithLifecycle()
+    val nobarIsHost by nobar.isHost.collectAsStateWithLifecycle()
+    val nobarEveryone by nobar.everyoneCanControl.collectAsStateWithLifecycle()
+    val nobarInRoom = nobarCode != null
+    /** A guest cannot play, pause, seek or change episode unless the host allows everyone. */
+    val nobarLocked = nobarInRoom && !nobarIsHost && !nobarEveryone
+    var showNobarSheet by remember { mutableStateOf(false) }
+    var showNobarChat by rememberSaveable { mutableStateOf(true) }
+    val nobarEcho = remember { com.fuwanime.data.nobar.EchoGuard() }
     val openBookmarkDialog: () -> Unit = {
         bookmarkDialogAt = player.effectivePosition(playback)
         if (bookmarkHintVisible) {
@@ -348,10 +364,21 @@ fun PlayerRoute(
         vm.dismissBookmarkHint()
     }
     val seekToBookmark: (Long) -> Unit = { pos ->
-        player.seekSafely(pos, playback)
-        player.play()
+        if (!nobarLocked) {
+            player.seekSafely(pos, playback)
+            player.play()
+        }
     }
     var speed by remember { mutableFloatStateOf(1f) }
+    NobarPlayerSync(nobar, player, playback, state.episode.id, vm.animeId, !state.loading && state.source != null, speed, nobarEcho)
+    DisposableEffect(nobar) { onDispose { nobar.leaveOnExit() } }
+    val openHostEpisode: (String, String) -> Unit = { a, e ->
+        nobar.holdOnExit()
+        onOpenEpisode(a, e)
+    }
+    val onNext: () -> Unit = { if (!nobarLocked) vm.playNext() }
+    val onPrevious: () -> Unit = { if (!nobarLocked) vm.playPrevious() }
+    val onPlayEpisode: (Episode) -> Unit = { if (!nobarLocked) vm.play(it) }
     var sleep by remember { mutableStateOf(SleepOption.OFF) }
     var sleepAtMs by remember { mutableStateOf<Long?>(null) }
     /** Set when a timed sleep fired; blocks autoplay until the user presses play again. */
@@ -558,8 +585,9 @@ fun PlayerRoute(
             onOpenSettings = { showSettings = true },
             onEnterPip = { pip?.enter() },
             pipSupported = pip?.isSupported == true,
-            onNext = vm::playNext,
-            onPrevious = vm::playPrevious,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            nobarLocked = nobarLocked,
             onOpenAnime = onOpenAnime,
             onBookmark = openBookmarkDialog,
             bookmarkHint = bookmarkHintVisible,
@@ -582,42 +610,65 @@ fun PlayerRoute(
         // Two-pane on landscape tablets at expanded width: video left, episode/info panel right.
         val twoPane = useTwoPanePlayer(windowWidthDp, windowHeightDp) && !fullscreen && !inPip
         when {
-            fullscreen || inPip -> videoArea(Modifier.fillMaxSize().background(Color.Black))
+            fullscreen || inPip -> Box(Modifier.fillMaxSize()) {
+                videoArea(Modifier.fillMaxSize().background(Color.Black))
+                if (nobarInRoom && showNobarChat && !inPip) {
+                    NobarPanel(
+                        nobar, onClose = { showNobarChat = false },
+                        modifier = Modifier.align(Alignment.CenterEnd).width(320.dp).fillMaxHeight(),
+                        container = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    )
+                }
+            }
             twoPane -> Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Box(Modifier.weight(1.6f).fillMaxHeight().background(Color.Black).statusBarsPadding()) {
                     videoArea(Modifier.fillMaxSize())
                 }
-                EpisodeInfo(
-                    state = state,
-                    download = download,
-                    onSelectSource = { vm.selectSource(it, player.currentPosition) },
-                    onPlay = vm::play,
-                    onNext = vm::playNext,
-                    onPrevious = vm::playPrevious,
-                    onDownload = { source -> gate { vm.downloadCurrent(source) } },
-                    onDeleteDownload = vm::deleteDownload,
-                    bookmarks = bookmarks,
-                    onSeekBookmark = seekToBookmark,
-                    onDeleteBookmark = vm::deleteBookmark,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f)) {
+                    if (nobarInRoom && showNobarChat) NobarPanel(nobar, onClose = { showNobarChat = false }, modifier = Modifier.fillMaxWidth().height(280.dp))
+                    EpisodeInfo(
+                        state = state,
+                        download = download,
+                        onSelectSource = { vm.selectSource(it, player.currentPosition) },
+                        onPlay = onPlayEpisode,
+                        onNext = onNext,
+                        onPrevious = onPrevious,
+                        onDownload = { source -> gate { vm.downloadCurrent(source) } },
+                        onDeleteDownload = vm::deleteDownload,
+                        bookmarks = bookmarks,
+                        onSeekBookmark = seekToBookmark,
+                        onDeleteBookmark = vm::deleteBookmark,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             else -> Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 Box(Modifier.background(Color.Black).statusBarsPadding()) {
                     videoArea(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
                 }
+                if (nobarInRoom && showNobarChat) NobarPanel(nobar, onClose = { showNobarChat = false }, modifier = Modifier.fillMaxWidth().height(260.dp))
                 EpisodeInfo(
                     state = state,
                     download = download,
                     onSelectSource = { vm.selectSource(it, player.currentPosition) },
-                    onPlay = vm::play,
-                    onNext = vm::playNext,
-                    onPrevious = vm::playPrevious,
+                    onPlay = onPlayEpisode,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
                     onDownload = { source -> gate { vm.downloadCurrent(source) } },
                     onDeleteDownload = vm::deleteDownload,
                     bookmarks = bookmarks,
                     onSeekBookmark = seekToBookmark,
                     onDeleteBookmark = vm::deleteBookmark,
+                )
+            }
+        }
+        if (nobarInRoom && !inPip) {
+            NobarReactionBurst(nobar, Modifier.align(Alignment.Center))
+            NobarEpisodeButton(nobar, state.episode.id, openHostEpisode, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+            if (nobarLocked) {
+                Text(
+                    stringResource(R.string.nobar_locked), style = MaterialTheme.typography.labelSmall, color = Color.White,
+                    modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 2.dp),
                 )
             }
         }
@@ -637,6 +688,10 @@ fun PlayerRoute(
     }
     val externalScope = rememberCoroutineScope()
 
+    if (showNobarSheet) {
+        NobarSheet(nobar, showNobarChat, { showNobarChat = it }, { showNobarSheet = false }) { msg -> externalScope.launch { snackbar.showSnackbar(msg) } }
+    }
+
     if (showSettings) {
         val streamSource = state.source?.takeUnless { it.isLocal() }
         PlayerSettingsSheet(
@@ -654,6 +709,7 @@ fun PlayerRoute(
                     }
                 }
             },
+            onNobar = if (nobarHost != null || nobarInRoom) ({ showSettings = false; showNobarSheet = true }) else null,
             sources = state.sources,
             current = state.source,
             recommended = state.recommended,
@@ -670,7 +726,7 @@ fun PlayerRoute(
             },
             onSpeed = {
                 speed = it
-                player.setPlaybackSpeed(it)
+                if (!nobarInRoom) player.setPlaybackSpeed(it)
             },
             onResize = vm::setVideoResize,
             onMarkOpStart = {
@@ -767,6 +823,8 @@ private fun VideoSurface(
     onEnterPip: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    /** Watch-party guest: seeking, play/pause and skipping are the host's. */
+    nobarLocked: Boolean,
     onOpenAnime: (Anime) -> Unit,
     onBookmark: () -> Unit,
     /** One-line first-time hint next to the bookmark button; false once dismissed. */
@@ -923,6 +981,7 @@ private fun VideoSurface(
                             if (controlsVisible) scheduleHide()
                         },
                         onDoubleTap = { offset ->
+                            if (nobarLocked) return@detectTapGestures
                             val forward = offset.x > size.width / 2
                             player.seekSafely(player.effectivePosition(playback) + if (forward) seekStepMs else -seekStepMs, playback)
                             val prev = seekFeedback
@@ -1023,6 +1082,7 @@ private fun VideoSurface(
                 onEnterPip = onEnterPip,
                 onNext = onNext,
                 onPrevious = onPrevious,
+                nobarLocked = nobarLocked,
                 onBookmark = onBookmark,
                 onInteract = ::scheduleHide,
                 speedLabel = speedLabel(speed),
@@ -1056,7 +1116,7 @@ private fun VideoSurface(
             }
         }
 
-        val skip = if (!state.loading && playback.error == null && !playback.ended) {
+        val skip = if (!nobarLocked && !state.loading && playback.error == null && !playback.ended) {
             skipActionAt(playback.position, playback.duration, opMark, jumpAhead = settings.jumpAheadButton, segments = segments)
         } else null
         val autoTarget = (skip as? SkipAction.SkipOp)?.targetMs ?: (skip as? SkipSegmentAction)?.takeIf { it.kind == SegmentKind.OP }?.targetMs
@@ -1183,6 +1243,7 @@ private fun Controls(
     onEnterPip: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
+    nobarLocked: Boolean,
     onBookmark: () -> Unit,
     onInteract: () -> Unit,
     speedLabel: String,
@@ -1262,12 +1323,12 @@ private fun Controls(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 36.dp else 20.dp),
         ) {
-            TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.watch_prev_episode), enabled = state.previous != null, onClick = { onPrevious(); onInteract() })
-            TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), onClick = { player.seekSafely(player.effectivePosition(playback) - 10_000L, playback); onInteract() })
+            TransportButton(Icons.Rounded.SkipPrevious, stringResource(R.string.watch_prev_episode), enabled = state.previous != null && !nobarLocked, onClick = { onPrevious(); onInteract() })
+            TransportButton(Icons.Rounded.FastRewind, stringResource(R.string.watch_rewind_10), enabled = !nobarLocked, onClick = { player.seekSafely(player.effectivePosition(playback) - 10_000L, playback); onInteract() })
             Surface(
                 shape = CircleShape,
                 color = Color.Black.copy(alpha = PILL_SCRIM),
-                modifier = Modifier.size(72.dp).clip(CircleShape).clickable {
+                modifier = Modifier.size(72.dp).clip(CircleShape).clickable(enabled = !nobarLocked) {
                     if (player.isPlaying) player.pause() else {
                         if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
                         player.play()
@@ -1284,8 +1345,8 @@ private fun Controls(
                     )
                 }
             }
-            TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), onClick = { player.seekSafely(player.effectivePosition(playback) + 10_000L, playback); onInteract() })
-            TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.watch_next_episode), enabled = state.next != null, onClick = { onNext(); onInteract() })
+            TransportButton(Icons.Rounded.FastForward, stringResource(R.string.watch_forward_10), enabled = !nobarLocked, onClick = { player.seekSafely(player.effectivePosition(playback) + 10_000L, playback); onInteract() })
+            TransportButton(Icons.Rounded.SkipNext, stringResource(R.string.watch_next_episode), enabled = state.next != null && !nobarLocked, onClick = { onNext(); onInteract() })
         }
 
         // Bottom: time + seek bar
@@ -1346,6 +1407,7 @@ private fun Controls(
                         scrubbing?.let { player.seekSafely((it * duration).toLong(), playback) }
                         scrubbing = null
                     },
+                    enabled = !nobarLocked,
                     colors = SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.primary,
                         activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -1700,9 +1762,21 @@ private fun PlayerSettingsSheet(
     onDeleteBookmark: (Long) -> Unit,
     /** Null for a downloaded episode: its file can't be handed to another app. */
     onOpenExternal: (() -> Unit)?,
+    /** Null while the watch-party server is not configured and no room is open. */
+    onNobar: (() -> Unit)?,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            if (onNobar != null) {
+                item {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.nobar_title)) },
+                        leadingContent = { Icon(Icons.Rounded.Groups, null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable(onClick = onNobar),
+                    )
+                }
+            }
             if (onOpenExternal != null) {
                 item {
                     ListItem(

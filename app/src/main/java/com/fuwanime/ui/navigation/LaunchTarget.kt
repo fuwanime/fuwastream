@@ -14,6 +14,13 @@ sealed interface LaunchTarget {
     data class Resume(val episodeId: String) : LaunchTarget
     data class Episode(val animeId: String, val episodeId: String, val number: String) : LaunchTarget
     data class MangaChapter(val mangaId: String, val chapterId: String) : LaunchTarget
+    data class Nobar(val code: String) : LaunchTarget
+}
+
+/** The room code of a `fuwastream://nobar/CODE` link, or null for any other or malformed link. */
+fun parseNobarLink(uri: String?): String? {
+    val rest = uri?.removePrefix("fuwastream://nobar/")?.takeIf { it != uri } ?: return null
+    return com.fuwanime.data.nobar.RoomCode.normalize(rest.trimEnd('/'))
 }
 
 const val TAB_EXPLORE_SEARCH = "explore_search"
