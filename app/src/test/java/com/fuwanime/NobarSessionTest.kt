@@ -58,7 +58,7 @@ class NobarSessionTest {
         session = NobarSession(OkHttpClient(), { "${server.hostName}:${server.port}" }, { "d1" }, { "Pino" to "gold" }, scope, secure = false)
     }
 
-    @After fun tearDown() { session.leave(); scope.cancel(); server.shutdown() }
+    @After fun tearDown() { session.leave(); scope.cancel(); runCatching { server.shutdown() } }
 
     private fun enqueueCreate(code: String = "ABC234") = server.enqueue(MockResponse().setBody("""{"code":"$code"}"""))
     private fun <T> wait(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }

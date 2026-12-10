@@ -69,6 +69,7 @@ class NobarClient(
                         else -> _messages.tryEmit(m)
                     }
                 }
+                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(code, null) } // answer the server's close so onClosed fires and we reconnect
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { ended.complete(Unit) }
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { ended.complete(Unit) }
             })
