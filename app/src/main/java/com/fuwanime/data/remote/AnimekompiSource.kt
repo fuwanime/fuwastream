@@ -4,6 +4,7 @@ import com.fuwanime.data.Anime
 import com.fuwanime.data.Episode
 import com.fuwanime.data.EpisodeStream
 import com.fuwanime.data.StreamSource
+import com.fuwanime.data.remote.hosts.VideoHosts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -216,7 +217,7 @@ class AnimekompiSource(
 
         // The native player only opens direct files (mp4/m3u8/webm). The API now hands out
         // embed pages for most servers, so the playable ones are resolved here on the fly:
-        // PixeDrain links are rewritten to its direct API URL and Blogger pages are scraped
+        // Pixeldrain/Filedon/Krakenfiles go through VideoHosts and Blogger pages are scraped
         // for their googlevideo mp4 formats. Everything else (vidhide, abyssplayer, mp4upload)
         // needs JS to reveal the stream and is dropped instead of failing in ExoPlayer.
         val sources = ArrayList<StreamSource>()
@@ -234,13 +235,9 @@ class AnimekompiSource(
                     quality = qualityLabel(s.firstStr("quality", "resolution", "height"), label, url),
                     server = "AK $label",
                 )
-                // PixeDrain serves the file directly at /api/file/<id>, whatever kind claims.
-                isPixeldrain(url) -> sources += StreamSource(
-                    url = pixeldrainDirect(url),
-                    quality = qualityLabel(s.firstStr("quality", "resolution", "height"), label, url),
-                    server = "AK $label",
-                )
                 isBloggerVideo(url) -> sources += resolveBlogger(url, label)
+                // Pixeldrain, Filedon, Krakenfiles: resolved without JS by the shared host resolvers.
+                else -> sources += VideoHosts.resolve(url, "AK $label", ::fetchText)
             }
         }
         val ordered = sources.sortedByDescending { it.height }
@@ -304,14 +301,6 @@ class AnimekompiSource(
     }
 
     // --- Embed resolvers ---
-
-    private fun isPixeldrain(url: String): Boolean = "pixeldrain.com" in url
-
-    /** https://pixeldrain.com/u/<id> (page) → https://pixeldrain.com/api/file/<id> (direct mp4). */
-    private fun pixeldrainDirect(url: String): String {
-        val id = Regex("""pixeldrain\.com/(?:u|api/file)/([A-Za-z0-9]+)""").find(url)?.groupValues?.get(1)
-        return id?.let { "https://pixeldrain.com/api/file/$it" } ?: url
-    }
 
     private fun isBloggerVideo(url: String): Boolean =
         url.startsWith("https://www.blogger.com/video.g?token=")
