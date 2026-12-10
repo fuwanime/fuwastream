@@ -7,10 +7,12 @@ import com.fuwanime.util.UiTextException
 import androidx.annotation.StringRes
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.AnimekompiSource
+import com.fuwanime.data.remote.OtakudesuSource
 import com.fuwanime.data.remote.KuramanimeSource
 import com.fuwanime.data.remote.RajadonghuaSource
 import com.fuwanime.data.remote.isAnimekompiId
 import com.fuwanime.data.remote.isKuramanimeId
+import com.fuwanime.data.remote.isOtakudesuId
 import com.fuwanime.data.remote.isRajadonghuaId
 import com.fuwanime.data.manga.Coalescer
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +47,8 @@ class AnimeRepository(
     private val kuramanime: KuramanimeSource? = null,
     private val animekompi: AnimekompiSource? = null,
     private val rajadonghua: RajadonghuaSource? = null,
-    /** Maintainer kill switch per source id ("kr", "ak", "rj"). A disabled source is not browsed, searched or used for fallback streams. */
+    private val otakudesu: OtakudesuSource? = null,
+    /** Maintainer kill switch per source id ("kr", "ak", "rj", "od"). A disabled source is not browsed, searched or used for fallback streams. */
     private val enabled: (String) -> Boolean = { true },
     /** Global "Mature content" preference; false hides anime carrying explicit mature genres. */
     private val mature: suspend () -> Boolean = { false },
@@ -187,6 +190,10 @@ class AnimeRepository(
             val rjd = rajadonghua ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
             val anime = rjd.detail(id)
             AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
+        } else if (isOtakudesuId(id)) {
+            val od = otakudesu ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
+            val anime = od.detail(id)
+            AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
         } else {
             val data = api.detail(id).data
             val anime = data?.movie?.toAnime() ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
@@ -216,6 +223,10 @@ class AnimeRepository(
                 // Raja Donghua also hands out the whole episode list at once.
                 if (page != 0) emptyList()
                 else (rajadonghua?.episodes(animeId).orEmpty()).sortedByDescending { it.sortKey }
+            isOtakudesuId(animeId) ->
+                // Otakudesu lists every episode on the detail page, newest first.
+                if (page != 0) emptyList()
+                else (otakudesu?.episodes(animeId).orEmpty()).sortedByDescending { it.sortKey }
             else -> {
                 api.episodes(animeId, page = page).data?.episode.orEmpty().map { it.toEpisode() }
             }
@@ -239,6 +250,10 @@ class AnimeRepository(
         } else if (isRajadonghuaId(animeId)) {
             val q = query.trim()
             val all = episodePages[animeId]?.get(0) ?: rajadonghua?.episodes(animeId).orEmpty().sortedByDescending { it.sortKey }
+            all.filter { it.number.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
+        } else if (isOtakudesuId(animeId)) {
+            val q = query.trim()
+            val all = episodePages[animeId]?.get(0) ?: otakudesu?.episodes(animeId).orEmpty().sortedByDescending { it.sortKey }
             all.filter { it.number.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
         } else {
             api.episodes(animeId, page = 0, search = query.trim()).data?.episode.orEmpty().map { it.toEpisode() }
@@ -270,7 +285,7 @@ class AnimeRepository(
 
     /** For episodes opened from history: estimate the page from the episode number, then verify. */
     private suspend fun locatePage(animeId: String, episode: Episode): Int? {
-        if (isAnimekompiId(animeId) || isKuramanimeId(animeId) || isRajadonghuaId(animeId)) {
+        if (isAnimekompiId(animeId) || isKuramanimeId(animeId) || isRajadonghuaId(animeId) || isOtakudesuId(animeId)) {
             val page = pageOf(animeId, episode.id)
             if (page != null) return page
             // ensure page 0 loaded
@@ -305,6 +320,11 @@ class AnimeRepository(
         } else if (isRajadonghuaId(episodeId)) {
             val rjd = rajadonghua ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
             val stream = rjd.stream(episodeId)
+            if (stream.sources.isEmpty()) throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            stream
+        } else if (isOtakudesuId(episodeId)) {
+            val od = otakudesu ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            val stream = od.stream(episodeId)
             if (stream.sources.isEmpty()) throw UiTextException(UiText(R.string.common_error_stream_unavailable))
             stream
         } else {
@@ -345,6 +365,7 @@ class AnimeRepository(
         val branches = listOfNotNull<suspend () -> EpisodeStream?>(
             kuramanime?.takeIf { enabled("kr") }?.let { kr -> { branch(kr::search, kr::episodes, kr::stream) } },
             animekompi?.takeIf { enabled("ak") }?.let { ak -> { branch(ak::search, ak::episodes, ak::stream) } },
+            otakudesu?.takeIf { enabled("od") }?.let { od -> { branch(od::search, od::episodes, od::stream) } },
         )
         firstByPriority(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
         throw IOException("No alternate source")
@@ -445,6 +466,21 @@ class AnimeRepository(
     suspend fun rajadonghuaSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
         val rjd = rajadonghua?.takeIf { enabled("rj") } ?: return@io emptyList()
         val items = rjd.search(query)
+        remember(if (includeMature) items else visible(items))
+    }
+
+    // --- Otakudesu browse/search (additive source) ---
+
+    /** Ongoing and complete listings, one page each; [order] "complete" reads the finished list. */
+    suspend fun otakudesuBrowse(order: String = "ongoing", page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
+        val od = otakudesu?.takeIf { enabled("od") } ?: return@io emptyList()
+        val items = od.browse(order, page).items
+        remember(if (includeMature) items else visible(items))
+    }
+
+    suspend fun otakudesuSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
+        val od = otakudesu?.takeIf { enabled("od") } ?: return@io emptyList()
+        val items = od.search(query)
         remember(if (includeMature) items else visible(items))
     }
 

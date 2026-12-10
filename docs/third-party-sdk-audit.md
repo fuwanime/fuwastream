@@ -42,7 +42,7 @@ menggagalkan build jika kode menyebut domain yang tidak ada di tabel itu.
 
 | Tujuan | Dipanggil oleh | Data |
 | --- | --- | --- |
-| `animein.net`, `kuramanime.ing`, `animekompi.sbs`, `rajadonghua.com`, `pixeldrain.com`, `blogger.com` | Retrofit / OkHttp / WorkManager / DownloadManager (katalog, tautan stream, unduhan) | IP, User-Agent, permintaan katalog/stream |
+| `animein.net`, `kuramanime.ing`, `animekompi.sbs`, `rajadonghua.com`, `pixeldrain.com`, `blogger.com`, `otakudesu.blog`, `desustream.net`, `desustream.com`, `odcloud.net`, `odvidhide.com`, `archive.org` | Retrofit / OkHttp / WorkManager / DownloadManager (katalog, tautan stream, unduhan) | IP, User-Agent, permintaan katalog/stream |
 | `shinigami.io`, `komiku.org`, `rawkuma.net`, `webtoons.com`, `katamanga.com`, `kakamanga.com`, `natomanga.com`, `nelomanga.com`, `mangapark.cc`, `ranahnovel.com` | OkHttp / Retrofit (katalog manga dan novel) | IP, User-Agent, permintaan katalog |
 | `pstatic.net`, `rawkuma.com`, dan CDN gambar dinamis | OkHttp / Coil / pengunduh halaman | IP, User-Agent, permintaan gambar |
 | `anilist.co`, `aniskip.com` | Retrofit (metadata, lewati intro) | IP, judul yang dicari |

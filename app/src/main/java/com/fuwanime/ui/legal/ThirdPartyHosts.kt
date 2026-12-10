@@ -13,7 +13,7 @@ class HostGroup(@StringRes val label: Int, val domains: List<String>)
  * A host is covered when it equals a domain or ends with ".$domain".
  */
 val THIRD_PARTY_HOSTS: List<HostGroup> = listOf(
-    HostGroup(R.string.legal_hosts_anime, listOf("animein.net", "kuramanime.ing", "animekompi.sbs", "rajadonghua.com", "pixeldrain.com", "filedon.co", "krakenfiles.com", "blogger.com")),
+    HostGroup(R.string.legal_hosts_anime, listOf("animein.net", "kuramanime.ing", "animekompi.sbs", "rajadonghua.com", "pixeldrain.com", "filedon.co", "krakenfiles.com", "blogger.com", "otakudesu.blog", "desustream.net", "desustream.com", "odcloud.net", "odvidhide.com", "archive.org")),
     HostGroup(
         R.string.legal_hosts_manga,
         listOf(

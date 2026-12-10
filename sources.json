@@ -10,6 +10,7 @@
     "kr": { "enabled": true },
     "ak": { "enabled": true },
     "rj": { "enabled": true },
+    "od": { "enabled": true },
     "nv": { "enabled": true }
   }
 }
