@@ -15,7 +15,7 @@ export class Room {
     const r = newRoom();
     for (const ws of this.state.getWebSockets()) {
       const a = ws.deserializeAttachment();
-      if (a) r.members.push(a);
+      if (a && !a.pending) r.members.push(a); // sockets that never said hello are not members
     }
     r.members.sort((a, b) => a.joinedAt - b.joinedAt);
     r.hostId = this.hostId ?? r.members[0]?.id ?? null;
