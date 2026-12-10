@@ -79,6 +79,40 @@ jobs:
           done
           test -f "$JAR"
 
+      # Rust core (rust/README.md): pinned toolchain from rust/rust-toolchain.toml, cargo-ndk, runner NDK (r28+ for 16 KB pages).
+      - name: Cache cargo
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/cargo-ndk
+            rust/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('rust/rust-toolchain.toml', 'rust/**/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Install Rust toolchain, cargo-ndk and NDK
+        working-directory: rust
+        run: |
+          rustup toolchain install
+          rustc --version
+          command -v cargo-ndk || cargo install cargo-ndk --locked --version 4.1.2
+          NDK="$ANDROID_NDK_LATEST_HOME"
+          NDK_MAJOR=$(basename "$NDK" | cut -d. -f1)
+          echo "NDK: $NDK (r$NDK_MAJOR)"
+          test "$NDK_MAJOR" -ge 28
+          echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
+
+      - name: Rust tests
+        working-directory: rust
+        run: cargo test --workspace
+
+      - name: Build host Rust library for JVM tests
+        # Unit tests load it through JNA (-Djna.library.path, set in app/build.gradle.kts) when it exists.
+        working-directory: rust
+        run: cargo build --release -p fuwa-core
+
       - name: Decode signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -231,7 +265,7 @@ jobs:
           # The test translates a whole real Comix chapter with the bundled OCR model and ML Kit translation.
           # Keep the app installed so the translated-page renders survive for the adb pull below.
           script: |
-            gradle :app:connectedDebugAndroidTest -PabiSplits=false -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace
+            gradle :app:connectedDebugAndroidTest -PabiSplits=false -PskipRust=true -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --stacktrace
             code=$?
             adb pull /sdcard/Download/translation-evidence translation-evidence || true
             exit $code
@@ -273,7 +307,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: gradle :app:generateBaselineProfile --stacktrace
+          script: gradle :app:generateBaselineProfile -PskipRust=true --stacktrace
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

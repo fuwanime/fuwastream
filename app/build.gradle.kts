@@ -19,6 +19,11 @@ val releaseAlias = System.getenv("KEY_ALIAS") ?: "fuwanime"
 // `--tests com.fuwanime.MangaReleaseMappingTest` never trigger the release check.
 // F-Droid recipe switch: no updater code path and no install permission (see docs/fdroid). Default builds are unchanged.
 val fdroidBuild = (System.getenv("FDROID_BUILD") ?: findProperty("FDROID_BUILD") as String?) == "true"
+// Rust core (see rust/README.md): -PskipRust=true or the F-Droid switch builds the Kotlin fallback only.
+val rustEnabled = !fdroidBuild && (findProperty("skipRust") as String?) != "true"
+val rustDir = rootProject.file("rust")
+val rustJniLibsDir = layout.buildDirectory.dir("rustJniLibs").get().asFile
+val uniffiKotlinDir = layout.buildDirectory.dir("generated/uniffi/kotlin").get().asFile
 val buildingRelease = gradle.startParameter.taskNames.any { it.substringAfterLast(':').endsWith("Release") }
 val allowUnsignedRelease = System.getenv("GITHUB_EVENT_NAME") == "pull_request" || System.getenv("ALLOW_UNSIGNED_RELEASE") == "true"
 if (buildingRelease && (releaseKeystore == null || releasePassword.isNullOrBlank()) && !allowUnsignedRelease) {
@@ -97,6 +102,12 @@ android {
   if (!fdroidBuild) {
     for (type in listOf("debug", "release")) sourceSets[type].manifest.srcFile("src/updater/AndroidManifest.xml")
   }
+  if (rustEnabled) {
+    // The generated bindings and RustCore.kt are compiled only here, so a Rust-less build never sees `uniffi.*`.
+    sourceSets["main"].java.srcDir("src/rust/kotlin")
+    sourceSets["main"].java.srcDir(files(uniffiKotlinDir).builtBy("generateUniffiBindings"))
+    sourceSets["main"].jniLibs.srcDir(files(rustJniLibsDir).builtBy("cargoNdkBuild"))
+  }
   testOptions { unitTests { isIncludeAndroidResources = true } }
   // Robolectric reads the merged variant assets, not the test source set; debug only, so release APKs stay untouched.
   sourceSets["debug"].assets.srcDir("$projectDir/schemas")
@@ -113,6 +124,41 @@ android {
       isUniversalApk = false
     }
   }
+}
+
+// Rust core tasks. cargo and cargo-ndk must be on PATH, ANDROID_NDK_HOME must point at NDK r28+ (16 KB pages).
+if (rustEnabled) {
+  val rustInputs = fileTree(rustDir) { exclude("target/**") }
+  val hostLib = rustDir.resolve("target/debug/" + if (System.getProperty("os.name").startsWith("Mac")) "libfuwa_core.dylib" else "libfuwa_core.so")
+
+  val cargoNdkBuild by tasks.registering(Exec::class) {
+    workingDir = rustDir
+    commandLine("cargo", "ndk", "-P", "24", "-t", "arm64-v8a", "-t", "armeabi-v7a", "-t", "x86_64", "-o", rustJniLibsDir.path, "build", "--release", "-p", "fuwa-core")
+    inputs.files(rustInputs)
+    outputs.dir(rustJniLibsDir)
+  }
+  // Bindings come from a host debug build of the same crate: UniFFI library mode reads the interface from the binary.
+  val cargoHostBuild by tasks.registering(Exec::class) {
+    workingDir = rustDir
+    commandLine("cargo", "build", "-p", "fuwa-core")
+    inputs.files(rustInputs)
+    outputs.file(hostLib)
+  }
+  val generateUniffiBindings by tasks.registering(Exec::class) {
+    dependsOn(cargoHostBuild)
+    workingDir = rustDir
+    commandLine("cargo", "run", "-q", "-p", "uniffi-bindgen", "--", "generate", "--library", hostLib.path, "--language", "kotlin", "--no-format", "--out-dir", uniffiKotlinDir.path)
+    inputs.files(rustInputs)
+    outputs.dir(uniffiKotlinDir)
+  }
+  tasks.register("buildRustCore") { dependsOn(cargoNdkBuild, generateUniffiBindings) }
+  tasks.matching { it.name == "preBuild" }.configureEach { dependsOn("buildRustCore") }
+}
+
+// build.yml builds the host library; unit tests then load it through JNA (the parity tests skip when it is absent).
+tasks.withType<Test>().configureEach {
+  val hostDir = rootProject.file("rust/target/release")
+  doFirst { if (hostDir.resolve("libfuwa_core.so").exists()) systemProperty("jna.library.path", hostDir.path) }
 }
 
 dependencies {
@@ -159,6 +205,10 @@ dependencies {
   implementation(libs.androidx.camera.lifecycle)
   implementation(libs.androidx.camera.view)
   implementation(libs.androidx.biometric)
+  if (rustEnabled) {
+    implementation(variantOf(libs.jna) { artifactType("aar") })
+    testImplementation(libs.jna) // plain jar: desktop JNA dispatch library for the host-library tests
+  }
   ksp(libs.androidx.room.compiler)
   ksp(libs.moshi.kotlin.codegen)
   testImplementation(libs.junit)
