@@ -6,7 +6,11 @@ data class QuestDef(val id: String, val target: Int, val rewardXp: Long, val bor
 /** A level title and the colour it is drawn in. The name itself lives in strings_profile.xml. */
 data class LevelDef(val minXp: Long, val color: Long)
 
-data class BorderDef(val id: String, val color: Long)
+/** How a border is drawn: flat ring, two-tone sweep, or a two-tone sweep that slowly turns. */
+enum class Rarity { COMMON, RARE, EPIC }
+
+/** [color2] equals [color] for a flat ring. Only ids are stored, so new fields need no migration. */
+data class BorderDef(val id: String, val color: Long, val color2: Long = color, val rarity: Rarity = Rarity.COMMON)
 
 /** Pure rules for levels, quests and borders; no Android types so they stay unit-testable. */
 object ProfileRules {
@@ -44,8 +48,8 @@ object ProfileRules {
 
     val borders = listOf(
         BorderDef(BORDER_SAKURA, 0xFFF48FB1),
-        BorderDef(BORDER_OCEAN, 0xFF4FC3F7),
-        BorderDef(BORDER_GOLD, 0xFFFFC107),
+        BorderDef(BORDER_OCEAN, 0xFF4FC3F7, 0xFF1E88E5, Rarity.RARE),
+        BorderDef(BORDER_GOLD, 0xFFFFC107, 0xFFFF6F00, Rarity.EPIC),
     )
 
     val quests = listOf(
@@ -57,6 +61,12 @@ object ProfileRules {
     fun quest(id: String): QuestDef? = quests.firstOrNull { it.id == id }
 
     fun border(id: String): BorderDef? = borders.firstOrNull { it.id == id }
+
+    /** Sweep colours for a ring; the first colour is repeated last so the sweep has no seam. */
+    fun ringColors(b: BorderDef): List<Long> = if (b.rarity == Rarity.COMMON) listOf(b.color, b.color) else listOf(b.color, b.color2, b.color)
+
+    /** Only epic rings turn, and never when the user asked for less motion. */
+    fun ringAnimates(b: BorderDef?, reduceMotion: Boolean): Boolean = b?.rarity == Rarity.EPIC && !reduceMotion
 
     /** 1-based level for [xp]. */
     fun levelFor(xp: Long): Int = levels.indexOfLast { xp >= it.minXp }.coerceAtLeast(0) + 1

@@ -3,9 +3,7 @@ import com.fuwanime.ui.components.readableWidth
 import com.fuwanime.ui.components.FuwaLinearProgress
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -62,6 +59,7 @@ import com.fuwanime.data.ProfileRules
 import com.fuwanime.data.ProfileUi
 import com.fuwanime.data.QuestUi
 import com.fuwanime.util.fuwaViewModel
+import com.fuwanime.ui.motion.LocalReduceMotion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -164,7 +162,7 @@ fun ProfileRoute(onBack: () -> Unit) {
                             enabled = unlocked,
                             label = { Text(stringResource(borderRes(b.id))) },
                             leadingIcon = {
-                                if (unlocked) Box(Modifier.size(12.dp).clip(CircleShape).background(Color(b.color)))
+                                if (unlocked) AvatarWithBorder(b, 24.dp, reduceMotion = true)
                                 else Icon(Icons.Rounded.Lock, stringResource(R.string.profile_border_locked), Modifier.size(14.dp))
                             },
                         )
@@ -183,13 +181,8 @@ private fun LazyListScope.quests(list: List<QuestUi>, onClaim: (QuestUi) -> Unit
 @Composable
 private fun Header(p: ProfileUi, displayName: String, onEdit: () -> Unit) {
     val levelColor = Color(ProfileRules.levels[p.level - 1].color)
-    val ring = p.equippedBorder?.let { ProfileRules.border(it) }?.let { Color(it.color) } ?: MaterialTheme.colorScheme.outlineVariant
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier.size(96.dp).border(BorderStroke(4.dp, ring), CircleShape).padding(6.dp).clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) { Text(AVATAR, fontSize = 44.sp) }
+        AvatarWithBorder(p.equippedBorder?.let { ProfileRules.border(it) }, 112.dp, LocalReduceMotion.current)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(displayName, style = MaterialTheme.typography.headlineSmall)
             IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, stringResource(R.string.profile_edit_name)) }
@@ -256,6 +249,3 @@ private fun NameDialog(current: String, onDismiss: () -> Unit, onSave: (String) 
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.mine_cancel)) } },
     )
 }
-
-/** Default avatar; the profile has no photo because nothing is uploaded anywhere. */
-private const val AVATAR = "\uD83D\uDE3A"
