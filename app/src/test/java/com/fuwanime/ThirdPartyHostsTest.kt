@@ -12,10 +12,11 @@ class ThirdPartyHostsTest {
     private val bare = Regex(""""([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|cc|ing|sbs|google|ws|id|gg|to|app|dev|me|tv))"""", RegexOption.IGNORE_CASE)
 
     // Not contacted: dead translator code (IsMangaChapterTranslator), the retired Comix name kept in the DoH list,
-    // and "storage.com" which is a suffix filter for dynamic image hosts. Add a reason when extending this list.
+    // and "storage.com" which is a suffix filter for dynamic image hosts; "trakteer.id" is only opened in the
+    // browser from the donation card, the app never contacts it. Add a reason when extending this list.
     private val ignored = setOf(
         "ismanga.com", "googleapis.com", "mailinator.com", "tempmail.com", "guerrillamail.com", "comix.ws", "storage.com",
-        "example.com", "w3.org",
+        "example.com", "w3.org", "trakteer.id",
     )
 
     @Test fun everyHostInCodeIsInTheTable() {
