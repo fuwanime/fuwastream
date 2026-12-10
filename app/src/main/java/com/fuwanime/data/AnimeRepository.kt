@@ -400,7 +400,8 @@ class AnimeRepository(
     suspend fun animekompiSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
         val ak = animekompi?.takeIf { enabled("ak") } ?: return@io emptyList()
         val items = ak.search(query)
-        remember(if (includeMature) items else visible(items))
+        // /api/search omits genres (the example adult title only carries `uncensored`), so check details.
+        remember(if (includeMature) items else filterAnimekompiAdults(items))
     }
 
     suspend fun animekompiSchedule(day: String): Result<List<Anime>> = io {
