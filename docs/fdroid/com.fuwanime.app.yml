@@ -30,6 +30,8 @@ Builds:
     versionCode: 43004001
     commit: v3.4.1
     gradle: yes
+    gradleprops:
+      - skipRust=true
 UpdateCheckMode: Tags
 UpdateCheckTags: v\d+\.\d+
 CurrentVersion: 3.4.1
