@@ -4,6 +4,9 @@ import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.fuwanime.R
 
+/** Support page opened from the top bar and the Settings donation card. */
+const val TRAKTEER_URL = "https://trakteer.id/fuwanime/"
+
 /** One purpose-labelled group of domains the app contacts. */
 class HostGroup(@StringRes val label: Int, val domains: List<String>)
 

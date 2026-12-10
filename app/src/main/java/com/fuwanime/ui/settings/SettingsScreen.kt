@@ -656,7 +656,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 Card(
                     onClick = {
                         runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://trakteer.id/fuwanime/")))
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(com.fuwanime.ui.legal.TRAKTEER_URL)))
                         }
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),

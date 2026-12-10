@@ -427,8 +427,9 @@ private fun FuwaNavHostBody(
                 exit = if (reduceMotion) ExitTransition.None else shrinkVertically(),
             ) {
                 ModeTopBar(
-                    showSearch = currentTab != Tab.EXPLORE,
-                    onSearch = { openExplore(null, true) },
+                    onSupport = {
+                        runCatching { nobarContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(com.fuwanime.ui.legal.TRAKTEER_URL))) }
+                    },
                     onSettings = { nav.navigate(Routes.SETTINGS) },
                     incognito = incognito,
                     onTurnOffIncognito = { modeScope.launch { container.settingsStore.setIncognito(false) } },

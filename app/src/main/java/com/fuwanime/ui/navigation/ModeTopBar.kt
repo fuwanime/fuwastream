@@ -18,7 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -47,11 +47,10 @@ import com.fuwanime.ui.profile.borderRes
 import com.fuwanime.ui.motion.LocalReduceMotion
 import com.fuwanime.ui.motion.Motion
 
-/** Top bar shared by the four mode tabs: wordmark, search, settings. The mode switch lives in the bottom bar. */
+/** Top bar shared by the four mode tabs: wordmark, Trakteer support, settings. The mode switch lives in the bottom bar. */
 @Composable
 fun ModeTopBar(
-    showSearch: Boolean,
-    onSearch: () -> Unit,
+    onSupport: () -> Unit,
     onSettings: () -> Unit,
     incognito: Boolean,
     onTurnOffIncognito: () -> Unit,
@@ -69,9 +68,7 @@ fun ModeTopBar(
             ) {
                 Wordmark()
                 Spacer(Modifier.weight(1f))
-                if (showSearch) {
-                    IconWithTooltip(stringResource(R.string.browse_search), Icons.Rounded.Search, onSearch, tint = MaterialTheme.colorScheme.onSurface)
-                }
+                IconWithTooltip(stringResource(R.string.mine_donate_title), Icons.Rounded.Favorite, onSupport, tint = MaterialTheme.colorScheme.onSurface)
                 IconWithTooltip(stringResource(R.string.browse_settings), Icons.Rounded.Settings, onSettings, tint = MaterialTheme.colorScheme.onSurface)
                 if (profile != null) TopBarAvatar(profile, reduceMotion, onProfile)
             }
