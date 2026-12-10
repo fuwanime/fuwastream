@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.getValue
 import com.fuwanime.ui.components.IncognitoBadge
+import com.fuwanime.ui.profile.ProfileSheet
 import androidx.compose.animation.expandHorizontally
 import com.fuwanime.ui.components.frostedStyle
 import com.fuwanime.ui.components.LocalNavBarPadding
@@ -333,6 +334,8 @@ private fun FuwaNavHostBody(
         nav.navigate(Routes.player(animeId, ep.id, ep.number, thumb, shared))
     }
     val reduceMotion = rememberReduceMotion()
+    val profile by remember(container) { container.profileRepository.observe() }.collectAsStateWithLifecycle(initialValue = null)
+    var profileSheet by rememberSaveable { mutableStateOf(false) }
     val openMangaFrom: OpenManga = { id, from -> nav.navigate(Routes.mangaDetail(id, from)) }
     val openManga: (String) -> Unit = { openMangaFrom(it, "") }
     // Fresh Explore entry (no restoreState) so the new genre/focus arguments take effect.
@@ -414,6 +417,9 @@ private fun FuwaNavHostBody(
                     onSettings = { nav.navigate(Routes.SETTINGS) },
                     incognito = incognito,
                     onTurnOffIncognito = { modeScope.launch { container.settingsStore.setIncognito(false) } },
+                    profile = profile,
+                    reduceMotion = reduceMotion,
+                    onProfile = { profileSheet = true },
                 )
             }
             // The bar already pads the status bar, so tab screens below it must not pad it again.
@@ -683,6 +689,16 @@ private fun FuwaNavHostBody(
             }
             if (currentTab != null) {
                 OfflinePill(netState, reduceMotion, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp + navPad))
+                val sheetProfile = profile
+                if (profileSheet && sheetProfile != null) {
+                    ProfileSheet(
+                        p = sheetProfile,
+                        reduceMotion = reduceMotion,
+                        onEquip = { id -> modeScope.launch { container.profileRepository.setEquippedBorder(id) } },
+                        onOpenProfile = { profileSheet = false; nav.navigate(Routes.PROFILE) },
+                        onDismiss = { profileSheet = false },
+                    )
+                }
             }
           }
             if (!rail) {

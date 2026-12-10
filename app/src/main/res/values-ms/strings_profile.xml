@@ -37,4 +37,6 @@
     <string name="profile_title_8">Master</string>
     <string name="profile_title_9">Legenda</string>
     <string name="profile_title_10">Dewa</string>
+    <string name="profile_avatar_cd">Profil, tahap %1$d, %2$s</string>
+    <string name="profile_open_full">Lihat profil penuh</string>
 </resources>

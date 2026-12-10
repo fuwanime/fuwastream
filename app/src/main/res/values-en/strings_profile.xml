@@ -37,4 +37,6 @@
     <string name="profile_title_8">Master</string>
     <string name="profile_title_9">Legend</string>
     <string name="profile_title_10">God</string>
+    <string name="profile_avatar_cd">Profile, level %1$d, %2$s</string>
+    <string name="profile_open_full">View full profile</string>
 </resources>
