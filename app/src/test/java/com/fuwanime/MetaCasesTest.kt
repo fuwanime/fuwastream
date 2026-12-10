@@ -51,7 +51,9 @@ class MetaCasesTest {
 /** Runs only when the host library loaded (build.yml builds it); `Assume` skips it otherwise. */
 class MetaParityTest {
     @Test fun rustMatchesKotlin() {
-        assumeTrue("host Rust library not loaded", NativeCore.available)
+        val cause = runCatching { Class.forName("com.fuwanime.data.core.RustCore").getField("INSTANCE").get(null) as CoreBridge }
+            .mapCatching { it.version() }.exceptionOrNull()
+        assumeTrue("host Rust library not loaded: ${cause?.stackTraceToString()?.take(1500)}", NativeCore.available)
         MetaCases.check(NativeCore.bridge)
         for ((input, _) in MetaCases.norm) assertEquals(KotlinCore.normTitle(input), NativeCore.bridge.normTitle(input))
     }

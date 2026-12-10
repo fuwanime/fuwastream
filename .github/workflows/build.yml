@@ -160,7 +160,7 @@ jobs:
         run: |
           f=app/build/test-results/testDebugUnitTest/TEST-com.fuwanime.MetaParityTest.xml
           grep -m1 '<testsuite ' "$f"
-          grep -q 'tests="1"' "$f" && grep -q 'skipped="0"' "$f"
+          grep -q 'tests="1"' "$f" && grep -q 'skipped="0"' "$f" || { head -30 "$f"; exit 1; }
 
       - name: F-Droid switch builds
         # Keeps FDROID_BUILD from rotting without writing a second set of APKs into the release folder.
