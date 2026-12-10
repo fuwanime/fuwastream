@@ -1,5 +1,9 @@
 //! FuwaStream native core: pure logic exposed to Kotlin through UniFFI (proc-macro style).
 
+mod meta;
+
+pub use meta::{norm_title, pick_match_index, MatchCandidate};
+
 uniffi::setup_scaffolding!();
 
 /// Smoke test for the whole toolchain: crate version as reported by the loaded library.
