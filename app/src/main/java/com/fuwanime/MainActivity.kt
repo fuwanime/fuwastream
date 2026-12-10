@@ -57,6 +57,7 @@ import com.fuwanime.ui.navigation.TAB_EXPLORE_SEARCH
 import com.fuwanime.ui.navigation.TAB_SCHEDULE
 import com.fuwanime.ui.navigation.isFreshLaunch
 import com.fuwanime.ui.navigation.parseLaunchTarget
+import com.fuwanime.ui.navigation.parseNobarLink
 import com.fuwanime.ui.player.LocalPipController
 import com.fuwanime.ui.player.PipController
 import com.fuwanime.ui.theme.FuwaTheme
