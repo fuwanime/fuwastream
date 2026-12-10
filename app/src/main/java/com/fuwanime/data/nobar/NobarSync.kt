@@ -17,6 +17,7 @@ object NobarSync {
     private const val IGNORE_MS = 100L
     private const val SEEK_MS = 2_000L
     private const val COOLDOWN_MS = 2_000L
+    private const val PAUSED_SEEK_MS = 300L
 
     /**
      * [hostAtServerMs] is the server time at which the host was at [hostPosMs]. Drift is local minus target, so ahead is positive.
@@ -32,6 +33,8 @@ object NobarSync {
         val mag = abs(drift)
         return when {
             mag < IGNORE_MS -> if (localRate == 1f) SyncAction.Hold else SyncAction.Speed(1f)
+            // Paused players do not move, so a speed nudge never closes the gap: jump instead.
+            !hostPlaying && mag >= PAUSED_SEEK_MS -> if (msSinceLastCorrection < COOLDOWN_MS) SyncAction.Hold else SyncAction.Seek(target)
             mag >= SEEK_MS -> if (msSinceLastCorrection < COOLDOWN_MS) SyncAction.Hold else SyncAction.Seek(target)
             else -> {
                 val rate = (1f - drift.sign.toFloat() * sqrt(mag / 1000f) * 0.15f).coerceIn(0.95f, 1.05f)
