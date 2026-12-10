@@ -15,6 +15,22 @@ data class ProfileRow(val name: String, val xp: Long, val equippedBorder: String
 
 data class QuestRow(val id: String, val progress: Int, val claimed: Int)
 
+/** Otakudesu page readers' results; ids are `od:<slug>` and `od:<animeSlug>:<episodeSlug>`. */
+data class OdCard(val id: String, val title: String, val poster: String, val status: String, val genres: List<String>)
+
+data class OdDetail(
+    val title: String, val synopsis: String, val alternativeTitles: String, val poster: String, val type: String,
+    val year: String, val status: String, val studio: String, val genres: List<String>,
+)
+
+data class OdEpisode(val id: String, val number: String, val title: String, val releaseDate: String)
+
+data class OdMirror(val label: String, val id: Long, val index: Int, val quality: String)
+
+data class OdDownload(val quality: String, val href: String)
+
+data class OdActions(val nonceAction: String, val embedAction: String)
+
 /** Backup header verdicts. */
 object HeaderStatus {
     const val READABLE = 0
@@ -52,6 +68,22 @@ interface CoreBridge {
 
     /** Rows to upsert; [caps] holds the target of each [backup] quest. */
     fun mergeQuests(local: List<QuestRow>, backup: List<QuestRow>, caps: List<Int>): List<QuestRow>
+
+    // Otakudesu html/json readers (see OtakudesuParse); no network here.
+    fun odHasNext(html: String): Boolean
+    fun odCards(html: String, status: String): List<OdCard>
+    fun odSearchCards(html: String): List<OdCard>
+    fun odDetail(html: String, slug: String): OdDetail
+    fun odEpisodeNumber(text: String): String?
+    fun odEpisodes(html: String, animeSlug: String): List<OdEpisode>
+    fun odEpisodeTitle(html: String): String
+    fun odMirrors(html: String): List<OdMirror>
+    fun odActions(html: String): OdActions
+    fun odJsonData(json: String): String?
+    fun odDecodeBase64(s: String): String?
+    fun odIframeSrc(html: String): String?
+    fun odDesustreamVideo(html: String): String?
+    fun odDownloads(html: String): List<OdDownload>
 }
 
 object KotlinCore : CoreBridge {
@@ -137,4 +169,19 @@ object KotlinCore : CoreBridge {
             QuestRow(b.id, maxOf(l?.progress ?: 0, b.progress.coerceIn(0, caps[i])), if (l?.claimed == 1 || b.claimed == 1) 1 else 0)
         }.filter { it != mine[it.id] }
     }
+
+    override fun odHasNext(html: String) = OtakudesuKotlin.hasNext(html)
+    override fun odCards(html: String, status: String) = OtakudesuKotlin.cards(html, status)
+    override fun odSearchCards(html: String) = OtakudesuKotlin.searchCards(html)
+    override fun odDetail(html: String, slug: String) = OtakudesuKotlin.detail(html, slug)
+    override fun odEpisodeNumber(text: String) = OtakudesuKotlin.episodeNumber(text)
+    override fun odEpisodes(html: String, animeSlug: String) = OtakudesuKotlin.episodes(html, animeSlug)
+    override fun odEpisodeTitle(html: String) = OtakudesuKotlin.episodeTitle(html)
+    override fun odMirrors(html: String) = OtakudesuKotlin.mirrors(html)
+    override fun odActions(html: String) = OtakudesuKotlin.actions(html)
+    override fun odJsonData(json: String) = OtakudesuKotlin.jsonData(json)
+    override fun odDecodeBase64(s: String) = OtakudesuKotlin.decodeBase64(s)
+    override fun odIframeSrc(html: String) = OtakudesuKotlin.iframeSrc(html)
+    override fun odDesustreamVideo(html: String) = OtakudesuKotlin.desustreamVideo(html)
+    override fun odDownloads(html: String) = OtakudesuKotlin.downloads(html)
 }
