@@ -101,6 +101,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.NavigationBarItemDefaults
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+import android.widget.Toast
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
@@ -315,7 +319,8 @@ private fun FuwaNavHostBody(
     val destination = backStack?.destination
     val currentTab = Tab.entries.firstOrNull { tab -> destination?.hierarchy?.any { it.route == tab.route } == true }
 
-    val container = (LocalContext.current.applicationContext as FuwaApp).container
+    val nobarContext = LocalContext.current
+    val container = (nobarContext.applicationContext as FuwaApp).container
     val contentMode by container.settingsStore.contentMode.collectAsStateWithLifecycle(ContentMode.ANIME)
     val reading = contentMode == ContentMode.READING
     val modeScope = rememberCoroutineScope()
@@ -357,6 +362,16 @@ private fun FuwaNavHostBody(
             is LaunchTarget.Resume -> resumeRoute(container.libraryRepository.historyEntry(target.episodeId))?.let { nav.navigate(it) }
             is LaunchTarget.Episode -> nav.navigate(Routes.player(target.animeId, target.episodeId, target.number))
             is LaunchTarget.MangaChapter -> nav.navigate(Routes.mangaReader(target.mangaId, target.chapterId))
+            is LaunchTarget.Nobar -> {
+                // Join, then open the host's episode once the room reports it; give up quietly after 10 s.
+                val room = container.nobarSession
+                val started = container.nobarHostFlow.first() != null && room.join(target.code) &&
+                    withTimeoutOrNull(10_000) { room.remoteState.filterNotNull().first() }?.also { nav.navigate(Routes.player(it.animeId, it.episodeId, "")) } != null
+                if (!started) {
+                    room.leave()
+                    Toast.makeText(nobarContext, R.string.nobar_err_notfound, Toast.LENGTH_LONG).show()
+                }
+            }
         }
         onInitialTargetConsumed()
     }
@@ -617,6 +632,10 @@ private fun FuwaNavHostBody(
                                     onOpenAnime = { a ->
                                         nav.popBackStack()
                                         openAnime(a, "player")
+                                    },
+                                    onOpenEpisode = { animeId, episodeId ->
+                                        nav.popBackStack()
+                                        nav.navigate(Routes.player(animeId, episodeId, ""))
                                     },
                                 )
                             }

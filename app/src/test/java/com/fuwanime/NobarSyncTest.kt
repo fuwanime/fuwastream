@@ -93,4 +93,11 @@ class NobarSyncTest {
         val a = RoomCode.generate(Random(1)); val b = RoomCode.generate(Random(1))
         assertEquals(a, b)
     }
+
+    @Test fun pausedGapSeeksInsteadOfNudging() {
+        val a = NobarSync.decide(false, 10_000, 0, 5_000, 11_000, false, 10_000)
+        assertEquals(SyncAction.Seek(10_000), a)
+        assertEquals(SyncAction.Hold, NobarSync.decide(false, 10_000, 0, 5_000, 11_000, false, 500))
+        assertEquals(SyncAction.Hold, NobarSync.decide(false, 10_000, 0, 5_000, 10_200, false, 10_000))
+    }
 }

@@ -23,6 +23,7 @@ import org.json.JSONObject
  *   control {"t":"control","everyone":bool}
  *   pong    {"t":"pong","c":clientMs,"s":serverMs}
  *   error   {"t":"error","code":"full|rate|notfound|bad"}
+ * chat and react are broadcast to every member including the sender; state goes to the other members (the sender already knows it).
  */
 data class RoomMember(val id: String, val name: String, val border: String?, val host: Boolean)
 
