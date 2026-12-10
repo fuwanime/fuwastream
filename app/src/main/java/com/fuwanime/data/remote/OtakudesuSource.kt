@@ -176,8 +176,8 @@ class OtakudesuSource(
         private const val CALL_TIMEOUT_S = 10L
         private const val MAX_MIRRORS = 8
 
-        /** Mirror labels worth resolving, best first; mega/blogs/ondesu2hd need JS or give IP-bound urls. */
-        private val SUPPORTED = listOf("odcdn", "odstream", "vidhide", "filedon", "pdrain", "pixeldrain")
+        /** Mirror labels worth resolving, best first; mega/blogs/ondesu2hd/filedon need JS or give IP-bound urls. */
+        private val SUPPORTED = listOf("odcdn", "odstream", "vidhide", "pdrain", "pixeldrain")
     }
 }
 
