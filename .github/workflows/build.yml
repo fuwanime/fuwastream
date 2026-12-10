@@ -155,12 +155,14 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: gradle testDebugUnitTest assembleRelease --stacktrace
 
-      - name: Rust/Kotlin parity test actually ran
-        # The test skips itself (JUnit assumption) when the host library does not load; here that would hide a broken bridge.
+      - name: Rust/Kotlin parity tests actually ran
+        # The tests skip themselves (JUnit assumption) when the host library does not load; here that would hide a broken bridge.
         run: |
-          f=app/build/test-results/testDebugUnitTest/TEST-com.fuwanime.MetaParityTest.xml
-          grep -m1 '<testsuite ' "$f"
-          grep -q 'tests="1"' "$f" && grep -q 'skipped="0"' "$f" || { head -30 "$f"; exit 1; }
+          for t in MetaParityTest BackupParityTest; do
+            f=app/build/test-results/testDebugUnitTest/TEST-com.fuwanime.$t.xml
+            grep -m1 '<testsuite ' "$f"
+            grep -q 'tests="1"' "$f" && grep -q 'skipped="0"' "$f" || { head -30 "$f"; exit 1; }
+          done
 
       - name: F-Droid switch builds
         # Keeps FDROID_BUILD from rotting without writing a second set of APKs into the release folder.

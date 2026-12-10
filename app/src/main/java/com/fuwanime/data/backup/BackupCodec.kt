@@ -16,6 +16,8 @@ import com.fuwanime.data.local.CountedEntity
 import com.fuwanime.data.local.NovelProgressEntity
 import com.fuwanime.data.local.ProfileEntity
 import com.fuwanime.data.local.QuestEntity
+import com.fuwanime.data.core.HeaderStatus
+import com.fuwanime.data.core.NativeCore
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
 
@@ -85,26 +87,23 @@ object BackupCodec {
 
     private val moshi = Moshi.Builder().build()
     private val fileAdapter = moshi.adapter(BackupFile::class.java)
-    private val headerAdapter = moshi.adapter(BackupHeader::class.java)
 
     fun encode(file: BackupFile): String = fileAdapter.toJson(file)
 
     fun decode(json: String): BackupResult {
         // Check the header first so a newer format is reported as such rather than as a parse failure.
-        val header = runCatching { headerAdapter.lenient().fromJson(json) }.getOrNull() ?: return BackupResult.Corrupt
-        if (header.app != APP || header.format == null) return BackupResult.Corrupt
-        if (header.format > FORMAT) return BackupResult.TooNew
+        when (NativeCore.bridge.backupHeaderStatus(json)) {
+            HeaderStatus.TOO_NEW -> return BackupResult.TooNew
+            HeaderStatus.READABLE -> Unit
+            else -> return BackupResult.Corrupt
+        }
         val file = runCatching { fileAdapter.fromJson(json) }.getOrNull() ?: return BackupResult.Corrupt
         return BackupResult.Ok(file)
     }
 }
 
 /** Bookkeeping keys that describe this install, not the user's choices, stay out of the backup. */
-fun isBackedUpSetting(key: String): Boolean =
-    key != "incognito" && !key.startsWith("app_lock_") && key != "update_last_check_ms" && key != "update_dismissed_tag" && key != "home_last_open_ms" &&
-        key != "bookmark_hint_shown" && key != "first_run_done" && key != "last_seen_version_code" && key != "source_last_outcomes" &&
-        !key.startsWith("notify_baseline_") && !key.startsWith("notify_release_") &&
-        !key.startsWith("notify_manga_") && !key.startsWith("manga_checked_") && !key.startsWith("download_baseline_") && !key.startsWith("backup_") && key != "pin_airing" && !key.startsWith("webdav_") && key != "nobar_device_id"
+fun isBackedUpSetting(key: String): Boolean = NativeCore.bridge.isBackedUpSetting(key)
 
 /**
  * A backup already in the folder is only replaced once this install has adopted the folder (restored from it, or
@@ -112,22 +111,7 @@ fun isBackedUpSetting(key: String): Boolean =
  * An empty phone never replaces an existing file.
  */
 fun shouldWriteBackup(localEmpty: Boolean, fileExists: Boolean, folderAdopted: Boolean): Boolean =
-    !fileExists || (folderAdopted && !localEmpty)
-
-/** Types the app reads each preference as; a backup entry with another type would crash the reader (ClassCastException). */
-private val SETTING_TYPES = mapOf(
-    "theme_mode" to "string", "video_resize" to "string", "favorite_sort" to "string",
-    "dynamic_color" to "boolean", "amoled_black" to "boolean", "reduce_transparency" to "boolean", "auto_play_next" to "boolean", "auto_pip" to "boolean",
-    "download_wifi_only" to "boolean", "notify_new_episodes" to "boolean", "auto_skip_op" to "boolean",
-    "notify_ongoing_anime" to "boolean", "notify_new_chapters" to "boolean",
-    "jump_ahead_button" to "boolean", "age_confirmed" to "boolean", "background_audio" to "boolean", "manga_data_saver" to "boolean", "manga_mature" to "boolean", "manga_translate" to "boolean", "manga_auto_scroll" to "boolean", "manga_keep_screen_on" to "boolean", "manga_tap_zones" to "string", "manga_filter" to "string", "manga_volume_keys" to "boolean", "manga_brightness" to "int", "manga_dual_cover_alone" to "boolean",
-    "preferred_quality" to "int", "double_tap_seek_seconds" to "int", "download_quality" to "int", "mobile_data_quality" to "int",
-)
-private val SUPPORTED_TYPES = setOf("string", "boolean", "int", "long", "double")
+    NativeCore.bridge.shouldWriteBackup(localEmpty, fileExists, folderAdopted)
 
 /** False for unknown types and for known keys stored under the wrong type; keys the app doesn't know are harmless. */
-fun settingTypeAccepted(key: String, type: String): Boolean {
-    if (type !in SUPPORTED_TYPES) return false
-    val expected = SETTING_TYPES[key] ?: if (key.startsWith("op_start_") || key.startsWith("op_end_")) "long" else null
-    return expected == null || expected == type
-}
+fun settingTypeAccepted(key: String, type: String): Boolean = NativeCore.bridge.settingTypeAccepted(key, type)

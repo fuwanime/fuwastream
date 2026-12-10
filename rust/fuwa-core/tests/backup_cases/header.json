@@ -1,0 +1,109 @@
+{
+ "_comment": "BackupCodec header verdict as the Kotlin Moshi header read behaves (Moshi nextInt/nextString rules). readable = full parse may proceed.",
+ "cases": [
+  {
+   "json": "{\"format\":5,\"app\":\"fuwanime\"}",
+   "expected": "readable"
+  },
+  {
+   "json": "{\"format\":6,\"app\":\"fuwanime\"}",
+   "expected": "tooNew"
+  },
+  {
+   "json": "{\"format\":1,\"app\":\"fuwanime\"}",
+   "expected": "readable"
+  },
+  {
+   "json": "{\"format\":-1,\"app\":\"fuwanime\"}",
+   "expected": "readable"
+  },
+  {
+   "json": "{\"format\":5,\"app\":\"lain\"}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":6,\"app\":\"lain\"}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":5}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"app\":\"fuwanime\"}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":null,\"app\":\"fuwanime\"}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":5,\"app\":null}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":5,\"app\":5}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "",
+   "expected": "corrupt"
+  },
+  {
+   "json": "[]",
+   "expected": "corrupt"
+  },
+  {
+   "json": "null",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":5,\"app\":\"fuwanime\"",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":5,\"app\":\"fuwanime\"} x",
+   "expected": "readable"
+  },
+  {
+   "json": "{\"format\":\"7\",\"app\":\"fuwanime\"}",
+   "expected": "tooNew"
+  },
+  {
+   "json": "{\"format\":\"5\",\"app\":\"fuwanime\"}",
+   "expected": "readable"
+  },
+  {
+   "json": "{\"format\":\"five\",\"app\":\"fuwanime\"}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":6.0,\"app\":\"fuwanime\"}",
+   "expected": "tooNew"
+  },
+  {
+   "json": "{\"format\":5.5,\"app\":\"fuwanime\"}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":99999999999,\"app\":\"fuwanime\"}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"format\":true,\"app\":\"fuwanime\"}",
+   "expected": "corrupt"
+  },
+  {
+   "json": "{\"app\":\"fuwanime\",\"extra\":[1,{\"a\":2}],\"format\":5,\"createdAt\":1}",
+   "expected": "readable"
+  },
+  {
+   "json": "{\"app\":\"fuwanime\",\"format\":12,\"favorites\":\"not even a list\"}",
+   "expected": "tooNew"
+  },
+  {
+   "json": "{\"format\":7,\"app\":\"fuwanime\"} x",
+   "expected": "tooNew"
+  }
+ ]
+}
