@@ -520,3 +520,8 @@ class AnimeRepository(
         }
     }
 }
+
+/** Cross-catalogue title key (stub). */
+internal fun matchKey(title: String): String = title.lowercase().filter { it.isLetterOrDigit() }
+
+internal fun searchQuery(title: String): String = title
