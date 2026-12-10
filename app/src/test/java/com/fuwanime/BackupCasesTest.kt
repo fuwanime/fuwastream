@@ -14,7 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
-/** rust/fuwa-core/tests/backup_cases/*.json are also run by `cargo test`; Kotlin is the reference behaviour. */
+/** The json files in rust/fuwa-core/tests/backup_cases are also run by `cargo test`; Kotlin is the reference behaviour. */
 @Suppress("UNCHECKED_CAST")
 private object BackupCases {
     private fun load(name: String) = Moshi.Builder().build().adapter(Any::class.java)
