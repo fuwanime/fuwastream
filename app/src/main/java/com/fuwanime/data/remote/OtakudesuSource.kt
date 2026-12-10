@@ -1,10 +1,13 @@
 package com.fuwanime.data.remote
 
-import android.util.Base64
 import com.fuwanime.data.Anime
 import com.fuwanime.data.Episode
 import com.fuwanime.data.EpisodeStream
 import com.fuwanime.data.StreamSource
+import com.fuwanime.data.core.NativeCore
+import com.fuwanime.data.core.OdCard
+import com.fuwanime.data.core.OdDownload
+import com.fuwanime.data.core.OdMirror
 import com.fuwanime.data.remote.hosts.VideoHosts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -181,143 +184,50 @@ class OtakudesuSource(
     }
 }
 
-data class OdMirror(val label: String, val id: Long, val index: Int, val quality: String)
-data class OdDownload(val quality: String, val href: String)
-
-/** Pure html/json readers, kept apart from the network so fixtures can test them directly. */
+/** Pure html/json readers, kept apart from the network so fixtures can test them directly; the work is done by the core (Rust, else Kotlin). */
 object OtakudesuParse {
-    private val DOT = setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
+    private val core get() = NativeCore.bridge
 
-    // Last-known values, used only when the inline script cannot be read.
-    private const val FALLBACK_NONCE_ACTION = "aa1208d27f29ca340c92c66d1926f13f"
-    private const val FALLBACK_EMBED_ACTION = "2a3505c93b0035d3f455df82bf976b84"
+    fun hasNext(html: String): Boolean = core.odHasNext(html)
 
-    fun clean(s: String): String = s
-        .replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'").replace("&#8217;", "'").replace("&apos;", "'")
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
-        .replace(Regex("<[^>]+>"), "").replace(Regex("\\s+"), " ").trim()
-
-    fun hasNext(html: String): Boolean = Regex("""class="next page-numbers"""").containsMatchIn(html)
-
-    private fun status(raw: String): String = when (raw.trim().lowercase()) {
-        "ongoing" -> "ONGOING"
-        "completed" -> "COMPLETED"
-        else -> raw.trim()
-    }
-
-    private fun slugOf(href: String): String? = Regex("""/anime/([^/"?#]+)""").find(href)?.groupValues?.get(1)
+    private fun toAnime(c: OdCard) = Anime(id = c.id, title = c.title, poster = c.poster, cover = c.poster, status = c.status, genres = c.genres)
 
     /** Ongoing/complete listing cards (`div.detpost`); [status] comes from the listing, cards do not carry it. */
-    fun cards(html: String, status: String): List<Anime> = html.split("""<div class="detpost">""").drop(1).mapNotNull { chunk ->
-        val slug = slugOf(chunk) ?: return@mapNotNull null
-        val poster = Regex("""<img[^>]+src="([^"]+)"""").find(chunk)?.groupValues?.get(1).orEmpty()
-        val title = clean(Regex("""<h2 class="jdlflm">(.*?)</h2>""", DOT).find(chunk)?.groupValues?.get(1).orEmpty())
-        Anime(id = OtakudesuId.anime(slug), title = title.ifBlank { slug }, poster = poster, cover = poster, status = status)
-    }.distinctBy { it.id }
+    fun cards(html: String, status: String): List<Anime> = core.odCards(html, status).map(::toAnime)
 
     /** Search results (`ul.chivsrc > li`): poster, title link, Genres and Status rows. */
-    fun searchCards(html: String): List<Anime> = html.split("<li").drop(1).mapNotNull { chunk ->
-        val link = Regex("""<h2>\s*<a href="([^"]+)"[^>]*>(.*?)</a>""", DOT).find(chunk) ?: return@mapNotNull null
-        val slug = slugOf(link.groupValues[1]) ?: return@mapNotNull null
-        val poster = Regex("""<img[^>]+src="([^"]+)"""").find(chunk)?.groupValues?.get(1).orEmpty()
-        val genres = Regex("""<b>Genres</b>(.*?)</div>""", DOT).find(chunk)?.groupValues?.get(1).orEmpty()
-        val state = Regex("""<b>Status</b>\s*:\s*([^<]+)""", DOT).find(chunk)?.groupValues?.get(1).orEmpty()
+    fun searchCards(html: String): List<Anime> = core.odSearchCards(html).map(::toAnime)
+
+    fun detail(html: String, slug: String): Anime = core.odDetail(html, slug).let {
         Anime(
-            id = OtakudesuId.anime(slug),
-            // Search appends the status in brackets: "Title (Ongoing)".
-            title = clean(link.groupValues[2]).replace(Regex("""\s*\((Ongoing|Completed|Drop)\)$""", RegexOption.IGNORE_CASE), ""),
-            poster = poster, cover = poster, status = status(state),
-            genres = Regex("""<a [^>]*>([^<]+)</a>""").findAll(genres).map { clean(it.groupValues[1]) }.toList(),
-        )
-    }.distinctBy { it.id }
-
-    private fun info(html: String, label: String): String =
-        Regex("""<b>$label\s*</b>\s*:\s*(.*?)</span>""", DOT).find(html)?.groupValues?.get(1).orEmpty()
-
-    fun detail(html: String, slug: String): Anime {
-        val title = clean(Regex("""<div class="jdlrx">\s*<h1[^>]*>(.*?)</h1>""", DOT).find(html)?.groupValues?.get(1).orEmpty())
-            .replace(Regex("""\s*Subtitle Indonesia$""", RegexOption.IGNORE_CASE), "")
-            .ifBlank { clean(info(html, "Judul")) }.ifBlank { slug }
-        val poster = Regex("""<div class="fotoanime">.*?<img[^>]+src="([^"]+)"""", DOT).find(html)?.groupValues?.get(1).orEmpty()
-        val synopsis = Regex("""<div class="sinopc">(.*?)</div>""", DOT).find(html)?.groupValues?.get(1).orEmpty()
-            .let { s -> Regex("""<p[^>]*>(.*?)</p>""", DOT).findAll(s).map { clean(it.groupValues[1]) }.filter { it.isNotEmpty() }.joinToString("\n\n") }
-        return Anime(
-            id = OtakudesuId.anime(slug),
-            title = title,
-            synopsis = synopsis,
-            alternativeTitles = clean(info(html, "Japanese")),
-            poster = poster, cover = poster,
-            type = clean(info(html, "Tipe")),
-            year = Regex("""(\d{4})""").find(clean(info(html, "Tanggal Rilis")))?.value.orEmpty(),
-            status = status(clean(info(html, "Status"))),
-            studio = clean(info(html, "Studio")),
-            genres = Regex("""<a [^>]*>([^<]+)</a>""").findAll(info(html, "Genre")).map { clean(it.groupValues[1]) }.toList(),
+            id = OtakudesuId.anime(slug), title = it.title, synopsis = it.synopsis, alternativeTitles = it.alternativeTitles,
+            poster = it.poster, cover = it.poster, type = it.type, year = it.year, status = it.status, studio = it.studio, genres = it.genres,
         )
     }
 
-    fun episodeNumber(text: String): String? = Regex("""Episode\s+(\d+(?:\.\d+)?)""", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)
+    fun episodeNumber(text: String): String? = core.odEpisodeNumber(text)
 
     /** Rows of the "Episode List" block (not Batch / Lengkap), as listed: newest first. */
-    fun episodes(html: String, animeSlug: String): List<Episode> {
-        val blocks = html.split("""<div class="episodelist">""").drop(1)
-        val block = (blocks.firstOrNull { "Episode List" in it } ?: blocks.firstOrNull { "/episode/" in it }).orEmpty().substringBefore("</ul>")
-        val rows = Regex("""<li>(.*?)</li>""", DOT).findAll(block).mapNotNull { li ->
-            val link = Regex("""<a href="[^"]*/episode/([^/"?#]+)/?"[^>]*>(.*?)</a>""", DOT).find(li.groupValues[1]) ?: return@mapNotNull null
-            val title = clean(link.groupValues[2])
-            Episode(
-                id = OtakudesuId.episode(animeSlug, link.groupValues[1]),
-                number = episodeNumber(title).orEmpty(),
-                title = title,
-                releaseDate = clean(Regex("""<span class="zeebr">(.*?)</span>""", DOT).find(li.groupValues[1])?.groupValues?.get(1).orEmpty()),
-            )
-        }.toList()
-        // A movie page has one unnumbered row; give it episode 1 so fallback matching and history work.
-        return if (rows.size == 1 && rows[0].number.isBlank()) listOf(rows[0].copy(number = "1")) else rows
-    }
+    fun episodes(html: String, animeSlug: String): List<Episode> =
+        core.odEpisodes(html, animeSlug).map { Episode(id = it.id, number = it.number, title = it.title, releaseDate = it.releaseDate) }
 
-    fun episodeTitle(html: String): String = clean(Regex("""<h1 class="posttl">(.*?)</h1>""", DOT).find(html)?.groupValues?.get(1).orEmpty())
+    fun episodeTitle(html: String): String = core.odEpisodeTitle(html)
 
     /** `.mirrorstream` anchors: label text plus base64 JSON {"id":..,"i":..,"q":".."} in data-content. */
-    fun mirrors(html: String): List<OdMirror> {
-        val block = html.substringAfter("""class="mirrorstream"""", "")
-        return Regex("""<a[^>]*data-content="([^"]+)"[^>]*>([^<]*)</a>""", DOT).findAll(block).mapNotNull { m ->
-            val json = decodeBase64(m.groupValues[1]) ?: return@mapNotNull null
-            val id = Regex(""""id"\s*:\s*"?(\d+)""").find(json)?.groupValues?.get(1)?.toLongOrNull() ?: return@mapNotNull null
-            val index = Regex(""""i"\s*:\s*"?(\d+)""").find(json)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
-            val q = Regex(""""q"\s*:\s*"([^"]*)"""").find(json)?.groupValues?.get(1).orEmpty()
-            OdMirror(clean(m.groupValues[2]), id, index, q)
-        }.toList()
-    }
+    fun mirrors(html: String): List<OdMirror> = core.odMirrors(html)
 
     /** (nonce action, embed action) from the episode page's inline script; hard-coded values only as a fallback. */
-    fun actions(html: String): Pair<String, String> {
-        val hash = """["']([0-9a-f]{32})["']"""
-        val embed = Regex("""nonce\s*:[^{}]*?action\s*:\s*$hash""").find(html)?.groupValues?.get(1)
-        val all = Regex("""action\s*:\s*$hash""").findAll(html).map { it.groupValues[1] }.toList()
-        val nonce = Regex("""data\s*:\s*\{\s*action\s*:\s*$hash\s*\}""").find(html)?.groupValues?.get(1)
-            ?: all.firstOrNull { it != embed }
-        return (nonce ?: FALLBACK_NONCE_ACTION) to (embed ?: FALLBACK_EMBED_ACTION)
-    }
+    fun actions(html: String): Pair<String, String> = core.odActions(html).let { it.nonceAction to it.embedAction }
 
-    fun jsonData(json: String): String? = Regex(""""data"\s*:\s*"([^"]*)"""").find(json)?.groupValues?.get(1)?.takeIf { it.isNotEmpty() }
+    fun jsonData(json: String): String? = core.odJsonData(json)
 
-    fun decodeBase64(s: String): String? = runCatching { String(Base64.decode(s, Base64.DEFAULT), Charsets.UTF_8) }.getOrNull()
+    fun decodeBase64(s: String): String? = core.odDecodeBase64(s)
 
-    fun iframeSrc(html: String): String? = Regex("""<iframe[^>]+src="([^"]+)"""", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)?.replace("&amp;", "&")
+    fun iframeSrc(html: String): String? = core.odIframeSrc(html)
 
     /** desustream player pages: odcdn keeps `const videoURL = "...mp4"`, odstream a playerjs `file:"...mp4"`. */
-    fun desustreamVideo(html: String): String? =
-        Regex("""const videoURL\s*=\s*"([^"]+)"""").find(html)?.groupValues?.get(1)
-            ?: Regex("""file\s*:\s*"([^"]+\.mp4[^"]*)"""").find(html)?.groupValues?.get(1)
+    fun desustreamVideo(html: String): String? = core.odDesustreamVideo(html)
 
     /** Mp4 download rows that offer Pixeldrain ("Pdrain"): quality plus the link to follow. */
-    fun downloads(html: String): List<OdDownload> {
-        val block = html.substringAfter("""class="download"""", "")
-        return Regex("""<li>(.*?)</li>""", DOT).findAll(block).mapNotNull { li ->
-            val row = li.groupValues[1]
-            val quality = Regex("""<strong>\s*Mp4\s*(\d{3,4}p)\s*</strong>""", DOT).find(row)?.groupValues?.get(1) ?: return@mapNotNull null
-            val href = Regex("""<a href="([^"]+)"[^>]*>\s*(?:Pdrain|Pixeldrain)\s*</a>""", DOT).find(row)?.groupValues?.get(1) ?: return@mapNotNull null
-            OdDownload(quality, href.replace("&amp;", "&"))
-        }.toList()
-    }
+    fun downloads(html: String): List<OdDownload> = core.odDownloads(html)
 }

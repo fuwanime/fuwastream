@@ -26,8 +26,8 @@ Needs rustup (reads `rust-toolchain.toml`), `cargo install cargo-ndk --locked`, 
 
 ## Shared cases
 
-`fuwa-core/tests/meta_cases.json` and `tests/backup_cases/*.json` hold the expected values (derived from the Kotlin semantics). `cargo test` and the JVM
-tests (`MetaCasesTest`, `BackupCasesTest`) run the same files; `MetaParityTest` and `BackupParityTest` also run the Rust bridge and CI fails if they were skipped.
+`fuwa-core/tests/meta_cases.json` and `tests/backup_cases/*.json` hold the expected values (derived from the Kotlin semantics); the Otakudesu parsers use the golden pages in `app/src/test/resources/otakudesu`. `cargo test` and the JVM
+tests (`MetaCasesTest`, `BackupCasesTest`) run the same files; `MetaParityTest`, `BackupParityTest` and `OtakudesuParityTest` also run the Rust bridge and CI fails if they were skipped.
 
 ## Add a function
 

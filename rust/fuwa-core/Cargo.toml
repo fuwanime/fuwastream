@@ -12,3 +12,4 @@ crate-type = ["cdylib", "lib"]
 uniffi = { workspace = true }
 unicode-normalization = "0.1.26"
 serde_json = "1"
+regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-case"] }
