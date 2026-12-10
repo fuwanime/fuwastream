@@ -281,7 +281,7 @@
     <string name="firstrun_next">下一步</string>
     <string name="firstrun_done">完成</string>
     <string name="whats_new_title">%1$s 新内容</string>
-    <string name="whats_new_body_3_1">• 顶部栏新增带标签的 Anime | Manga 切换\n• 漫画模式的发现页无需搜索即可浏览目录\n• 漫画模式使用粉色强调色\n• 漫画首页以继续阅读和最新更新开头\n• 动漫首页焦点：继续观看与热门\n• 按天显示的漫画日程（基于检测到的章节）及预估发布日</string>
+    <string name="whats_new_body_3_2">• Wi-Fi 下自动画质现可达 1080p（视片源而定）\n• 移动数据新增 1080p 选项\n• 右上角显示带头像框的个人头像，点按即可更换头像框\n• 头像框新增稀有度：樱花、渐变海洋、旋转黄金</string>
     <string name="mine_whats_new">新内容</string>
     <string name="mine_whats_new_desc">此版本的更新</string>
     <string name="storage_title">存储</string>
