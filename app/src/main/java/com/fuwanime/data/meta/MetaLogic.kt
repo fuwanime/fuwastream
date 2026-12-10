@@ -1,6 +1,7 @@
 package com.fuwanime.data.meta
 
-import java.text.Normalizer
+import com.fuwanime.data.core.NativeCore
+import com.fuwanime.data.core.TitleCandidate
 import kotlin.math.abs
 
 enum class LinkState { LINKED, NONE, UNLINKED }
@@ -38,25 +39,14 @@ enum class SegmentKind { OP, ED, RECAP }
 
 data class SkipSegment(val kind: SegmentKind, val startMs: Long, val endMs: Long)
 
-private val SEASON_WORDS = Regex("\\b(season|the|part|cour)\\b")
-private val NON_ALNUM = Regex("[^a-z0-9]")
-private val MARKS = Regex("\\p{M}+")
-
 /** Compares titles across sources: accents folded, punctuation and words like "season" dropped. Non-Latin text → "". */
-fun normTitle(s: String?): String {
-    if (s.isNullOrBlank()) return ""
-    val ascii = MARKS.replace(Normalizer.normalize(s, Normalizer.Form.NFKD), "").lowercase()
-    return NON_ALNUM.replace(SEASON_WORDS.replace(ascii, " "), "")
-}
+fun normTitle(s: String?): String = NativeCore.bridge.normTitle(s)
 
 fun pickMatch(title: String, synonyms: List<String>, airedYear: Int?, candidates: List<AniListMedia>, yearTolerance: Int): AniListMedia? {
-    val wanted = (listOf(title) + synonyms).map(::normTitle).filter { it.isNotEmpty() }.toSet()
-    if (wanted.isEmpty()) return null
-    return candidates.firstOrNull { c ->
-        val names = (listOf(c.title.romaji, c.title.english, c.title.native) + c.synonyms).map(::normTitle).filter { it.isNotEmpty() }
-        val year = c.seasonYear ?: c.startDate?.year
-        names.any { it in wanted } && (airedYear == null || (year != null && abs(year - airedYear) <= yearTolerance))
+    val named = candidates.map { c ->
+        TitleCandidate((listOf(c.title.romaji, c.title.english, c.title.native) + c.synonyms).filterNotNull(), c.seasonYear ?: c.startDate?.year)
     }
+    return NativeCore.bridge.pickMatchIndex(title, synonyms, airedYear, named, yearTolerance)?.let(candidates::get)
 }
 
 fun synonymsOf(alternativeTitles: String): List<String> =

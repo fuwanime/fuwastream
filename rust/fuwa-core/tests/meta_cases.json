@@ -1,0 +1,654 @@
+{
+ "_comment": "Expected values come from the Kotlin MetaLogic semantics (java.text.Normalizer NFKD, \\p{M}, Locale.ROOT lowercase, ASCII \\b) evaluated on a JDK. norm: normTitle(in) == out. match: pickMatch over candidates, expected is the index of the chosen candidate or null.",
+ "norm": [
+  {
+   "in": "Shingeki no Kyojin: Season 2",
+   "out": "shingekinokyojin2"
+  },
+  {
+   "in": "Shuumatsu no Walküre",
+   "out": "shuumatsunowalkure"
+  },
+  {
+   "in": "僕のヒーローアカデミア",
+   "out": ""
+  },
+  {
+   "in": "Boku no Hero Academia 2nd Season",
+   "out": "bokunoheroacademia2nd"
+  },
+  {
+   "in": "Kimetsu no Yaiba: Yuukaku-hen",
+   "out": "kimetsunoyaibayuukakuhen"
+  },
+  {
+   "in": "Sousou no Frieren",
+   "out": "sousounofrieren"
+  },
+  {
+   "in": "Re:Zero kara Hajimeru Isekai Seikatsu Season 2 Part 2",
+   "out": "rezerokarahajimeruisekaiseikatsu22"
+  },
+  {
+   "in": "Fate/Zero",
+   "out": "fatezero"
+  },
+  {
+   "in": "Fate/stay night: Unlimited Blade Works",
+   "out": "fatestaynightunlimitedbladeworks"
+  },
+  {
+   "in": "Steins;Gate 0",
+   "out": "steinsgate0"
+  },
+  {
+   "in": "Mob Psycho 100 III",
+   "out": "mobpsycho100iii"
+  },
+  {
+   "in": "JoJo's Bizarre Adventure: Stardust Crusaders",
+   "out": "jojosbizarreadventurestardustcrusaders"
+  },
+  {
+   "in": "Jujutsu Kaisen 2nd Season",
+   "out": "jujutsukaisen2nd"
+  },
+  {
+   "in": "Oshi no Ko",
+   "out": "oshinoko"
+  },
+  {
+   "in": "Tensei shitara Slime Datta Ken 3rd Season",
+   "out": "tenseishitaraslimedattaken3rd"
+  },
+  {
+   "in": "The Rising of the Shield Hero Season 3",
+   "out": "risingofshieldhero3"
+  },
+  {
+   "in": "Kaguya-sama wa Kokurasetai: Ultra Romantic",
+   "out": "kaguyasamawakokurasetaiultraromantic"
+  },
+  {
+   "in": "Spy x Family Part 2",
+   "out": "spyxfamily2"
+  },
+  {
+   "in": "Dr. STONE: New World Part 3 (Cour 2)",
+   "out": "drstonenewworld32"
+  },
+  {
+   "in": "Pokémon Horizons: The Series",
+   "out": "pokemonhorizonsseries"
+  },
+  {
+   "in": "Ōkami-san to Shichinin no Nakama-tachi",
+   "out": "okamisantoshichininnonakamatachi"
+  },
+  {
+   "in": "Tōkyō Ghoul √A",
+   "out": "tokyoghoula"
+  },
+  {
+   "in": "Hataraku Maou-sama!!",
+   "out": "hatarakumaousama"
+  },
+  {
+   "in": "Ranma ½",
+   "out": "ranma12"
+  },
+  {
+   "in": "Ｓｕｐｅｒ　Ｃｕｂ",
+   "out": "supercub"
+  },
+  {
+   "in": "Sword Art Online: Alicization – War of Underworld",
+   "out": "swordartonlinealicizationwarofunderworld"
+  },
+  {
+   "in": "ＳＡＯ ①",
+   "out": "sao1"
+  },
+  {
+   "in": "Mushoku Tensei II: Isekai Ittara Honki Dasu Part 2",
+   "out": "mushokutenseiiiisekaiittarahonkidasu2"
+  },
+  {
+   "in": "   ",
+   "out": ""
+  },
+  {
+   "in": "",
+   "out": ""
+  },
+  {
+   "in": "Thepart",
+   "out": "thepart"
+  },
+  {
+   "in": "the_season",
+   "out": "theseason"
+  },
+  {
+   "in": "Season of the Season",
+   "out": "of"
+  },
+  {
+   "in": "Gintama°",
+   "out": "gintama"
+  },
+  {
+   "in": "Ångström",
+   "out": "angstrom"
+  },
+  {
+   "in": "Naruto: Shippuuden",
+   "out": "narutoshippuuden"
+  },
+  {
+   "in": "Nichijou - My Ordinary Life",
+   "out": "nichijoumyordinarylife"
+  },
+  {
+   "in": "Vinland Saga Season 2",
+   "out": "vinlandsaga2"
+  },
+  {
+   "in": "Hunter × Hunter (2011)",
+   "out": "hunterhunter2011"
+  },
+  {
+   "in": "Zom 100: Zombie ni Naru made ni Shitai 100 no Koto",
+   "out": "zom100zombieninarumadenishitai100nokoto"
+  },
+  {
+   "in": "86 -Eighty Six- Part 2",
+   "out": "86eightysix2"
+  },
+  {
+   "in": "Ōoku: The Inner Chambers",
+   "out": "ookuinnerchambers"
+  },
+  {
+   "in": "Žižkov Straße",
+   "out": "zizkovstrae"
+  },
+  {
+   "in": "İstanbul",
+   "out": "istanbul"
+  },
+  {
+   "in": "Ｔｈｅ　Ｓｅａｓｏｎ",
+   "out": ""
+  },
+  {
+   "in": "カウボーイビバップ Cowboy Bebop",
+   "out": "cowboybebop"
+  },
+  {
+   "in": "ガンダム The Origin",
+   "out": "origin"
+  },
+  {
+   "in": "Cour",
+   "out": ""
+  },
+  {
+   "in": "COUR 2",
+   "out": "2"
+  },
+  {
+   "in": "Mahou Shoujo Madoka★Magica",
+   "out": "mahoushoujomadokamagica"
+  },
+  {
+   "in": "Violet Evergarden: The Movie",
+   "out": "violetevergardenmovie"
+  },
+  {
+   "in": "Kono Subarashii Sekai ni Shukufuku wo! 3",
+   "out": "konosubarashiisekainishukufukuwo3"
+  },
+  {
+   "in": "Dungeon ni Deai wo Motomeru no wa Machigatteiru Darou ka IV: Fresh Part",
+   "out": "dungeonnideaiwomotomerunowamachigatteirudaroukaivfresh"
+  },
+  {
+   "in": "Bocchi the Rock!",
+   "out": "bocchirock"
+  },
+  {
+   "in": "Ore dake Level Up na Ken: Season 2 - Arise from the Shadow",
+   "out": "oredakelevelupnaken2arisefromshadow"
+  },
+  {
+   "in": "Café Parade",
+   "out": "cafeparade"
+  },
+  {
+   "in": "ﬁnal ﬂight",
+   "out": "finalflight"
+  },
+  {
+   "in": "Kaguya‐sama",
+   "out": "kaguyasama"
+  },
+  {
+   "in": "Partition",
+   "out": "partition"
+  }
+ ],
+ "match": [
+  {
+   "title": "Jujutsu Kaisen",
+   "synonyms": [],
+   "airedYear": 2020,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Jujutsu Kaisen",
+      "Jujutsu Kaisen",
+      "呪術廻戦"
+     ],
+     "year": 2020
+    }
+   ],
+   "expected": 0
+  },
+  {
+   "title": "Boku no Hero Academia S2",
+   "synonyms": [
+    "My Hero Academia Season 2"
+   ],
+   "airedYear": 2017,
+   "tolerance": 1,
+   "candidates": [
+    {
+     "names": [
+      "Boku no Hero Academia 2",
+      "My Hero Academia Season 2"
+     ],
+     "year": 2017
+    }
+   ],
+   "expected": 0
+  },
+  {
+   "title": "Kimetsu no Yaiba: Yuukaku-hen",
+   "synonyms": [],
+   "airedYear": 2021,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Kimetsu no Yaiba: Yuukaku-hen"
+     ],
+     "year": 2022
+    }
+   ],
+   "expected": null
+  },
+  {
+   "title": "Kimetsu no Yaiba: Yuukaku-hen",
+   "synonyms": [],
+   "airedYear": 2021,
+   "tolerance": 1,
+   "candidates": [
+    {
+     "names": [
+      "Kimetsu no Yaiba: Yuukaku-hen"
+     ],
+     "year": 2022
+    }
+   ],
+   "expected": 0
+  },
+  {
+   "title": "Mu Shen Ji",
+   "synonyms": [],
+   "airedYear": null,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Mu Shen Ji"
+     ],
+     "year": null
+    }
+   ],
+   "expected": 0
+  },
+  {
+   "title": "Mu Shen Ji",
+   "synonyms": [],
+   "airedYear": 2024,
+   "tolerance": 1,
+   "candidates": [
+    {
+     "names": [
+      "Mu Shen Ji"
+     ],
+     "year": null
+    }
+   ],
+   "expected": null
+  },
+  {
+   "title": "X",
+   "synonyms": [],
+   "airedYear": 2020,
+   "tolerance": 1,
+   "candidates": [],
+   "expected": null
+  },
+  {
+   "title": "Naruto",
+   "synonyms": [],
+   "airedYear": 2002,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Boruto"
+     ],
+     "year": 2017
+    },
+    {
+     "names": [
+      "NARUTO"
+     ],
+     "year": 2002
+    },
+    {
+     "names": [
+      "Naruto"
+     ],
+     "year": 2002
+    }
+   ],
+   "expected": 1
+  },
+  {
+   "title": "僕のヒーローアカデミア",
+   "synonyms": [],
+   "airedYear": 2016,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Boku no Hero Academia",
+      "僕のヒーローアカデミア"
+     ],
+     "year": 2016
+    }
+   ],
+   "expected": null
+  },
+  {
+   "title": "僕のヒーローアカデミア",
+   "synonyms": [
+    "Boku no Hero Academia"
+   ],
+   "airedYear": 2016,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Boku no Hero Academia"
+     ],
+     "year": 2016
+    }
+   ],
+   "expected": 0
+  },
+  {
+   "title": "Shuumatsu no Walkure",
+   "synonyms": [],
+   "airedYear": 2021,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Shuumatsu no Walküre"
+     ],
+     "year": 2021
+    }
+   ],
+   "expected": 0
+  },
+  {
+   "title": "Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season",
+   "synonyms": [
+    "Re:Zero Season 2"
+   ],
+   "airedYear": 2020,
+   "tolerance": 1,
+   "candidates": [
+    {
+     "names": [
+      "Re:Zero kara Hajimeru Isekai Seikatsu",
+      "Re:Life in a different world from zero"
+     ],
+     "year": 2016
+    },
+    {
+     "names": [
+      "Re:Zero kara Hajimeru Isekai Seikatsu 2nd Season",
+      "Re:ZERO -Starting Life in Another World- Season 2"
+     ],
+     "year": 2020
+    }
+   ],
+   "expected": 1
+  },
+  {
+   "title": "Sousou no Frieren",
+   "synonyms": [
+    "Frieren: Beyond Journey's End"
+   ],
+   "airedYear": 2023,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Sousou no Frieren",
+      "Frieren: Beyond Journey's End",
+      "葬送のフリーレン"
+     ],
+     "year": 2023
+    }
+   ],
+   "expected": 0
+  },
+  {
+   "title": "The Rising of the Shield Hero Season 3",
+   "synonyms": [],
+   "airedYear": 2023,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Tate no Yuusha no Nariagari Season 3",
+      "The Rising of the Shield Hero Season 3"
+     ],
+     "year": 2025
+    },
+    {
+     "names": [
+      "The Rising of the Shield Hero Season 3"
+     ],
+     "year": 2023
+    }
+   ],
+   "expected": 1
+  },
+  {
+   "title": "Fate/Zero",
+   "synonyms": [],
+   "airedYear": null,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Fate/stay night"
+     ],
+     "year": 2006
+    },
+    {
+     "names": [
+      "Fate/Zero"
+     ],
+     "year": 2011
+    }
+   ],
+   "expected": 1
+  },
+  {
+   "title": "Pokémon Horizons: The Series",
+   "synonyms": [],
+   "airedYear": 2023,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Pokemon Horizons"
+     ],
+     "year": 2023
+    }
+   ],
+   "expected": null
+  },
+  {
+   "title": "Ranma ½",
+   "synonyms": [],
+   "airedYear": 2024,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Ranma 1/2",
+      "Ranma ½"
+     ],
+     "year": 2024
+    }
+   ],
+   "expected": 0
+  },
+  {
+   "title": "Ｓｕｐｅｒ Ｃｕｂ",
+   "synonyms": [],
+   "airedYear": 2024,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Super Cub"
+     ],
+     "year": 2021
+    },
+    {
+     "names": [
+      "Super Cub"
+     ],
+     "year": 2024
+    }
+   ],
+   "expected": 1
+  },
+  {
+   "title": "The Season",
+   "synonyms": [],
+   "airedYear": 2020,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Part"
+     ],
+     "year": 2020
+    }
+   ],
+   "expected": null
+  },
+  {
+   "title": "   ",
+   "synonyms": [
+    "  "
+   ],
+   "airedYear": null,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      ""
+     ],
+     "year": null
+    }
+   ],
+   "expected": null
+  },
+  {
+   "title": "Steins;Gate 0",
+   "synonyms": [
+    "Steins;Gate Zero"
+   ],
+   "airedYear": 2018,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Steins;Gate"
+     ],
+     "year": 2011
+    },
+    {
+     "names": [
+      "Steins;Gate 0"
+     ],
+     "year": 2018
+    }
+   ],
+   "expected": 1
+  },
+  {
+   "title": "Mob Psycho 100 III",
+   "synonyms": [],
+   "airedYear": 2022,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "Mob Psycho 100 II"
+     ],
+     "year": 2019
+    },
+    {
+     "names": [
+      "Mob Psycho 100 III"
+     ],
+     "year": 2022
+    }
+   ],
+   "expected": 1
+  },
+  {
+   "title": "Oshi no Ko",
+   "synonyms": [
+    "【推しの子】"
+   ],
+   "airedYear": 2023,
+   "tolerance": 0,
+   "candidates": [
+    {
+     "names": [
+      "【Oshi no Ko】",
+      "Oshi no Ko"
+     ],
+     "year": 2023
+    }
+   ],
+   "expected": 0
+  }
+ ]
+}

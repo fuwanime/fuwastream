@@ -10,3 +10,7 @@ crate-type = ["cdylib", "lib"]
 
 [dependencies]
 uniffi = { workspace = true }
+unicode-normalization = "0.1.26"
+
+[dev-dependencies]
+serde_json = "1"

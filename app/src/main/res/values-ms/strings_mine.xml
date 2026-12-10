@@ -340,7 +340,6 @@
     <string name="nobar_close_chat">Tutup sembang</string>
     <string name="nobar_waiting_host">Telah menyertai. Menunggu hos memulakan episod</string>
     <string name="nobar_room_code_cd">Kod bilik %1$s</string>
-    <string name="whats_new_body_3_4_1">• Kualiti video naik ke 1080p secara automatik daripada sumber lain, Otakudesu diutamakan
-• Halaman Teroka terus memuatkan tajuk semasa anda skrol
-• Butang Trakteer di bar atas untuk menyokong apl</string>
+    <string name="whats_new_body_3_5">• Enjin teras baharu berasaskan Rust untuk memadankan tajuk anime dengan AniList
+• Binaan F-Droid kekal menggunakan laluan Kotlin yang sama</string>
 </resources>

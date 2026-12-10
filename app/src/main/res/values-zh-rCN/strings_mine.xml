@@ -340,7 +340,6 @@
     <string name="nobar_close_chat">关闭聊天</string>
     <string name="nobar_waiting_host">已加入，等待房主开始播放</string>
     <string name="nobar_room_code_cd">房间代码 %1$s</string>
-    <string name="whats_new_body_3_4_1">• 画质自动从其他来源升级到 1080p，优先使用 Otakudesu
-• 探索页滚动时持续加载更多标题
-• 顶栏新增 Trakteer 支持按钮</string>
+    <string name="whats_new_body_3_5">• 全新 Rust 核心引擎，用于将动画标题与 AniList 匹配
+• F-Droid 版本继续使用相同的 Kotlin 实现</string>
 </resources>

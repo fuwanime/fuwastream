@@ -340,7 +340,6 @@
     <string name="nobar_close_chat">Tutup chat</string>
     <string name="nobar_waiting_host">Bergabung. Menunggu host memulai episode</string>
     <string name="nobar_room_code_cd">Kode ruangan %1$s</string>
-    <string name="whats_new_body_3_4_1">• Kualitas video otomatis naik ke 1080p dari sumber lain, Otakudesu diprioritaskan
-• Halaman Jelajah terus memuat judul saat digulir
-• Tombol Trakteer di bar atas untuk mendukung aplikasi</string>
+    <string name="whats_new_body_3_5">• Mesin inti baru berbasis Rust untuk mencocokkan judul anime dengan AniList
+• Versi F-Droid tetap memakai jalur Kotlin yang sama</string>
 </resources>
