@@ -57,6 +57,7 @@ import com.fuwanime.data.manga.mangaCacheClient
 import com.fuwanime.data.remote.ForceCache
 import com.fuwanime.data.remote.AnimekompiSource
 import com.fuwanime.data.remote.KuramanimeSource
+import com.fuwanime.data.remote.OtakudesuSource
 import com.fuwanime.data.remote.RajadonghuaSource
 import com.fuwanime.data.remote.refererBaseFor
 import com.fuwanime.data.remote.NetworkStatus
@@ -116,6 +117,7 @@ class AppContainer(private val app: Application) {
         kuramanime = KuramanimeSource(httpClient, mature = { !settingsStore.hideMature.first() }, base = remoteBase("kr", KuramanimeSource.BASE)),
         animekompi = AnimekompiSource(httpClient, mature = { !settingsStore.hideMature.first() }, base = akBase),
         rajadonghua = RajadonghuaSource(httpClient, mature = { !settingsStore.hideMature.first() }, base = remoteBase("rj", RajadonghuaSource.BASE)),
+        otakudesu = OtakudesuSource(httpClient, base = remoteBase("od", OtakudesuSource.BASE)),
         enabled = ::remoteEnabled,
         mature = { !settingsStore.hideMature.first() },
     )
