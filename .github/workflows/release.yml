@@ -35,6 +35,11 @@ on:
         required: false
         type: boolean
         default: false
+      notes:
+        description: "Release notes (markdown). Kosong = catatan otomatis dari GitHub"
+        required: false
+        type: string
+        default: ""
 
 permissions: {}
 
@@ -278,6 +283,8 @@ jobs:
           name: FuwaStream ${{ env.VERSION_NAME }}
           target_commitish: ${{ github.sha }}
           files: dist/*
-          generate_release_notes: true
+          # Notes go in with the release itself: the in-app updater may cache whatever it first sees for an hour.
+          body: ${{ inputs.notes }}
+          generate_release_notes: ${{ inputs.notes == '' || inputs.notes == null }}
           make_latest: ${{ !inputs.prerelease }}
           prerelease: ${{ inputs.prerelease || false }}
