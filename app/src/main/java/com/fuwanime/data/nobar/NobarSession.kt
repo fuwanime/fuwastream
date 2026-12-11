@@ -148,8 +148,10 @@ class NobarSession(
     private fun onMessage(m: ServerMsg) {
         when (m) {
             is ServerMsg.Welcome -> {
-                _me.value = m.you; _isHost.value = m.you == m.host; _everyone.value = m.everyone
+                // Room contents first, host flag last: observers waiting on isHost then see the members too.
+                _me.value = m.you; _everyone.value = m.everyone
                 _members.value = m.members; _chat.value = m.chat.takeLast(MAX_CHAT_KEPT); _state.value = m.state
+                _isHost.value = m.you == m.host
             }
             is ServerMsg.State -> _state.value = m.state
             is ServerMsg.Chat -> _chat.update { (it + m.line).takeLast(MAX_CHAT_KEPT) }

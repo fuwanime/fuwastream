@@ -200,6 +200,11 @@ jobs:
         working-directory: rust
         run: cargo test --workspace
 
+      - name: Build host Rust library for JVM tests
+        # Unit tests load rust/target/release through JNA; without this a stale copy from the cargo cache is tested.
+        working-directory: rust
+        run: cargo build --release -p fuwa-core
+
       - name: Decode signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
