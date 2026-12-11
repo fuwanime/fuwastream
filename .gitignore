@@ -23,3 +23,6 @@ dist/
 
 # Compose Desktop spike (temporary, not part of the Android project yet)
 /desktop-spike/
+
+# Compose Multiplatform desktop build output
+/desktop/**/build/
