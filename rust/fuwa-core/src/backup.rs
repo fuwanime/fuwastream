@@ -64,7 +64,7 @@ pub fn should_write_backup(local_empty: bool, file_exists: bool, folder_adopted:
 
 fn expected_setting_type(key: &str) -> Option<&'static str> {
     Some(match key {
-        "theme_mode" | "video_resize" | "favorite_sort" | "manga_tap_zones" | "manga_filter" => "string",
+        "theme_mode" | "source_order" | "video_resize" | "favorite_sort" | "manga_tap_zones" | "manga_filter" => "string",
         "dynamic_color" | "amoled_black" | "reduce_transparency" | "auto_play_next" | "auto_pip" | "download_wifi_only"
         | "notify_new_episodes" | "auto_skip_op" | "notify_ongoing_anime" | "notify_new_chapters" | "jump_ahead_button" | "age_confirmed"
         | "background_audio" | "manga_data_saver" | "manga_mature" | "manga_translate" | "manga_auto_scroll" | "manga_keep_screen_on"

@@ -69,6 +69,9 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Reorder
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.ManageSearch
@@ -196,6 +199,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
     var showWhatsNew by remember { mutableStateOf(false) }
+    var showSourceOrder by remember { mutableStateOf(false) }
     val backupPrefs by vm.backupPrefs.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val res = context.resources
@@ -423,6 +427,13 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ) {
                     vm.update { setMobileDataQuality(it) }
                 }
+            }
+            item {
+                ActionRow(
+                    Icons.Rounded.Reorder,
+                    stringResource(R.string.mine_source_order),
+                    com.fuwanime.data.sourceOrder(s.sourceOrder).joinToString(" › ") { SOURCE_NAMES.getValue(it) },
+                ) { showSourceOrder = true }
             }
             item {
                 SwitchRow(Icons.Rounded.SkipNext, stringResource(R.string.mine_autoplay), stringResource(R.string.mine_autoplay_desc), s.autoPlayNext) {
@@ -753,6 +764,7 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
     }
 
     if (showWhatsNew) com.fuwanime.ui.legal.WhatsNewDialog { showWhatsNew = false }
+    if (showSourceOrder) SourceOrderDialog(com.fuwanime.data.sourceOrder(s.sourceOrder), { vm.update { setSourceOrder(it) } }) { showSourceOrder = false }
     confirm?.let { (title, action) ->
         AlertDialog(
             onDismissRequest = { confirm = null },
@@ -761,6 +773,40 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
             dismissButton = { TextButton(onClick = { confirm = null }) { Text(stringResource(R.string.mine_cancel)) } },
         )
     }
+}
+
+private val SOURCE_NAMES = mapOf("od" to "Otakudesu", "kr" to "Kuramanime", "ak" to "Animekompi")
+
+/** Reorders the anime catalogues; every move is saved at once. */
+@Composable
+private fun SourceOrderDialog(order: List<String>, onChange: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    fun move(i: Int, by: Int) = onChange(order.toMutableList().apply { add(i + by, removeAt(i)) })
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.mine_source_order)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.mine_source_order_desc), style = MaterialTheme.typography.bodyMedium)
+                order.forEachIndexed { i, id ->
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Text("${i + 1}. ${SOURCE_NAMES.getValue(id)}", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        IconButton(onClick = { move(i, -1) }, enabled = i > 0) {
+                            Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.mine_list_move_up))
+                        }
+                        IconButton(onClick = { move(i, 1) }, enabled = i < order.lastIndex) {
+                            Icon(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.mine_list_move_down))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.mine_close)) } },
+        dismissButton = {
+            TextButton(onClick = { onChange(com.fuwanime.data.DEFAULT_SOURCE_ORDER) }, enabled = order != com.fuwanime.data.DEFAULT_SOURCE_ORDER) {
+                Text(stringResource(R.string.mine_source_order_reset))
+            }
+        },
+    )
 }
 
 @Composable

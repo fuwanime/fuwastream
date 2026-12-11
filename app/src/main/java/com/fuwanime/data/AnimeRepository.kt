@@ -56,6 +56,8 @@ class AnimeRepository(
     private val enabled: (String) -> Boolean = { true },
     /** Global "Mature content" preference; false hides anime carrying explicit mature genres. */
     private val mature: suspend () -> Boolean = { false },
+    /** User's catalogue priority for fallback streams and the quality upgrade (see [sourceOrder]). */
+    private val order: suspend () -> List<String> = { DEFAULT_SOURCE_ORDER },
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     // Flights only (nothing cached afterwards): stream URLs carry expiring tokens.
@@ -352,7 +354,7 @@ class AnimeRepository(
         val key = matchKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
         if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
-        // One branch per catalogue, run in parallel; Otakudesu has priority (1080p downloads), then kr over ak however fast ak answers (#135).
+        // One branch per catalogue, run in parallel; the user's source order decides priority however fast the others answer (#135).
         val branches = catalogueBranches(title, key, number).map { it.second }
         firstByPriority(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
         throw IOException("No alternate source")
@@ -375,8 +377,8 @@ class AnimeRepository(
         } finally { scope.cancel() }
     }
 
-    /** One lookup per enabled catalogue as (episode id prefix, lookup), in priority order: Otakudesu, Kuramanime, Animekompi. */
-    private fun catalogueBranches(title: String, key: String, number: String): List<Pair<String, suspend () -> EpisodeStream?>> {
+    /** One lookup per enabled catalogue as (episode id prefix, lookup), in the user's source order. */
+    private suspend fun catalogueBranches(title: String, key: String, number: String): List<Pair<String, suspend () -> EpisodeStream?>> {
         suspend fun branch(
             search: suspend (String) -> List<Anime>,
             episodes: suspend (String) -> List<Episode>,
@@ -394,7 +396,7 @@ class AnimeRepository(
             otakudesu?.takeIf { enabled("od") }?.let { od -> "od:" to { branch(od::search, od::episodes, od::stream) } },
             kuramanime?.takeIf { enabled("kr") }?.let { kr -> "kr:" to { branch(kr::search, kr::episodes, kr::stream) } },
             animekompi?.takeIf { enabled("ak") }?.let { ak -> "ak:" to { branch(ak::search, ak::episodes, ak::stream) } },
-        )
+        ).byOrder(order())
     }
 
     /** Referer/Origin base for Animekompi and the Referer base for Rajadonghua downloads, following any remote override. */
@@ -518,6 +520,19 @@ class AnimeRepository(
         }
     }
 }
+
+/** Catalogues the user can reorder, best resolution first (Otakudesu has Pdrain 1080p). */
+val DEFAULT_SOURCE_ORDER = listOf("od", "kr", "ak")
+
+/** Parses the saved "od,kr,ak" value: unknown ids and repeats are dropped, missing ids appended in default order. */
+fun sourceOrder(saved: String?): List<String> {
+    val picked = saved.orEmpty().split(',').map { it.trim() }.filter { it in DEFAULT_SOURCE_ORDER }.distinct()
+    return picked + (DEFAULT_SOURCE_ORDER - picked.toSet())
+}
+
+/** Sorts (episode id prefix like "od:", value) pairs by [order]; ids not in it go last. */
+internal fun <T> List<Pair<String, T>>.byOrder(order: List<String>): List<Pair<String, T>> =
+    sortedBy { (prefix, _) -> order.indexOf(prefix.removeSuffix(":")).let { if (it < 0) Int.MAX_VALUE else it } }
 
 private val ROMAN_SEASON = mapOf("ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6)
 private val SEASON_PATTERNS = listOf(
