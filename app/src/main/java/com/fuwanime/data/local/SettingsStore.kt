@@ -45,6 +45,8 @@ data class AppSettings(
     val preferredQuality: Int = 720,
     /** Quality preset: "auto" (network-aware), "data_saver", "best", or "manual" ([preferredQuality]). */
     val qualityMode: String = "auto",
+    /** Catalogue priority for fallback streams and the 1080p upgrade, e.g. "od,kr,ak"; parsed by sourceOrder. */
+    val sourceOrder: String = "od,kr,ak",
     val autoPlayNext: Boolean = true,
     val autoPip: Boolean = true,
     val doubleTapSeekSeconds: Int = 10,
@@ -86,6 +88,7 @@ internal object Keys {
     val reduceTransparency = booleanPreferencesKey("reduce_transparency")
     val preferredQuality = intPreferencesKey("preferred_quality")
     val qualityMode = stringPreferencesKey("quality_mode")
+    val sourceOrder = stringPreferencesKey("source_order")
     val autoPlayNext = booleanPreferencesKey("auto_play_next")
     val autoPip = booleanPreferencesKey("auto_pip")
     val doubleTapSeekSeconds = intPreferencesKey("double_tap_seek_seconds")
@@ -269,6 +272,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setReduceTransparency(enabled: Boolean) = context.dataStore.edit { it[Keys.reduceTransparency] = enabled }
     suspend fun setPreferredQuality(height: Int) = context.dataStore.edit { it[Keys.preferredQuality] = height }
     suspend fun setQualityMode(mode: String) = context.dataStore.edit { it[Keys.qualityMode] = mode }
+    suspend fun setSourceOrder(order: List<String>) = context.dataStore.edit { it[Keys.sourceOrder] = order.joinToString(",") }
     suspend fun setAutoPlayNext(enabled: Boolean) = context.dataStore.edit { it[Keys.autoPlayNext] = enabled }
     suspend fun setAutoPip(enabled: Boolean) = context.dataStore.edit { it[Keys.autoPip] = enabled }
     suspend fun setDoubleTapSeekSeconds(seconds: Int) = context.dataStore.edit { it[Keys.doubleTapSeekSeconds] = seconds }
@@ -450,6 +454,7 @@ internal fun Preferences.toSettings(): AppSettings {
         reduceTransparency = this[Keys.reduceTransparency] ?: d.reduceTransparency,
         preferredQuality = this[Keys.preferredQuality] ?: d.preferredQuality,
         qualityMode = this[Keys.qualityMode] ?: d.qualityMode,
+        sourceOrder = this[Keys.sourceOrder] ?: d.sourceOrder,
         autoPlayNext = this[Keys.autoPlayNext] ?: d.autoPlayNext,
         autoPip = this[Keys.autoPip] ?: d.autoPip,
         doubleTapSeekSeconds = this[Keys.doubleTapSeekSeconds] ?: d.doubleTapSeekSeconds,

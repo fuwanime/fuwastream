@@ -340,6 +340,9 @@
     <string name="nobar_close_chat">Tutup chat</string>
     <string name="nobar_waiting_host">Bergabung. Menunggu host memulai episode</string>
     <string name="nobar_room_code_cd">Kode ruangan %1$s</string>
-    <string name="whats_new_body_3_6_1">• Sumber 1080p dari Otakudesu kini ditemukan untuk lebih banyak judul, termasuk Season 2 dan seterusnya
-• Chat nonton bareng yang ditutup bisa dibuka lagi dari tombol chat di atas video</string>
+    <string name="whats_new_body_3_7_0">• Urutan sumber video bisa diatur sendiri di Pengaturan › Pemutar
+• Default-nya resolusi terbaik dulu: Otakudesu, Kuramanime, Animekompi</string>
+    <string name="mine_source_order">Urutan sumber video</string>
+    <string name="mine_source_order_desc">Sumber teratas dicoba duluan saat cari cadangan dan kualitas 1080p. Default: resolusi terbaik dulu.</string>
+    <string name="mine_source_order_reset">Reset</string>
 </resources>

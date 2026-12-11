@@ -346,6 +346,9 @@
     <string name="nobar_close_chat">Close chat</string>
     <string name="nobar_waiting_host">Joined. Waiting for the host to start an episode</string>
     <string name="nobar_room_code_cd">Room code %1$s</string>
-    <string name="whats_new_body_3_6_1">• 1080p sources from Otakudesu are now found for more titles, including Season 2 and later
-• A closed watch-party chat can be reopened from the chat button above the video</string>
+    <string name="whats_new_body_3_7_0">• Set your own video source order in Settings › Player
+• Default is best resolution first: Otakudesu, Kuramanime, Animekompi</string>
+    <string name="mine_source_order">Video source order</string>
+    <string name="mine_source_order_desc">The top source is tried first for fallbacks and the 1080p upgrade. Default: best resolution first.</string>
+    <string name="mine_source_order_reset">Reset</string>
 </resources>

@@ -122,6 +122,7 @@ class AppContainer(private val app: Application) {
         otakudesu = OtakudesuSource(httpClient, base = remoteBase("od", OtakudesuSource.BASE)),
         enabled = ::remoteEnabled,
         mature = { !settingsStore.hideMature.first() },
+        order = { com.fuwanime.data.sourceOrder(settingsStore.settings.first().sourceOrder) },
     )
 
     /** For writes that must outlive the screen that started them (e.g. saving progress on exit). */

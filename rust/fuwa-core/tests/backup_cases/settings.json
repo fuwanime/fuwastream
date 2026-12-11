@@ -128,6 +128,16 @@
  ],
  "types": [
   {
+   "key": "source_order",
+   "type": "string",
+   "expected": true
+  },
+  {
+   "key": "source_order",
+   "type": "int",
+   "expected": false
+  },
+  {
    "key": "theme_mode",
    "type": "string",
    "expected": true

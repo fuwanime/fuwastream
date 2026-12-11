@@ -126,7 +126,7 @@ object KotlinCore : CoreBridge {
 
     /** Types the app reads each preference as; a backup entry with another type would crash the reader (ClassCastException). */
     private val SETTING_TYPES = mapOf(
-        "theme_mode" to "string", "video_resize" to "string", "favorite_sort" to "string",
+        "theme_mode" to "string", "source_order" to "string", "video_resize" to "string", "favorite_sort" to "string",
         "dynamic_color" to "boolean", "amoled_black" to "boolean", "reduce_transparency" to "boolean", "auto_play_next" to "boolean", "auto_pip" to "boolean",
         "download_wifi_only" to "boolean", "notify_new_episodes" to "boolean", "auto_skip_op" to "boolean",
         "notify_ongoing_anime" to "boolean", "notify_new_chapters" to "boolean",
