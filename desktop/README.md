@@ -16,6 +16,23 @@ The project uses the repository's Gradle wrapper, so run commands from the repos
 ./gradlew -p desktop :desktopApp:run
 ```
 
+The VLCJ player expects a VLC runtime. On Ubuntu/Debian, install it locally
+without root:
+
+```bash
+desktop/scripts/install-vlc-runtime.sh
+```
+
+The default location is `~/.local/share/fuwastream/vlc`; override it with
+`FUWA_VLC_ROOT`. On Windows/macOS install VLC normally (VLCJ discovers it).
+
+`vlcProbe` checks that VLCJ can load and decode a test HLS stream:
+
+```bash
+./gradlew -p desktop :desktopApp:vlcProbe
+```
+
+
 ## Package for the current OS
 
 ```bash

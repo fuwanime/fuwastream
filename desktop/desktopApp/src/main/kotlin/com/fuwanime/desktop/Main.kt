@@ -92,6 +92,9 @@ private fun DesktopApp() {
     var tab by remember { mutableStateOf(DesktopTab.HOME) }
     var query by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<PreviewTitle?>(null) }
+    var playing by remember {
+        mutableStateOf(if (System.getenv("FUWA_PLAYER_DEMO") == "1") PreviewCatalog.hero else null)
+    }
 
     Scaffold(
         topBar = {
@@ -155,7 +158,8 @@ private fun DesktopApp() {
             }
 
             when {
-                selected != null -> DetailScreen(selected!!) { selected = null }
+                playing != null -> PlayerScreen(playing!!) { playing = null }
+                selected != null -> DetailScreen(selected!!, onBack = { selected = null }, onPlay = { playing = selected })
                 tab == DesktopTab.HOME -> HomeContent(query = query, onOpen = { selected = it })
                 else -> PlaceholderTab(tab)
             }
@@ -449,7 +453,7 @@ private fun ProgressBar(progress: Float) {
 }
 
 @Composable
-private fun DetailScreen(title: PreviewTitle, onBack: () -> Unit) {
+private fun DetailScreen(title: PreviewTitle, onBack: () -> Unit, onPlay: () -> Unit) {
     var notice by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
@@ -468,7 +472,7 @@ private fun DetailScreen(title: PreviewTitle, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { notice = true }) {
+                Button(onClick = onPlay) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Tonton sekarang")
@@ -480,8 +484,8 @@ private fun DetailScreen(title: PreviewTitle, onBack: () -> Unit) {
     if (notice) {
         AlertDialog(
             onDismissRequest = { notice = false },
-            title = { Text("Pemutar desktop belum aktif") },
-            text = { Text("Shell KMP sudah jalan. Langkah berikutnya adalah menyambungkan pemutar video native desktop, lalu API katalog asli.") },
+            title = { Text("Koleksi desktop belum aktif") },
+            text = { Text("Shell KMP sudah jalan. Langkah berikutnya adalah menyambungkan database koleksi dan sinkronisasi lintas platform.") },
             confirmButton = { TextButton(onClick = { notice = false }) { Text("Mengerti") } },
         )
     }
