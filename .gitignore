@@ -20,3 +20,6 @@ debug.keystore
 *.keystore
 keystore/
 dist/
+
+# Compose Desktop spike (temporary, not part of the Android project yet)
+/desktop-spike/
