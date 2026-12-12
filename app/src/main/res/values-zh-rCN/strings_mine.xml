@@ -340,8 +340,7 @@
     <string name="nobar_close_chat">关闭聊天</string>
     <string name="nobar_waiting_host">已加入，等待房主开始播放</string>
     <string name="nobar_room_code_cd">房间代码 %1$s</string>
-    <string name="whats_new_body_3_7_0">• 可在 设置 › 播放器 中自定义视频来源顺序
-• 默认最高分辨率优先：Otakudesu、Kuramanime、Animekompi</string>
+    <string name="whats_new_body_3_7_1">• Komiku 漫画页面恢复加载，不再显示空白章节</string>
     <string name="mine_source_order">视频来源顺序</string>
     <string name="mine_source_order_desc">备用来源和 1080p 升级时优先尝试最上面的来源。默认：最高分辨率优先。</string>
     <string name="mine_source_order_reset">重置</string>

@@ -60,6 +60,14 @@ class KomikuTest {
         assertEquals("https://img.komiku.org/upload5/berserk/386/2026-08-23/1.webp", pages.first())
     }
 
+    @Test fun pagesReadLazyImagesOnAnyHost() {
+        // Komiku now lazy-loads pages through data-src on img.mangaku.top; the promo and opening banners stay out.
+        assertEquals(
+            (1..3).map { "https://img.mangaku.top/upload5/komen-fuufu/1/2026-04-15/$it.webp" },
+            parseKomikuPages(html("chapter-lazy.html")),
+        )
+    }
+
     @Test fun ids() {
         assertTrue(isKomikuId("km:berserk"))
         assertFalse(isKomikuId("sh:x"))
