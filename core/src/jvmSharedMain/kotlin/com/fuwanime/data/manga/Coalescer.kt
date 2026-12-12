@@ -16,7 +16,7 @@ import kotlin.coroutines.coroutineContext
  * that leaves does not cancel it for the others. Entries are dropped on completion: failures are not cached.
  * shortcut: no ref-counted cancel, an abandoned request runs to completion; upgrade if profiling shows waste.
  */
-internal class Coalescer<K : Any, V>(private val scope: CoroutineScope) {
+class Coalescer<K : Any, V>(private val scope: CoroutineScope) {
     private val inFlight = ConcurrentHashMap<K, Deferred<V>>()
 
     suspend fun get(key: K, block: suspend () -> V): V {
@@ -35,7 +35,7 @@ internal class Coalescer<K : Any, V>(private val scope: CoroutineScope) {
  * early name usually costs one request (parallel bursts get Cloudflare-throttled). Returns the hit of the earliest
  * name that has one; null means "searched, no match". Rethrows when every lookup threw.
  */
-internal suspend fun <T : Any> firstHit(
+suspend fun <T : Any> firstHit(
     names: List<String>, limit: Int, staggerMs: Long = 300, lookup: suspend (String) -> T?,
 ): T? = coroutineScope {
     val jobs = names.filter { it.isNotBlank() }.distinct().take(limit)
