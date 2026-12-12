@@ -20,7 +20,8 @@ class ThirdPartyHostsTest {
     )
 
     @Test fun everyHostInCodeIsInTheTable() {
-        val missing = File("src/main/java").walk().filter { it.extension == "kt" }.flatMap { f ->
+        // The scrapers live in :core since the desktop split; the privacy table must still cover their hosts.
+        val missing = (File("src/main/java").walk() + File("../core/src").walk()).filter { it.extension == "kt" }.flatMap { f ->
             f.readLines()
                 .filterNot { l -> l.trimStart().let { it.startsWith("//") || it.startsWith("*") || it.startsWith("/*") } }
                 .flatMap { line -> (url.findAll(line) + bare.findAll(line)).map { it.groupValues[1].lowercase() } }
