@@ -302,6 +302,14 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         com.fuwanime.crash.installCrashHandler(crashStore)
+        com.fuwanime.data.core.CoreConfigHolder.config = com.fuwanime.data.core.CoreConfig(
+            userAgent = AnimeApiService.USER_AGENT,
+            updateRepo = BuildConfig.UPDATE_REPO,
+            debug = BuildConfig.DEBUG,
+            versionName = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            updaterEnabled = BuildConfig.UPDATER,
+        )
         container = AppContainer(this)
         // No download can be alive at process start; this clears an APK left by a crash or kill.
         container.appScope.launch(Dispatchers.IO) { File(cacheDir, "update").deleteRecursively() }
