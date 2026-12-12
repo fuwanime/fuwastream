@@ -109,12 +109,17 @@ fun parseKomikuChapters(html: String): List<MangaChapter> {
         .toList()
 }
 
+private val LAZY_SRC = Regex("""\sdata-src="([^"]+)"""")
+private val PLAIN_SRC = Regex("""\ssrc="([^"]+)"""")
+
 /** Page images of a chapter, without Komiku's own promo banners. */
 fun parseKomikuPages(html: String): List<String> {
     val start = html.indexOf("id=\"Baca_Komik\"").takeIf { it >= 0 } ?: 0
-    return Regex("""<img[^>]+src="(https://img\.komiku[^"]+)"""").findAll(html, start)
-        .map { htmlLine(it.groupValues[1]) }
-        .filter { "/upload" in it }
+    // Pages may be lazy (data-src) and served from another image host; only uploaded pages count, not banners.
+    return Regex("""<img[^>]*>""").findAll(html, start)
+        .mapNotNull { tag -> (LAZY_SRC.find(tag.value) ?: PLAIN_SRC.find(tag.value))?.groupValues?.get(1) }
+        .map(::htmlLine)
+        .filter { it.startsWith("https://") && "/upload" in it }
         .distinct()
         .toList()
 }
