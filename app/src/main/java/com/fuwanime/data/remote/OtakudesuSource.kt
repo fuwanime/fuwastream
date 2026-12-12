@@ -228,6 +228,6 @@ object OtakudesuParse {
     /** desustream player pages: odcdn keeps `const videoURL = "...mp4"`, odstream a playerjs `file:"...mp4"`. */
     fun desustreamVideo(html: String): String? = core.odDesustreamVideo(html)
 
-    /** Mp4 download rows that offer Pixeldrain ("Pdrain"): quality plus the link to follow. */
+    /** Mp4 (else MKV) download rows that offer Pixeldrain ("Pdrain"): quality plus the link to follow. */
     fun downloads(html: String): List<OdDownload> = core.odDownloads(html)
 }

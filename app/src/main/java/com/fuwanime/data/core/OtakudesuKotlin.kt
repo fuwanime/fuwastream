@@ -159,11 +159,13 @@ internal object OtakudesuKotlin {
 
     fun downloads(html: String): List<OdDownload> {
         val block = html.substringAfter("""class="download"""", "")
-        return Regex("""<li>(.*?)</li>""", DOT).findAll(block).mapNotNull { li ->
+        val rows = Regex("""<li>(.*?)</li>""", DOT).findAll(block).mapNotNull { li ->
             val row = li.groupValues[1]
-            val quality = Regex("""<strong>\s*Mp4\s*(\d{3,4}p)\s*</strong>""", DOT).find(row)?.groupValues?.get(1) ?: return@mapNotNull null
+            val m = Regex("""<strong>\s*(Mp4|MKV)\s*(\d{3,4}p)\s*</strong>""", DOT).find(row) ?: return@mapNotNull null
             val href = Regex("""<a href="([^"]+)"[^>]*>\s*(?:Pdrain|Pixeldrain)\s*</a>""", DOT).find(row)?.groupValues?.get(1) ?: return@mapNotNull null
-            OdDownload(quality, href.replace("&amp;", "&"))
+            m.groupValues[1].equals("mp4", ignoreCase = true) to OdDownload(m.groupValues[2], href.replace("&amp;", "&"))
         }.toList()
+        // An MKV row counts only for a quality with no Mp4 row (some episodes have 1080p only as MKV).
+        return rows.filter { (mp4, r) -> mp4 || rows.none { it.first && it.second.quality == r.quality } }.map { it.second }
     }
 }

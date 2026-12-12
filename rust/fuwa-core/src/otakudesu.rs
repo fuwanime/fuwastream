@@ -57,7 +57,7 @@ pub struct OdMirror {
     pub quality: String,
 }
 
-#[derive(uniffi::Record)]
+#[derive(uniffi::Record, Clone)]
 pub struct OdDownload {
     pub quality: String,
     pub href: String,
@@ -334,16 +334,19 @@ pub fn od_desustream_video(html: String) -> Option<String> {
         .map(|c| c[1].to_string())
 }
 
-/// Mp4 download rows that offer Pixeldrain ("Pdrain"): quality plus the link to follow.
+/// Download rows that offer Pixeldrain ("Pdrain"): quality plus the link to follow.
+/// Mp4 rows first; an MKV row counts only for a quality with no Mp4 row (some episodes have 1080p only as MKV).
 #[uniffi::export]
 pub fn od_downloads(html: String) -> Vec<OdDownload> {
-    re!(r"(?is)<li>(.*?)</li>")
+    let rows: Vec<(bool, OdDownload)> = re!(r"(?is)<li>(.*?)</li>")
         .captures_iter(after(&html, r#"class="download""#))
         .filter_map(|li| {
             let row = li.get(1)?.as_str();
-            let quality = re!(r"(?is)<strong>(?-u:\s)*Mp4(?-u:\s)*([0-9]{3,4}p)(?-u:\s)*</strong>").captures(row)?[1].to_string();
+            let c = re!(r"(?is)<strong>(?-u:\s)*(Mp4|MKV)(?-u:\s)*([0-9]{3,4}p)(?-u:\s)*</strong>").captures(row)?;
             let href = re!(r#"(?is)<a href="([^"]+)"[^>]*>(?-u:\s)*(?:Pdrain|Pixeldrain)(?-u:\s)*</a>"#).captures(row)?[1].replace("&amp;", "&");
-            Some(OdDownload { quality, href })
+            Some((c[1].eq_ignore_ascii_case("mp4"), OdDownload { quality: c[2].to_string(), href }))
         })
-        .collect()
+        .collect();
+    let has_mp4 = |q: &str| rows.iter().any(|(mp4, r)| *mp4 && r.quality == q);
+    rows.iter().filter(|(mp4, r)| *mp4 || !has_mp4(&r.quality)).map(|(_, r)| r.clone()).collect()
 }
