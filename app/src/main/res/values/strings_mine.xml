@@ -340,7 +340,7 @@
     <string name="nobar_close_chat">Tutup chat</string>
     <string name="nobar_waiting_host">Bergabung. Menunggu host memulai episode</string>
     <string name="nobar_room_code_cd">Kode ruangan %1$s</string>
-    <string name="whats_new_body_3_7_1">• Gambar manga dari Komiku muncul lagi, tadinya chapter kosong</string>
+    <string name="whats_new_body_3_7_2">• 1080p dari Otakudesu sekarang ketemu juga buat episode yang cuma punya versi MKV</string>
     <string name="mine_source_order">Urutan sumber video</string>
     <string name="mine_source_order_desc">Sumber teratas dicoba duluan saat cari cadangan dan kualitas 1080p. Default: resolusi terbaik dulu.</string>
     <string name="mine_source_order_reset">Reset</string>

@@ -70,6 +70,16 @@ fn mirrors_actions_and_downloads() {
 }
 
 #[test]
+fn mkv_rows_fill_qualities_without_mp4() {
+    // Some episodes offer 1080p only as MKV; an Mp4 row still wins where both exist.
+    let rows = od_downloads(r#"<div class="download"><ul><li><strong>Mp4 720p</strong><a href="https://x.test/mp4-720">Pdrain</a></li><li><strong>MKV 720p</strong><a href="https://x.test/mkv-720">Pdrain</a></li><li><strong>MKV 1080p</strong><a href="https://x.test/mkv-1080">Pdrain</a></li></ul></div>"#.into());
+    assert_eq!(
+        rows.iter().map(|r| (r.quality.as_str(), r.href.as_str())).collect::<Vec<_>>(),
+        [("720p", "https://x.test/mp4-720"), ("1080p", "https://x.test/mkv-1080")]
+    );
+}
+
+#[test]
 fn desustream_pages_yield_their_mp4() {
     assert_eq!(od_desustream_video(ODCDN.into()).as_deref(), Some("https://cdn.example.test/anime/alpha_720p.mp4"));
     assert_eq!(od_desustream_video(ODSTREAM.into()).as_deref(), Some("https://archive.example.test/download/x/alpha.mp4"));

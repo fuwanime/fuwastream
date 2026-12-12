@@ -123,10 +123,16 @@ class OtakudesuSourceTest {
         assertEquals(null, OtakudesuParse.desustreamVideo("<html></html>"))
     }
 
-    @Test fun downloadRowsKeepMp4PixeldrainOnly() {
+    @Test fun downloadRowsPreferMp4Pixeldrain() {
         val rows = OtakudesuParse.downloads(res("episode.html"))
         assertEquals(listOf("720p", "1080p"), rows.map { it.quality })
         assertEquals("$base/dl/1080", rows[1].href)
+    }
+
+    @Test fun mkvRowsFillQualitiesWithoutMp4() {
+        // Some episodes offer 1080p only as MKV; an Mp4 row still wins where both exist.
+        val rows = OtakudesuParse.downloads("""<div class="download"><ul><li><strong>Mp4 720p</strong><a href="https://x.test/mp4-720">Pdrain</a></li><li><strong>MKV 720p</strong><a href="https://x.test/mkv-720">Pdrain</a></li><li><strong>MKV 1080p</strong><a href="https://x.test/mkv-1080">Pdrain</a></li></ul></div>""")
+        assertEquals(listOf("720p" to "https://x.test/mp4-720", "1080p" to "https://x.test/mkv-1080"), rows.map { it.quality to it.href })
     }
 
     @Test fun streamRunsTheAjaxFlowAndResolvesMirrorsAndDownloads() = runBlocking {

@@ -346,7 +346,7 @@
     <string name="nobar_close_chat">Close chat</string>
     <string name="nobar_waiting_host">Joined. Waiting for the host to start an episode</string>
     <string name="nobar_room_code_cd">Room code %1$s</string>
-    <string name="whats_new_body_3_7_1">• Komiku manga pages load again instead of showing an empty chapter</string>
+    <string name="whats_new_body_3_7_2">• Otakudesu 1080p now also found for episodes that only offer it as MKV</string>
     <string name="mine_source_order">Video source order</string>
     <string name="mine_source_order_desc">The top source is tried first for fallbacks and the 1080p upgrade. Default: best resolution first.</string>
     <string name="mine_source_order_reset">Reset</string>
