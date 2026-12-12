@@ -4,6 +4,17 @@
 plugins {
   alias(libs.plugins.kotlin.multiplatform)
   alias(libs.plugins.android.kotlin.multiplatform.library)
+  alias(libs.plugins.ksp)
+}
+
+// Libraries the jvmSharedMain folder compiles against, added to both JVM targets.
+fun org.jetbrains.kotlin.gradle.plugin.KotlinDependencyHandler.jvmSharedDeps() {
+  api(libs.okhttp)
+  api(libs.retrofit)
+  api(libs.moshi.kotlin)
+  implementation(libs.okhttp.logging)
+  implementation(libs.retrofit.converter.moshi)
+  implementation(libs.androidx.compose.runtime.annotation)
 }
 
 kotlin {
@@ -19,11 +30,29 @@ kotlin {
     commonMain.dependencies { implementation(libs.kotlinx.coroutines.core) }
     // One folder in both JVM targets: a shared intermediate source set cannot see JVM-only libraries.
     val jvmShared = "src/jvmSharedMain/kotlin"
-    androidMain { kotlin.srcDir(jvmShared) }
-    getByName("desktopMain") { kotlin.srcDir(jvmShared) }
+    androidMain {
+      kotlin.srcDir(jvmShared)
+      dependencies {
+        jvmSharedDeps()
+        // Android ships org.json in the platform; a second copy would clash.
+        compileOnly(libs.org.json)
+      }
+    }
+    getByName("desktopMain") {
+      kotlin.srcDir(jvmShared)
+      dependencies {
+        jvmSharedDeps()
+        implementation(libs.org.json)
+      }
+    }
     getByName("desktopTest").dependencies {
       implementation(libs.junit)
       implementation(libs.kotlinx.coroutines.test)
     }
   }
+}
+
+dependencies {
+  add("kspAndroid", libs.moshi.kotlin.codegen)
+  add("kspDesktop", libs.moshi.kotlin.codegen)
 }

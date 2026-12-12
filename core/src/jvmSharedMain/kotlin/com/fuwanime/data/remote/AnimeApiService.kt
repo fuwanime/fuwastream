@@ -1,6 +1,6 @@
 package com.fuwanime.data.remote
 
-import com.fuwanime.BuildConfig
+import com.fuwanime.data.core.CoreConfigHolder
 import com.squareup.moshi.Moshi
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
@@ -85,7 +85,7 @@ interface AnimeApiService {
                 )
             }
             .apply {
-                if (BuildConfig.DEBUG) {
+                if (CoreConfigHolder.config.debug) {
                     addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
                 }
             }

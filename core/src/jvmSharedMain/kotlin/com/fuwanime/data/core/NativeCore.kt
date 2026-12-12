@@ -14,7 +14,7 @@ object NativeCore {
     /** The Rust bridge when it loaded, otherwise the Kotlin implementation. */
     val bridge: CoreBridge get() = rust ?: KotlinCore
 
-    internal fun load(className: String): CoreBridge? = try {
+    fun load(className: String): CoreBridge? = try {
         val bridge = Class.forName(className).getField("INSTANCE").get(null) as CoreBridge
         bridge.apply { version() } // forces the native library to load now, inside the try
     } catch (ignored: Throwable) {

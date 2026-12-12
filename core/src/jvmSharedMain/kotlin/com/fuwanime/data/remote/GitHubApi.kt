@@ -1,6 +1,6 @@
 package com.fuwanime.data.remote
 
-import com.fuwanime.BuildConfig
+import com.fuwanime.data.core.CoreConfigHolder
 import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
@@ -43,7 +43,7 @@ fun releaseFromTag(repo: String, tag: String): GitHubRelease {
 }
 
 object GitHubApi {
-    private val LATEST_URL = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases/latest"
+    private val LATEST_URL = "https://api.github.com/repos/${CoreConfigHolder.config.updateRepo}/releases/latest"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -64,9 +64,9 @@ object GitHubApi {
 
     // The anonymous API allows 60 requests an hour per IP, so on shared or mobile networks it often answers 403.
     private fun fromRedirect(): GitHubRelease? = runCatching {
-        val request = Request.Builder().url("https://github.com/${BuildConfig.UPDATE_REPO}/releases/latest").build()
+        val request = Request.Builder().url("https://github.com/${CoreConfigHolder.config.updateRepo}/releases/latest").build()
         noRedirectClient.newCall(request).execute().use { response ->
-            tagFromReleaseLocation(response.header("Location"))?.let { releaseFromTag(BuildConfig.UPDATE_REPO, it) }
+            tagFromReleaseLocation(response.header("Location"))?.let { releaseFromTag(CoreConfigHolder.config.updateRepo, it) }
         }
     }.getOrNull()
 

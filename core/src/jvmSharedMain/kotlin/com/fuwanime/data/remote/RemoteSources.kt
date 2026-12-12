@@ -16,9 +16,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 
 /** What this app understands of the maintainers' `sources.json`. Data only: URLs and flags, never code. */
-internal const val SOURCES_SCHEMA = 1
-internal const val SOURCES_MAX_BYTES = 64 * 1024
-internal const val SOURCES_URL = "https://raw.githubusercontent.com/fuwanime/fuwastream/main/sources.json"
+const val SOURCES_SCHEMA = 1
+const val SOURCES_MAX_BYTES = 64 * 1024
+const val SOURCES_URL = "https://raw.githubusercontent.com/fuwanime/fuwastream/main/sources.json"
 private const val TTL_MS = 6L * 60 * 60 * 1000
 
 /** One source's remote entry. [host] is a validated bare DNS name (no scheme, port or path), or null for the compiled one. */
@@ -45,7 +45,7 @@ private val BAD_SUFFIXES = listOf("localhost", "local", "internal", "intranet", 
  * The host of a safe `baseUrl`, or null. Accepts only `https://name.tld` with an optional `:443` and `/`: no userinfo,
  * other port, path, query, fragment, IP literal (any notation: the TLD must be letters), or local-looking name.
  */
-internal fun validBaseHost(raw: String): String? {
+fun validBaseHost(raw: String): String? {
     if (raw.length > 200) return null
     val host = URL_RE.matchEntire(raw)?.groupValues?.get(1)?.lowercase() ?: return null
     if (!HOST_RE.matches(host) || host in PUBLIC_SUFFIXES) return null
@@ -57,7 +57,7 @@ internal fun validBaseHost(raw: String): String? {
 }
 
 /** Null when [json] is oversize, not an object, not JSON, or from a newer schema; per-field type errors drop only that field. */
-internal fun parseRemoteSourcesOrNull(json: String): RemoteSources? = try {
+fun parseRemoteSourcesOrNull(json: String): RemoteSources? = try {
     if (json.length > SOURCES_MAX_BYTES) null else {
         val root = Moshi.Builder().build().adapter(Map::class.java).fromJson(json) as? Map<*, *>
         val schema = (root?.get("schema") as? Double)

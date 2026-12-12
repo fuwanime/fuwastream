@@ -38,7 +38,7 @@ data class TrailerStreams(val video: String, val audio: String?, val label: Stri
 }
 
 /** Extracts the YouTube video id from watch/short/youtu.be/embed URLs; null when it is not YouTube. */
-internal fun trailerVideoId(url: String): String? {
+fun trailerVideoId(url: String): String? {
     val clean = url.trim()
     return runCatching {
         val uri = URI(clean)
@@ -55,7 +55,7 @@ internal fun trailerVideoId(url: String): String? {
 }
 
 /** Extracts the Dailymotion video id from a video URL; null when it is not Dailymotion. */
-internal fun dailymotionVideoId(url: String): String? = runCatching {
+fun dailymotionVideoId(url: String): String? = runCatching {
     val uri = URI(url.trim())
     if (uri.host?.removePrefix("www.").orEmpty() != "dailymotion.com") return@runCatching null
     uri.path?.trim('/')?.substringAfterLast('/')?.takeIf(String::isNotBlank)
