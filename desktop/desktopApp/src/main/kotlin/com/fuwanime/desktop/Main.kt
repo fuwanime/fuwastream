@@ -40,9 +40,6 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -91,7 +88,6 @@ fun main() = application {
 private fun DesktopApp() {
     var tab by remember { mutableStateOf(DesktopTab.HOME) }
     var query by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<PreviewTitle?>(null) }
 
     Scaffold(
         topBar = {
@@ -154,9 +150,8 @@ private fun DesktopApp() {
                 Spacer(Modifier.height(8.dp))
             }
 
-            when {
-                selected != null -> DetailScreen(selected!!) { selected = null }
-                tab == DesktopTab.HOME -> HomeContent(query = query, onOpen = { selected = it })
+            when (tab) {
+                DesktopTab.HOME -> HomeContent()
                 else -> PlaceholderTab(tab)
             }
         }
@@ -182,33 +177,24 @@ private fun Wordmark() {
 }
 
 @Composable
-private fun HomeContent(query: String, onOpen: (PreviewTitle) -> Unit) {
-    val needle = query.trim()
-    val continueItems = PreviewCatalog.continueWatching.filter {
-        needle.isBlank() || it.title.contains(needle, ignoreCase = true)
-    }
-    val latestItems = PreviewCatalog.latest.filter {
-        needle.isBlank() || it.title.contains(needle, ignoreCase = true)
-    }
+private fun HomeContent() {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 20.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
-        if (needle.isBlank()) item { HeroCard(onOpen = { onOpen(PreviewCatalog.hero) }) }
+        item { HeroCard() }
         item {
             SectionHeader(
-                title = if (needle.isBlank()) "Lanjutkan Nonton" else "Hasil Pencarian",
-                subtitle = if (needle.isBlank()) "Langsung lanjut dari episode terakhir" else "Untuk “$needle”",
-                action = if (needle.isBlank()) "Lihat semua" else null,
+                title = "Lanjutkan Nonton",
+                subtitle = "Langsung lanjut dari episode terakhir",
+                action = "Lihat semua",
             )
         }
-        if (continueItems.isNotEmpty()) {
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    items(continueItems, key = { it.id }) { title ->
-                        ContinueCard(title) { onOpen(title) }
-                    }
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(PreviewCatalog.continueWatching, key = { it.id }) { title ->
+                    ContinueCard(title)
                 }
             }
         }
@@ -219,21 +205,12 @@ private fun HomeContent(query: String, onOpen: (PreviewTitle) -> Unit) {
                 action = "Jelajah",
             )
         }
-        if (latestItems.isEmpty()) {
-            item {
-                Text(
-                    "Tidak ada hasil untuk “$needle”.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            items(latestItems.chunked(4)) { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    row.forEach { title ->
-                        LatestCard(title, Modifier.weight(1f)) { onOpen(title) }
-                    }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+        items(PreviewCatalog.latest.chunked(4)) { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                row.forEach { title ->
+                    LatestCard(title, Modifier.weight(1f))
                 }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
         item {
@@ -285,7 +262,7 @@ private fun SectionHeader(title: String, subtitle: String? = null, action: Strin
 }
 
 @Composable
-private fun HeroCard(onOpen: () -> Unit) {
+private fun HeroCard() {
     val hero = PreviewCatalog.hero
     Card(
         shape = RoundedCornerShape(28.dp),
@@ -334,7 +311,7 @@ private fun HeroCard(onOpen: () -> Unit) {
                     color = Color.White.copy(alpha = 0.9f),
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onOpen) {
+                Button(onClick = {}) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("Tonton ${hero.episodeLabel}")
@@ -345,9 +322,9 @@ private fun HeroCard(onOpen: () -> Unit) {
 }
 
 @Composable
-private fun ContinueCard(title: PreviewTitle, onOpen: () -> Unit) {
+private fun ContinueCard(title: PreviewTitle) {
     Card(
-        onClick = onOpen,
+        onClick = {},
         modifier = Modifier.width(310.dp).height(132.dp),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -371,9 +348,9 @@ private fun ContinueCard(title: PreviewTitle, onOpen: () -> Unit) {
 }
 
 @Composable
-private fun LatestCard(title: PreviewTitle, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+private fun LatestCard(title: PreviewTitle, modifier: Modifier = Modifier) {
     Card(
-        onClick = onOpen,
+        onClick = {},
         modifier = modifier.height(188.dp),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -444,45 +421,6 @@ private fun ProgressBar(progress: Float) {
         Box(
             Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp).clip(RoundedCornerShape(50))
                 .background(MaterialTheme.colorScheme.primary),
-        )
-    }
-}
-
-@Composable
-private fun DetailScreen(title: PreviewTitle, onBack: () -> Unit) {
-    var notice by remember { mutableStateOf(false) }
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        TextButton(onClick = onBack) { Text("← Kembali") }
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Poster(title, Modifier.width(220.dp).height(300.dp), showBadge = true)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(title.title, style = MaterialTheme.typography.headlineLarge)
-                Text(title.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    title.synopsis.ifBlank {
-                        "Detail katalog desktop sedang disiapkan. Data ini masih memakai preview lokal."
-                    },
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = { notice = true }) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Tonton sekarang")
-                }
-                TextButton(onClick = { notice = true }) { Text("Tambah ke koleksi") }
-            }
-        }
-    }
-    if (notice) {
-        AlertDialog(
-            onDismissRequest = { notice = false },
-            title = { Text("Pemutar desktop belum aktif") },
-            text = { Text("Shell KMP sudah jalan. Langkah berikutnya adalah menyambungkan pemutar video native desktop, lalu API katalog asli.") },
-            confirmButton = { TextButton(onClick = { notice = false }) { Text("Mengerti") } },
         )
     }
 }
