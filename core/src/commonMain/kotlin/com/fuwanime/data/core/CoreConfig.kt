@@ -10,7 +10,14 @@ data class CoreConfig(
     val updaterEnabled: Boolean,
 )
 
-/** Set once at startup, before any shared code runs. */
+/** Android replaces this at startup; the default keeps plain JVM tests and tools working. */
 object CoreConfigHolder {
-    lateinit var config: CoreConfig
+    var config = CoreConfig(
+        userAgent = "",
+        updateRepo = "fuwanime/fuwastream",
+        debug = false,
+        versionName = "0",
+        versionCode = 0,
+        updaterEnabled = true,
+    )
 }

@@ -1,7 +1,7 @@
 package com.fuwanime.data.core
 
 /** Reference html/json readers for Otakudesu (the Rust port in otakudesu.rs mirrors every regex); reached through [KotlinCore]. */
-internal object OtakudesuKotlin {
+object OtakudesuKotlin {
     private val DOT = setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
 
     // Last-known values, used only when the inline script cannot be read.

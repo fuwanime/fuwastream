@@ -59,9 +59,6 @@ sealed interface BackupResult {
     data object Corrupt : BackupResult
 }
 
-@JsonClass(generateAdapter = true)
-internal data class BackupHeader(val format: Int?, val app: String?)
-
 object BackupCodec {
     const val FORMAT = 5
     const val APP = "fuwanime"

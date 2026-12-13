@@ -41,7 +41,7 @@ data class AkAnimePage(val items: List<Anime>, val hasMore: Boolean)
  * `nextAirTime` as "HH:mm" (see airTime()), so convert to WIB and emit "yyyy-MM-dd HH:mm",
  * matching what Kuramanime's schedule sends. Unparseable input is passed through unchanged.
  */
-internal fun wibLocalTime(isoUtc: String): String {
+fun wibLocalTime(isoUtc: String): String {
     if (!isoUtc.contains('T')) return isoUtc
     return runCatching {
         val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply {
