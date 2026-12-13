@@ -40,16 +40,15 @@ class BackupTree private constructor(private val root: JSONObject) {
 
     /** Sets each given key to its (type, value); entries for other keys stay exactly as they were. */
     fun withSettings(values: Map<String, Pair<String, String>>): BackupTree {
+        // A refused value must not erase the one already in the file.
+        val accepted = values.filter { (key, tv) -> NativeCore.bridge.settingTypeAccepted(key, tv.first) }
         val kept = JSONArray()
         val entries = list("settings")
         for (i in 0 until entries.length()) {
             val e = entries.optJSONObject(i) ?: continue
-            if (e.optString("key") !in values) kept.put(e)
+            if (e.optString("key") !in accepted) kept.put(e)
         }
-        for ((key, tv) in values) {
-            if (!NativeCore.bridge.settingTypeAccepted(key, tv.first)) continue
-            kept.put(JSONObject().put("key", key).put("type", tv.first).put("value", tv.second))
-        }
+        for ((key, tv) in accepted) kept.put(JSONObject().put("key", key).put("type", tv.first).put("value", tv.second))
         return replaceList("settings", kept)
     }
 
