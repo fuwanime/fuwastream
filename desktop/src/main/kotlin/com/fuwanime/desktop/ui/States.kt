@@ -36,11 +36,18 @@ fun PrimaryPill(label: String, modifier: Modifier = Modifier, onClick: () -> Uni
 
 /** A secondary action: same height, one lightness step above the card. */
 @Composable
-fun QuietPill(label: String, modifier: Modifier = Modifier, selected: Boolean = false, onClick: () -> Unit) {
+fun QuietPill(label: String, modifier: Modifier = Modifier, selected: Boolean = false, onPanel: Boolean = false, onClick: () -> Unit) {
+    // On a card the pill needs the next lightness step to show; selection there is the white inversion.
+    val ground = when {
+        onPanel && selected -> Fuwa.text
+        onPanel -> Fuwa.nested
+        selected -> Fuwa.nested
+        else -> Fuwa.card
+    }
     Box(
-        modifier.height(Fuwa.control).clip(RoundedCornerShape(18.dp)).background(if (selected) Fuwa.nested else Fuwa.card).clickable(onClick = onClick).padding(horizontal = 16.dp),
+        modifier.height(Fuwa.control).clip(RoundedCornerShape(18.dp)).background(ground).clickable(onClick = onClick).padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, color = if (selected) Fuwa.text else Fuwa.text2, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, style = MaterialTheme.typography.labelLarge) }
+    ) { Text(label, color = if (onPanel && selected) Fuwa.ground else if (selected) Fuwa.text else Fuwa.text2, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, style = MaterialTheme.typography.labelLarge) }
 }
 
 @Composable

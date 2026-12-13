@@ -1,7 +1,21 @@
 package com.fuwanime.desktop.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.fuwanime.desktop.player.clock
+import com.fuwanime.desktop.res.browse_home_continue
+import com.fuwanime.desktop.store.HistoryRow
+import com.fuwanime.desktop.ui.Cover
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,11 +52,11 @@ import com.fuwanime.desktop.ui.rememberLoad
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun HomeScreen(repo: AnimeRepository, listState: LazyListState, onOpen: (Anime) -> Unit) {
+fun HomeScreen(repo: AnimeRepository, resume: List<HistoryRow>, listState: LazyListState, onResume: (HistoryRow) -> Unit, onOpen: (Anime) -> Unit) {
     var retry by remember { mutableIntStateOf(0) }
     val latest by rememberLoad(retry) { repo.latestReleases(limit = 24) }
     val popular by rememberLoad(retry) { repo.explore(page = 0, sort = SortOrder.POPULAR) }
-    HomeContent(latest, popular, listState, onRetry = { retry++ }, onOpen = onOpen)
+    HomeContent(latest, popular, listState, resume = resume, onResume = onResume, onRetry = { retry++ }, onOpen = onOpen)
 }
 
 /** "What do I watch now?": the newest episodes first, then what is popular. One gradient, behind the top only. */
@@ -51,6 +65,8 @@ fun HomeContent(
     latest: Load<List<LatestRelease>>,
     popular: Load<List<Anime>>,
     listState: LazyListState = rememberLazyListState(),
+    resume: List<HistoryRow> = emptyList(),
+    onResume: (HistoryRow) -> Unit = {},
     onRetry: () -> Unit = {},
     onOpen: (Anime) -> Unit = {},
 ) {
@@ -63,6 +79,12 @@ fun HomeContent(
             verticalArrangement = Arrangement.spacedBy(24.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 32.dp),
         ) {
+            // The first answer to "what do I watch now?" is the episode already started.
+            if (resume.isNotEmpty()) {
+                item { Centered { SectionTitle(stringResource(Res.string.browse_home_continue)) } }
+                items(resume.chunked(3)) { row -> Centered { GridRow(row, columns = 3) { h, m -> ResumeTile(h, m) { onResume(h) } } } }
+                item { Spacer(Modifier.height(8.dp)) }
+            }
             item { Centered { SectionTitle(stringResource(Res.string.browse_home_latest)) } }
             when (latest) {
                 Load.Loading -> item { Centered { SkeletonGrid() } }
@@ -87,4 +109,22 @@ fun HomeContent(
 @Composable
 internal fun Centered(content: @Composable () -> Unit) {
     Box(Modifier.widthIn(max = Fuwa.column).fillMaxWidth().padding(horizontal = 24.dp)) { content() }
+}
+
+/** A wide tile: what it is, where you stopped, and the lavender bar for how far along. */
+@Composable
+private fun ResumeTile(row: HistoryRow, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.clip(RoundedCornerShape(12.dp)).background(Fuwa.card).clickable(onClick = onClick).padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(row.animePoster, Modifier.height(84.dp), ground = Fuwa.nested)
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(row.animeTitle, color = Fuwa.text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            Text("Ep ${row.episodeNumber} · ${clock(row.positionMs)} / ${clock(row.durationMs)}", color = Fuwa.text2, fontSize = 13.sp, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Fuwa.nested)) {
+                Box(Modifier.fillMaxWidth(row.progress).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Fuwa.lavender))
+            }
+        }
+    }
 }

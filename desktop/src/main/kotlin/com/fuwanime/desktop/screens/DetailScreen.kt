@@ -36,6 +36,9 @@ import com.fuwanime.data.Episode
 import com.fuwanime.desktop.res.Res
 import com.fuwanime.desktop.res.desktop_episode_row
 import com.fuwanime.desktop.res.desktop_episodes
+import com.fuwanime.desktop.res.desktop_favorite_add
+import com.fuwanime.desktop.res.desktop_favorite_remove
+import com.fuwanime.desktop.ui.QuietPill
 import com.fuwanime.desktop.res.desktop_show_less
 import com.fuwanime.desktop.res.desktop_show_more
 import com.fuwanime.desktop.res.desktop_watch_episode
@@ -59,12 +62,12 @@ fun nextEpisodeToWatch(episodes: List<Episode>, watchedIds: Set<String>): Episod
 }
 
 @Composable
-fun DetailScreen(repo: AnimeRepository, animeId: String, watchedIds: Set<String>, listState: LazyListState, onPlay: (title: String, Episode) -> Unit) {
+fun DetailScreen(repo: AnimeRepository, animeId: String, watchedIds: Set<String>, isFavorite: Boolean, listState: LazyListState, onFavorite: (Anime) -> Unit, onPlay: (Anime, Episode) -> Unit) {
     var retry by remember { mutableIntStateOf(0) }
     val anime by rememberLoad(animeId, retry) { repo.detail(animeId) }
     val episodes by rememberLoad(animeId, retry) { repo.episodePage(animeId, 0) }
-    val title = (anime as? Load.Ready)?.value?.title ?: repo.cachedAnime(animeId)?.title.orEmpty()
-    DetailContent(anime, episodes, watchedIds, listState, onRetry = { retry++ }, onPlay = { onPlay(title, it) })
+    val known = (anime as? Load.Ready)?.value ?: repo.cachedAnime(animeId)
+    DetailContent(anime, episodes, watchedIds, listState, isFavorite = isFavorite, onFavorite = { known?.let(onFavorite) }, onRetry = { retry++ }, onPlay = { e -> known?.let { onPlay(it, e) } })
 }
 
 /** "Which episode next?": the title's own card with the one primary action, then the episodes as a table. */
@@ -74,6 +77,8 @@ fun DetailContent(
     episodes: Load<List<Episode>>,
     watchedIds: Set<String> = emptySet(),
     listState: LazyListState = rememberLazyListState(),
+    isFavorite: Boolean = false,
+    onFavorite: () -> Unit = {},
     onRetry: () -> Unit = {},
     onPlay: (Episode) -> Unit = {},
 ) {
@@ -88,7 +93,7 @@ fun DetailContent(
         when (anime) {
             Load.Loading -> item { Centered { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(264.dp).clip(RoundedCornerShape(16.dp)).background(Fuwa.card)) } }
             is Load.Failed -> item { Centered { ErrorState(anime.error, onRetry) } }
-            is Load.Ready -> item { Centered { Header(anime.value, next, onPlay) } }
+            is Load.Ready -> item { Centered { Header(anime.value, next, isFavorite, onFavorite, onPlay) } }
         }
         item { Centered { SectionTitle(stringResource(Res.string.desktop_episodes), Modifier.padding(top = 32.dp, bottom = 12.dp)) } }
         when (episodes) {
@@ -103,7 +108,7 @@ fun DetailContent(
 }
 
 @Composable
-private fun Header(anime: Anime, next: Episode?, onPlay: (Episode) -> Unit) {
+private fun Header(anime: Anime, next: Episode?, isFavorite: Boolean, onFavorite: () -> Unit, onPlay: (Episode) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Fuwa.card).padding(20.dp),
@@ -124,7 +129,10 @@ private fun Header(anime: Anime, next: Episode?, onPlay: (Episode) -> Unit) {
                 )
             }
             Spacer(Modifier.height(4.dp))
-            if (next != null) PrimaryPill(stringResource(Res.string.desktop_watch_episode, next.number)) { onPlay(next) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (next != null) PrimaryPill(stringResource(Res.string.desktop_watch_episode, next.number)) { onPlay(next) }
+                QuietPill(stringResource(if (isFavorite) Res.string.desktop_favorite_remove else Res.string.desktop_favorite_add), onPanel = true, onClick = onFavorite)
+            }
         }
     }
 }

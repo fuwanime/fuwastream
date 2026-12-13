@@ -87,6 +87,7 @@ fun PlayerScreen(
     onFullscreen: (Boolean) -> Unit,
     onNext: (() -> Unit)?,
     onBack: () -> Unit,
+    autoNext: Boolean = true,
     newEngine: () -> PlayerEngine = { VlcEngine() },
 ) {
     // No VLC runtime is a state of its own: say what is missing instead of showing a black window.
@@ -113,6 +114,9 @@ fun PlayerScreen(
     val picture: (@Composable () -> Unit)? = if (bitmap == null) null else {
         { Image(bitmap, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
     }
+
+    // The episode ran to its end: go on to the next one when the user wants that.
+    LaunchedEffect(playback.ended) { if (playback.ended) { model.saveNow(); if (autoNext) onNext?.invoke() } }
 
     fun act(action: PlayerAction) {
         when (action) {

@@ -42,7 +42,8 @@ kotlin {
       kotlin.srcDir(jvmShared)
       dependencies {
         jvmSharedDeps()
-        implementation(libs.org.json)
+        // api: BackupTree hands JSONArray/JSONObject to the desktop app.
+        api(libs.org.json)
       }
     }
     getByName("desktopTest").dependencies {

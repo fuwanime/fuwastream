@@ -53,6 +53,21 @@ class BackupTree private constructor(private val root: JSONObject) {
         return replaceList("settings", kept)
     }
 
+    /** A top-level object such as an app's own block; null when absent. */
+    fun obj(name: String): JSONObject? = root.optJSONObject(name)
+
+    fun replaceObj(name: String, value: JSONObject): BackupTree = copy().also { it.root.put(name, value) }
+
+    /** The file without [name]: for a block that must not travel in an exported backup. */
+    fun without(name: String): BackupTree = copy().also { it.root.remove(name) }
+
+    /** Every top-level name, so a caller can copy the sections it does not understand. */
+    fun names(): Set<String> = root.keys().asSequence().toSet()
+
+    fun raw(name: String): Any? = root.opt(name)
+
+    fun replaceRaw(name: String, value: Any?): BackupTree = copy().also { it.root.put(name, value) }
+
     fun toJson(): String = root.toString()
 
     private fun copy() = BackupTree(JSONObject(root.toString()))
