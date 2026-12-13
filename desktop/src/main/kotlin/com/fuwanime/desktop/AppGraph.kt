@@ -2,9 +2,10 @@ package com.fuwanime.desktop
 
 import com.fuwanime.data.AnimeRepository
 import com.fuwanime.data.AnimeStack
-import com.fuwanime.data.DEFAULT_SOURCE_ORDER
 import com.fuwanime.data.streamHeaders
 import com.fuwanime.desktop.player.PlayerDeps
+import com.fuwanime.desktop.store.Library
+import com.fuwanime.desktop.store.StateStore
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.fuwanime.data.core.CoreConfigHolder
 import com.fuwanime.data.remote.AnimeApiService
@@ -16,10 +17,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
-/** Everything the screens share, built once per run. Settings are fixed defaults until the store arrives. */
+/** Everything the screens share, built once per run. */
 class AppGraph(dataDir: File) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val httpClient: OkHttpClient = AnimeApiService.createHttpClient()
+    val library = Library(StateStore(File(dataDir, "state.json")))
 
     /** The maintainer's sources.json: kill switch and base-URL overrides, the same file Android reads. */
     private val remoteSources = RemoteSourcesStore(File(dataDir, "sources"), httpClient).also { scope.launch { it.refresh() } }
@@ -29,8 +31,8 @@ class AppGraph(dataDir: File) {
         httpClient = httpClient,
         apiHttpClient = httpClient,
         cacheOnly = null,
-        hideMature = { true },
-        order = { DEFAULT_SOURCE_ORDER },
+        hideMature = { library.hideMature },
+        order = { library.order },
         base = { id, compiled -> { remoteSources.state.value.host(id)?.let { "https://$it" } ?: compiled } },
         // versionCode 0 means an unversioned dev run: nothing is switched off by "minimum version" rules.
         enabled = { id -> remoteSources.state.value.isEnabled(id, versionCode.takeIf { it > 0 } ?: Long.MAX_VALUE) },
@@ -38,10 +40,12 @@ class AppGraph(dataDir: File) {
     val akBase: () -> String = stack.akBase
     val repository: AnimeRepository = stack.repository
 
-    fun playerDeps() = PlayerDeps(
+    fun playerDeps(savePosition: (Long, Long) -> Unit) = PlayerDeps(
         stream = repository::stream,
         alternate = repository::alternateStream,
         higher = repository::higherSources,
         headers = { url -> url.toHttpUrlOrNull()?.let { streamHeaders(it, CoreConfigHolder.config.userAgent, akBase()) }.orEmpty() },
+        preferredQuality = { library.preferredQuality },
+        savePosition = savePosition,
     )
 }

@@ -9,7 +9,7 @@ sealed interface Screen {
     data object Library : Screen
     data object Settings : Screen
     data class Detail(val animeId: String) : Screen
-    data class Player(val animeId: String, val title: String, val episode: com.fuwanime.data.Episode) : Screen
+    data class Player(val anime: com.fuwanime.data.Anime, val episode: com.fuwanime.data.Episode) : Screen
 }
 
 /** The five destinations of the top bar; opening one replaces the whole stack. */

@@ -62,7 +62,7 @@ class BackupTree private constructor(private val root: JSONObject) {
     fun without(name: String): BackupTree = copy().also { it.root.remove(name) }
 
     /** Every top-level name, so a caller can copy the sections it does not understand. */
-    fun names(): Set<String> = root.keySet().toSet()
+    fun names(): Set<String> = root.keys().asSequence().toSet()
 
     fun raw(name: String): Any? = root.opt(name)
 
