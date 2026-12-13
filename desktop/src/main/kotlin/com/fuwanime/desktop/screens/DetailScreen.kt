@@ -59,11 +59,12 @@ fun nextEpisodeToWatch(episodes: List<Episode>, watchedIds: Set<String>): Episod
 }
 
 @Composable
-fun DetailScreen(repo: AnimeRepository, animeId: String, watchedIds: Set<String>, listState: LazyListState, onPlay: (Episode) -> Unit) {
+fun DetailScreen(repo: AnimeRepository, animeId: String, watchedIds: Set<String>, listState: LazyListState, onPlay: (title: String, Episode) -> Unit) {
     var retry by remember { mutableIntStateOf(0) }
     val anime by rememberLoad(animeId, retry) { repo.detail(animeId) }
     val episodes by rememberLoad(animeId, retry) { repo.episodePage(animeId, 0) }
-    DetailContent(anime, episodes, watchedIds, listState, onRetry = { retry++ }, onPlay = onPlay)
+    val title = (anime as? Load.Ready)?.value?.title ?: repo.cachedAnime(animeId)?.title.orEmpty()
+    DetailContent(anime, episodes, watchedIds, listState, onRetry = { retry++ }, onPlay = { onPlay(title, it) })
 }
 
 /** "Which episode next?": the title's own card with the one primary action, then the episodes as a table. */

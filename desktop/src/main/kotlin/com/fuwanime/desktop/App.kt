@@ -14,6 +14,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import com.fuwanime.desktop.player.PlayerScreen
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,10 +33,29 @@ import com.fuwanime.desktop.theme.FuwaTheme
 
 /** The window's content: the top bar over the current screen. [graph] is null only in layout tests. */
 @Composable
-fun App(graph: AppGraph? = null, nav: Navigator = remember { Navigator() }) {
+fun App(graph: AppGraph? = null, nav: Navigator = remember { Navigator() }, fullscreen: Boolean = false, onFullscreen: (Boolean) -> Unit = {}) {
     FuwaTheme {
         var query by remember { mutableStateOf("") }
         val screen = nav.current
+        // The player owns the whole window: no top bar, and leaving it always leaves fullscreen too.
+        if (screen is Screen.Player && graph != null) {
+            val scope = rememberCoroutineScope()
+            key(screen.episode.id) {
+                PlayerScreen(
+                    deps = graph.playerDeps(), episode = screen.episode, title = screen.title, startMs = 0,
+                    fullscreen = fullscreen, onFullscreen = onFullscreen,
+                    onNext = {
+                        scope.launch {
+                            graph.repository.adjacentEpisode(screen.animeId, screen.episode, newer = true)?.let { next ->
+                                nav.back(); nav.go(Screen.Player(screen.animeId, screen.title, next))
+                            }
+                        }
+                    },
+                    onBack = { onFullscreen(false); nav.back() },
+                )
+            }
+            return@FuwaTheme
+        }
         // One scroll position per screen instance: going back to a list finds it where it was left.
         key(screen) {
             val listState = rememberLazyListState()
@@ -52,7 +74,7 @@ fun App(graph: AppGraph? = null, nav: Navigator = remember { Navigator() }) {
                         screen == Screen.Home -> HomeScreen(repo, listState) { repo.prime(it); nav.go(Screen.Detail(it.id)) }
                         screen == Screen.Explore -> ExploreScreen(repo, query, listState, onClearQuery = { query = "" }) { repo.prime(it); nav.go(Screen.Detail(it.id)) }
                         screen == Screen.Schedule -> ScheduleScreen(repo, favoriteIds = emptySet(), listState) { repo.prime(it); nav.go(Screen.Detail(it.id)) }
-                        screen is Screen.Detail -> DetailScreen(repo, screen.animeId, watchedIds = emptySet(), listState) { nav.go(Screen.Player(it.id)) }
+                        screen is Screen.Detail -> DetailScreen(repo, screen.animeId, watchedIds = emptySet(), listState) { title, e -> nav.go(Screen.Player(screen.animeId, title, e)) }
                         else -> Placeholder(screen)
                     }
                 }

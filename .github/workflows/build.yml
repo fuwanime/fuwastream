@@ -227,7 +227,12 @@ jobs:
         with:
           gradle-version: "9.3.1"
 
+      - name: Install libVLC for the player test
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libvlc5 vlc-plugin-base
+
       - name: Desktop tests
+        env:
+          FUWA_VLC: "1"
         run: gradle :desktop:test -PskipRust=true --stacktrace
 
       - name: Upload desktop screenshots
