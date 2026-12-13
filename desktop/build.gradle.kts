@@ -28,10 +28,11 @@ val fuwaVersionName = System.getenv("VERSION_NAME") ?: Regex("""VERSION_NAME"\) 
 val fuwaVersionCode = System.getenv("VERSION_CODE") ?: Regex("""toIntOrNull\(\) \?: (\d+)""").find(appGradle)!!.groupValues[1]
 val writeVersion by tasks.registering {
   val out = layout.buildDirectory.dir("generated/fuwaVersion")
-  inputs.property("name", fuwaVersionName)
-  inputs.property("code", fuwaVersionCode)
+  // A local copy: a task action must not reach back into the build script (configuration cache).
+  val text = "name=$fuwaVersionName\ncode=$fuwaVersionCode\n"
+  inputs.property("text", text)
   outputs.dir(out)
-  doLast { out.get().file("fuwa-version.properties").asFile.writeText("name=$fuwaVersionName\ncode=$fuwaVersionCode\n") }
+  doLast { out.get().file("fuwa-version.properties").asFile.writeText(text) }
 }
 sourceSets.main { resources.srcDir(writeVersion) }
 
