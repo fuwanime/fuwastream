@@ -100,6 +100,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fuwanime.data.label
 import com.fuwanime.data.SortOrder
 import com.fuwanime.ui.components.ErrorState
 import com.fuwanime.ui.components.LocalNavBarPadding

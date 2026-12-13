@@ -112,18 +112,17 @@ class AppContainer(private val app: Application) {
     val collectionListRepository = CollectionListRepository(database)
     val profileRepository = ProfileRepository(database, incognito)
     val mangaLibrary = MangaLibrary(database, incognito)
-    private val akBase = remoteBase("ak", AnimekompiSource.BASE)
-    val animeRepository = AnimeRepository(
-        AnimeApiService.create(apiHttpClient),
-        AnimeApiService.create(apiHttpClient.newBuilder().addInterceptor(ForceCache).build()),
-        kuramanime = KuramanimeSource(httpClient, mature = { !settingsStore.hideMature.first() }, base = remoteBase("kr", KuramanimeSource.BASE)),
-        animekompi = AnimekompiSource(httpClient, mature = { !settingsStore.hideMature.first() }, base = akBase),
-        rajadonghua = RajadonghuaSource(httpClient, mature = { !settingsStore.hideMature.first() }, base = remoteBase("rj", RajadonghuaSource.BASE)),
-        otakudesu = OtakudesuSource(httpClient, base = remoteBase("od", OtakudesuSource.BASE)),
-        enabled = ::remoteEnabled,
-        mature = { !settingsStore.hideMature.first() },
+    private val animeStack = com.fuwanime.data.AnimeStack(
+        httpClient = httpClient,
+        apiHttpClient = apiHttpClient,
+        cacheOnly = ForceCache,
+        hideMature = { settingsStore.hideMature.first() },
         order = { com.fuwanime.data.sourceOrder(settingsStore.settings.first().sourceOrder) },
+        base = ::remoteBase,
+        enabled = ::remoteEnabled,
     )
+    private val akBase = animeStack.akBase
+    val animeRepository = animeStack.repository
 
     /** For writes that must outlive the screen that started them (e.g. saving progress on exit). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -144,10 +143,9 @@ class AppContainer(private val app: Application) {
         // Animekompi's /api/episodes/stream proxy refuses requests that do not look like they come from its own page.
         addInterceptor { chain ->
             val req = chain.request()
-            val ak = refererBaseFor(req.url, AnimekompiSource.BASE, akBase())
-            chain.proceed(
-                if (ak != null) req.newBuilder().header("Referer", "$ak/").header("Origin", ak).build() else req,
-            )
+            // The player sets the User-Agent itself; only Animekompi's proxy headers are added here.
+            val extra = com.fuwanime.data.streamHeaders(req.url, AnimeApiService.USER_AGENT, akBase()) - "User-Agent"
+            chain.proceed(if (extra.isEmpty()) req else req.newBuilder().apply { extra.forEach { (k, v) -> header(k, v) } }.build())
         }
     }.build()
 

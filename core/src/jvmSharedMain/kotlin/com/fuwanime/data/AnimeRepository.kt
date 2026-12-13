@@ -1,10 +1,6 @@
 package com.fuwanime.data
 
-import com.fuwanime.R
 import com.fuwanime.ui.player.firstByPriority
-import com.fuwanime.util.UiText
-import com.fuwanime.util.UiTextException
-import androidx.annotation.StringRes
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.AnimekompiSource
 import com.fuwanime.data.remote.OtakudesuSource
@@ -31,10 +27,10 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
-enum class SortOrder(val apiValue: String, @StringRes val label: Int) {
-    POPULAR("views", R.string.common_sort_popular),
-    TITLE("alphabet", R.string.common_sort_title),
-    LATEST("latest", R.string.common_sort_latest),
+enum class SortOrder(val apiValue: String) {
+    POPULAR("views"),
+    TITLE("alphabet"),
+    LATEST("latest"),
 }
 
 /**
@@ -185,24 +181,24 @@ class AnimeRepository(
 
     private suspend fun loadDetail(id: String): Result<AnimeDetail> = io {
         if (isAnimekompiId(id)) {
-            val ak = animekompi ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
+            val ak = animekompi ?: throw SourceException(SourceError.NotFound, "ak")
             val anime = ak.detail(id)
             AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
         } else if (isKuramanimeId(id)) {
-            val kr = kuramanime ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
+            val kr = kuramanime ?: throw SourceException(SourceError.NotFound, "kr")
             val anime = kr.detail(id)
             AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
         } else if (isRajadonghuaId(id)) {
-            val rjd = rajadonghua ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
+            val rjd = rajadonghua ?: throw SourceException(SourceError.NotFound, "rj")
             val anime = rjd.detail(id)
             AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
         } else if (isOtakudesuId(id)) {
-            val od = otakudesu ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
+            val od = otakudesu ?: throw SourceException(SourceError.NotFound, "od")
             val anime = od.detail(id)
             AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
         } else {
             val data = api.detail(id).data
-            val anime = data?.movie?.toAnime() ?: throw UiTextException(UiText(R.string.common_error_anime_not_found))
+            val anime = data?.movie?.toAnime() ?: throw SourceException(SourceError.NotFound)
             val seasons = data.season.orEmpty()
                 .filter { it.id.isNotBlank() }
                 .map { SeasonEntry(it.toAnime(), it.season?.trim().orEmpty()) }
@@ -314,27 +310,27 @@ class AnimeRepository(
 
     private suspend fun loadStream(episodeId: String): Result<EpisodeStream> = io {
         if (isAnimekompiId(episodeId)) {
-            val ak = animekompi ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            val ak = animekompi ?: throw SourceException(SourceError.StreamUnavailable, "ak")
             val stream = ak.stream(episodeId)
-            if (stream.sources.isEmpty()) throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            if (stream.sources.isEmpty()) throw SourceException(SourceError.StreamUnavailable, "ak")
             stream
         } else if (isKuramanimeId(episodeId)) {
-            val kr = kuramanime ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            val kr = kuramanime ?: throw SourceException(SourceError.StreamUnavailable, "kr")
             val stream = kr.stream(episodeId)
-            if (stream.sources.isEmpty()) throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            if (stream.sources.isEmpty()) throw SourceException(SourceError.StreamUnavailable, "kr")
             stream
         } else if (isRajadonghuaId(episodeId)) {
-            val rjd = rajadonghua ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            val rjd = rajadonghua ?: throw SourceException(SourceError.StreamUnavailable, "rj")
             val stream = rjd.stream(episodeId)
-            if (stream.sources.isEmpty()) throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            if (stream.sources.isEmpty()) throw SourceException(SourceError.StreamUnavailable, "rj")
             stream
         } else if (isOtakudesuId(episodeId)) {
-            val od = otakudesu ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            val od = otakudesu ?: throw SourceException(SourceError.StreamUnavailable, "od")
             val stream = od.stream(episodeId)
-            if (stream.sources.isEmpty()) throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            if (stream.sources.isEmpty()) throw SourceException(SourceError.StreamUnavailable, "od")
             stream
         } else {
-            val data = api.stream(episodeId).data ?: throw UiTextException(UiText(R.string.common_error_stream_unavailable))
+            val data = api.stream(episodeId).data ?: throw SourceException(SourceError.StreamUnavailable)
             val servers = data.server.orEmpty().filter { it.link.isNotBlank() }
             // Prefer direct files; other types are embed pages the native player can't open.
             val direct = servers.filter { it.type.equals("direct", ignoreCase = true) }
@@ -547,10 +543,10 @@ private fun splitSeason(title: String): Pair<String, Int> {
  * Key that matches one show across catalogues: Kuramanime writes "II" or "2nd Season" where Otakudesu writes
  * "Season 2", and Otakudesu adds "(Episode 1 – 12) Subtitle Indonesia". Different seasons keep different keys.
  */
-internal fun matchKey(title: String): String {
+fun matchKey(title: String): String {
     val (base, season) = splitSeason(title)
     return base.lowercase().filter { it.isLetterOrDigit() } + if (season > 1) "s$season" else ""
 }
 
 /** What to type into another catalogue's search: the base name, since site search misses "II" or "2nd Season". */
-internal fun searchQuery(title: String): String = splitSeason(title).first
+fun searchQuery(title: String): String = splitSeason(title).first

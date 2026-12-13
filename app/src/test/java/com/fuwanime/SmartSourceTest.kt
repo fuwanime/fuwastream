@@ -76,7 +76,7 @@ class SmartSourceTest {
 
     @Test
     fun otakudesuBranchComesBeforeKuramanimeAndAnimekompi() {
-        val src = java.io.File("src/main/java/com/fuwanime/data/AnimeRepository.kt").readText()
+        val src = java.io.File("../core/src/jvmSharedMain/kotlin/com/fuwanime/data/AnimeRepository.kt").readText()
         val od = src.indexOf("\"od:\" to")
         val kr = src.indexOf("\"kr:\" to")
         val ak = src.indexOf("\"ak:\" to")
