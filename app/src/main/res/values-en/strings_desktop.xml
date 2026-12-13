@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_home_popular">Popular</string>
+    <string name="desktop_watch_episode">Watch Ep %1$s</string>
+    <string name="desktop_error_from_source">%1$s: %2$s</string>
+    <string name="desktop_try_next_source">Try another source</string>
+    <string name="desktop_episodes">Episodes</string>
+    <string name="desktop_episode_row">Episode %1$s</string>
+    <string name="desktop_show_more">Show more</string>
+    <string name="desktop_show_less">Show less</string>
+    <string name="desktop_titles_count">%1$d titles</string>
+</resources>

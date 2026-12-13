@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_home_popular">热门</string>
+    <string name="desktop_watch_episode">观看第 %1$s 集</string>
+    <string name="desktop_error_from_source">%1$s：%2$s</string>
+    <string name="desktop_try_next_source">换一个来源</string>
+    <string name="desktop_episodes">剧集</string>
+    <string name="desktop_episode_row">第 %1$s 集</string>
+    <string name="desktop_show_more">展开</string>
+    <string name="desktop_show_less">收起</string>
+    <string name="desktop_titles_count">%1$d 部作品</string>
+</resources>

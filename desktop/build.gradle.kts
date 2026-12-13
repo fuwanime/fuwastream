@@ -15,11 +15,25 @@ kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget
 val syncAndroidResources by tasks.registering(Sync::class) {
   val res = rootProject.file("app/src/main/res")
   from(res) {
+    // strings_desktop.xml holds the desktop-only texts; it sits with Android's files so each language has one home.
     include("values/strings*.xml", "values-en/strings*.xml", "values-ms/strings*.xml", "values-zh-rCN/strings*.xml")
     include("font/plus_jakarta_sans_*.ttf")
   }
   into(layout.buildDirectory.dir("androidResources"))
 }
+
+// One version for Android and desktop: the same env vars CI sets, else the values in app/build.gradle.kts.
+val appGradle = rootProject.file("app/build.gradle.kts").readText()
+val fuwaVersionName = System.getenv("VERSION_NAME") ?: Regex("""VERSION_NAME"\) \?: "([^"]+)"""").find(appGradle)!!.groupValues[1]
+val fuwaVersionCode = System.getenv("VERSION_CODE") ?: Regex("""toIntOrNull\(\) \?: (\d+)""").find(appGradle)!!.groupValues[1]
+val writeVersion by tasks.registering {
+  val out = layout.buildDirectory.dir("generated/fuwaVersion")
+  inputs.property("name", fuwaVersionName)
+  inputs.property("code", fuwaVersionCode)
+  outputs.dir(out)
+  doLast { out.get().file("fuwa-version.properties").asFile.writeText("name=$fuwaVersionName\ncode=$fuwaVersionCode\n") }
+}
+sourceSets.main { resources.srcDir(writeVersion) }
 
 compose.resources {
   packageOfResClass = "com.fuwanime.desktop.res"
@@ -37,6 +51,8 @@ dependencies {
   implementation(compose.material3)
   implementation(compose.components.resources)
   implementation(libs.kotlinx.coroutines.swing)
+  implementation(libs.coil.compose)
+  implementation(libs.coil.network.okhttp)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
 }

@@ -1,0 +1,37 @@
+package com.fuwanime.desktop
+
+import com.fuwanime.data.AnimeRepository
+import com.fuwanime.data.AnimeStack
+import com.fuwanime.data.DEFAULT_SOURCE_ORDER
+import com.fuwanime.data.core.CoreConfigHolder
+import com.fuwanime.data.remote.AnimeApiService
+import com.fuwanime.data.remote.RemoteSourcesStore
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+
+/** Everything the screens share, built once per run. Settings are fixed defaults until the store arrives. */
+class AppGraph(dataDir: File) {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val httpClient: OkHttpClient = AnimeApiService.createHttpClient()
+
+    /** The maintainer's sources.json: kill switch and base-URL overrides, the same file Android reads. */
+    private val remoteSources = RemoteSourcesStore(File(dataDir, "sources"), httpClient).also { scope.launch { it.refresh() } }
+    private val versionCode get() = CoreConfigHolder.config.versionCode.toLong()
+
+    private val stack = AnimeStack(
+        httpClient = httpClient,
+        apiHttpClient = httpClient,
+        cacheOnly = null,
+        hideMature = { true },
+        order = { DEFAULT_SOURCE_ORDER },
+        base = { id, compiled -> { remoteSources.state.value.host(id)?.let { "https://$it" } ?: compiled } },
+        // versionCode 0 means an unversioned dev run: nothing is switched off by "minimum version" rules.
+        enabled = { id -> remoteSources.state.value.isEnabled(id, versionCode.takeIf { it > 0 } ?: Long.MAX_VALUE) },
+    )
+    val akBase: () -> String = stack.akBase
+    val repository: AnimeRepository = stack.repository
+}

@@ -5,11 +5,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.fuwanime.data.core.CoreConfig
+import com.fuwanime.data.core.CoreConfigHolder
+import com.fuwanime.data.remote.AnimeApiService
+import com.fuwanime.desktop.store.appDataDir
 import java.awt.Dimension
 
-fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "FuwaStream", state = rememberWindowState(size = DpSize(1280.dp, 800.dp))) {
-        window.minimumSize = Dimension(1024, 640)
-        App()
+fun main() {
+    val version = AppVersion.load()
+    CoreConfigHolder.config = CoreConfig(
+        userAgent = AnimeApiService.USER_AGENT,
+        updateRepo = "fuwanime/fuwastream",
+        debug = false,
+        versionName = version.name,
+        versionCode = version.code,
+        updaterEnabled = true,
+    )
+    val graph = AppGraph(appDataDir())
+    application {
+        Window(onCloseRequest = ::exitApplication, title = "FuwaStream", state = rememberWindowState(size = DpSize(1280.dp, 800.dp))) {
+            window.minimumSize = Dimension(1024, 640)
+            App(graph)
+        }
     }
 }
