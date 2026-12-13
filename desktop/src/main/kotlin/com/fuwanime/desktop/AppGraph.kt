@@ -4,6 +4,9 @@ import com.fuwanime.data.AnimeRepository
 import com.fuwanime.data.AnimeStack
 import com.fuwanime.data.streamHeaders
 import com.fuwanime.desktop.player.PlayerDeps
+import com.fuwanime.desktop.player.SoundMemory
+import com.fuwanime.desktop.screens.ExploreHolder
+import com.fuwanime.desktop.ui.LoadCache
 import com.fuwanime.desktop.store.Library
 import com.fuwanime.desktop.store.StateStore
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -40,6 +43,11 @@ class AppGraph(dataDir: File) {
         enabled = { id -> remoteSources.state.value.isEnabled(id, versionCode.takeIf { it > 0 } ?: Long.MAX_VALUE) },
     )
     val akBase: () -> String = stack.akBase
+
+    /** Kept for the whole run: loaded lists (so Back does not reload them), the Explore list, and the player's volume. */
+    val loads = LoadCache()
+    val explore = ExploreHolder()
+    val sound = SoundMemory()
 
     /** A newer release, looked up once per run in the background; null until known or when there is none. */
     val update = mutableStateOf<Update?>(null)

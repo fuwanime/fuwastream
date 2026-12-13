@@ -45,6 +45,8 @@ import com.fuwanime.desktop.ui.Cover
 import com.fuwanime.desktop.ui.EmptyState
 import com.fuwanime.desktop.ui.ErrorState
 import com.fuwanime.desktop.ui.Load
+import com.fuwanime.desktop.ui.LoadCache
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.fuwanime.desktop.ui.QuietPill
 import com.fuwanime.desktop.ui.rememberLoad
 import java.time.DayOfWeek
@@ -68,11 +70,11 @@ fun daysFrom(today: DayOfWeek): List<ScheduleDay> =
     ScheduleDay.entries.let { all -> val start = all.indexOfFirst { it.dayOfWeek == today }; all.drop(start) + all.take(start) }
 
 @Composable
-fun ScheduleScreen(repo: AnimeRepository, favoriteIds: Set<String>, listState: LazyListState, onOpen: (Anime) -> Unit) {
+fun ScheduleScreen(repo: AnimeRepository, loads: LoadCache, favoriteIds: Set<String>, listState: LazyListState, onOpen: (Anime) -> Unit) {
     val days = remember { daysFrom(LocalDate.now().dayOfWeek) }
-    var day by remember { mutableStateOf(days.first()) }
+    var day by rememberSaveable { mutableStateOf(days.first()) }
     var retry by remember { mutableIntStateOf(0) }
-    val titles by rememberLoad(day, retry) { repo.schedule(day.apiValue) }
+    val titles by rememberLoad(loads, "schedule/${day.apiValue}", retry) { repo.schedule(day.apiValue) }
     ScheduleContent(days, day, titles, favoriteIds, listState, onDay = { day = it }, onRetry = { retry++ }, onOpen = onOpen)
 }
 

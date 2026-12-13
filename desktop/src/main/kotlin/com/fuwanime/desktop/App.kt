@@ -15,6 +15,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,19 +80,21 @@ private fun Shell(graph: AppGraph?, nav: Navigator, fullscreen: Boolean, onFulls
                 fullscreen = fullscreen, onFullscreen = onFullscreen,
                 onNext = {
                     scope.launch {
-                        graph.repository.adjacentEpisode(screen.anime.id, screen.episode, newer = true)?.let { next ->
-                            nav.back(); nav.go(Screen.Player(screen.anime, next))
-                        }
+                        val next = runCatching { graph.repository.adjacentEpisode(screen.anime.id, screen.episode, newer = true) }.getOrNull()
+                        // The lookup takes a moment: if the user left this episode meanwhile, they stay where they went.
+                        if (next != null && nav.current == screen) { nav.back(); nav.go(Screen.Player(screen.anime, next)) }
                     }
                 },
                 onBack = { onFullscreen(false); nav.back() },
                 autoNext = library.autoPlayNext,
+                sound = graph.sound,
             )
         }
         return
     }
-    // One scroll position per screen instance: going back to a list finds it where it was left.
-    key(screen) {
+    // Each screen on the back stack keeps its scroll position and what it had loaded, so Back finds a list as it was left.
+    val saved = rememberSaveableStateHolder()
+    saved.SaveableStateProvider(screen.toString()) {
         val listState = rememberLazyListState()
         val scrolled by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
         Column(Modifier.fillMaxSize().background(Fuwa.ground)) {
@@ -107,7 +110,7 @@ private fun Shell(graph: AppGraph?, nav: Navigator, fullscreen: Boolean, onFulls
                 when {
                     repo == null || library == null -> Placeholder(screen)
                     screen == Screen.Home -> HomeScreen(
-                        repo, library.continueWatching(), listState,
+                        repo, graph.loads, library.continueWatching(), listState,
                         notice = graph.update.value?.let { u -> { UpdateNotice(u, ::openInBrowser) } },
                         onResume = { h ->
                             // Back from the player lands on the title's page, not on Home.
@@ -116,15 +119,15 @@ private fun Shell(graph: AppGraph?, nav: Navigator, fullscreen: Boolean, onFulls
                         },
                         onOpen = ::open,
                     )
-                    screen == Screen.Explore -> ExploreScreen(repo, query, listState, onClearQuery = { query = "" }, onOpen = ::open)
-                    screen == Screen.Schedule -> ScheduleScreen(repo, library.favoriteIds, listState, onOpen = ::open)
+                    screen == Screen.Explore -> ExploreScreen(repo, graph.explore, query, listState, onClearQuery = { query = "" }, onOpen = ::open)
+                    screen == Screen.Schedule -> ScheduleScreen(repo, graph.loads, library.favoriteIds, listState, onOpen = ::open)
                     screen == Screen.Library -> LibraryContent(
                         library.history, library.favorites, listState,
                         onOpen = { nav.go(Screen.Detail(it)) }, onRemoveHistory = library::removeHistory, onRemoveFavorite = library::removeFavorite,
                     )
                     screen == Screen.Settings -> Settings(graph, listState)
                     screen is Screen.Detail -> DetailScreen(
-                        repo, screen.animeId, library.watchedIds(screen.animeId), isFavorite = screen.animeId in library.favoriteIds, listState,
+                        repo, graph.loads, screen.animeId, library.watchedIds(screen.animeId), isFavorite = screen.animeId in library.favoriteIds, listState,
                         onFavorite = library::toggleFavorite, onPlay = { anime, e -> nav.go(Screen.Player(anime, e)) },
                     )
                     else -> Placeholder(screen)

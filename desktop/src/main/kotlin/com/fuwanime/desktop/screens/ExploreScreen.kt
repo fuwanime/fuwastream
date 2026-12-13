@@ -64,20 +64,36 @@ fun ExploreState.plusPage(page: List<Anime>): ExploreState {
     return copy(items = items + fresh, loading = false, endReached = fresh.isEmpty(), error = null)
 }
 
-@Composable
-fun ExploreScreen(repo: AnimeRepository, query: String, listState: LazyListState, onClearQuery: () -> Unit, onOpen: (Anime) -> Unit) {
-    var sort by remember { mutableStateOf(SortOrder.POPULAR) }
-    var state by remember { mutableStateOf(ExploreState()) }
-    var page by remember { mutableStateOf(0) }
-    var attempt by remember { mutableStateOf(0) }
+/** The Explore list as it stands, kept outside the screen so Back from a title finds the same rows. */
+class ExploreHolder {
+    var sort by mutableStateOf(SortOrder.POPULAR)
+    var state by mutableStateOf(ExploreState())
+    var page by mutableStateOf(0)
+    var attempt by mutableStateOf(0)
+    /** The question the current rows answer; a different one starts a new list. */
+    var asked: Pair<String, SortOrder>? = null
+}
 
-    // A new question starts a new list; typing is debounced.
+@Composable
+fun ExploreScreen(repo: AnimeRepository, holder: ExploreHolder, query: String, listState: LazyListState, onClearQuery: () -> Unit, onOpen: (Anime) -> Unit) {
+    var sort by holder::sort
+    var state by holder::state
+    var page by holder::page
+    var attempt by holder::attempt
+
+    // A new question starts a new list; typing is debounced. Coming back with the same question keeps the rows.
     LaunchedEffect(query, sort) {
+        if (holder.asked == query to sort) return@LaunchedEffect
         if (query.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
+        holder.asked = query to sort
         state = ExploreState(); page = 0; attempt++
     }
+    // Returning to rows that are already there must not ask for the same page again.
+    val loadedFor = remember { intArrayOf(-1, -1) }
     LaunchedEffect(page, attempt) {
         if (attempt == 0) return@LaunchedEffect
+        if (loadedFor[0] == -1 && state.items.isNotEmpty() && !state.loading) { loadedFor[0] = page; loadedFor[1] = attempt; return@LaunchedEffect }
+        loadedFor[0] = page; loadedFor[1] = attempt
         state = state.copy(loading = true, error = null)
         state = runSuspendCatching { repo.explore(page = page, sort = sort, keyword = query).getOrThrow() }
             .fold({ state.plusPage(it) }, { state.copy(loading = false, error = it) })

@@ -17,7 +17,14 @@ class StateStore(private val file: File, private val now: () -> Long = System::c
     private val backup = File(file.path + ".bak")
 
     /** The saved state; a damaged file falls back to the previous good copy, then to an empty state. Never throws. */
-    fun load(): BackupTree = read(file) ?: read(backup) ?: BackupTree.empty(now())
+    fun load(): BackupTree {
+        read(file)?.let { return it }
+        // A file from a newer version of the app is not ours to overwrite: set it aside before starting over.
+        runCatching {
+            if (file.exists() && BackupTree.parse(file.readText()) == TreeResult.TooNew) Files.copy(file.toPath(), File(file.path + ".newer").toPath(), REPLACE_EXISTING)
+        }
+        return read(backup) ?: BackupTree.empty(now())
+    }
 
     private fun read(f: File): BackupTree? =
         runCatching { (BackupTree.parse(f.readText()) as? TreeResult.Ok)?.tree }.getOrNull()

@@ -1,14 +1,14 @@
 package com.fuwanime.desktop.player
 
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.graphics.asComposeImageBitmap
 import java.nio.ByteBuffer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
-import org.jetbrains.skia.Image
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ImageInfo
 import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import uk.co.caprica.vlcj.player.base.MediaPlayer
@@ -36,6 +36,8 @@ class VlcEngine : PlayerEngine {
     }
     private val player = factory.mediaPlayers().newEmbeddedMediaPlayer()
     private var pixels = ByteArray(0)
+    // One native bitmap for the whole video: a new image per frame would pile up megabytes of native memory.
+    private var bitmap: Bitmap? = null
 
     private val format = object : BufferFormatCallback {
         override fun getBufferFormat(sourceWidth: Int, sourceHeight: Int): BufferFormat = RV32BufferFormat(sourceWidth, sourceHeight)
@@ -54,7 +56,11 @@ class VlcEngine : PlayerEngine {
             buffer.rewind()
             buffer.get(pixels, 0, minOf(pixels.size, buffer.remaining()))
             // RV32 is BGRA in memory, which is exactly Skia's BGRA_8888.
-            _frame.value = Image.makeRaster(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), pixels, w * 4).toComposeImageBitmap()
+            val target = bitmap?.takeIf { it.width == w && it.height == h }
+                ?: Bitmap().also { it.allocPixels(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE)); bitmap?.close(); bitmap = it }
+            target.installPixels(pixels)
+            // A new wrapper each frame is what tells Compose to draw again; the pixels behind it are shared.
+            _frame.value = target.asComposeImageBitmap()
         }
     }
 
@@ -65,7 +71,11 @@ class VlcEngine : PlayerEngine {
                 it.copy(playing = true, started = true, ended = false, hasSubtitles = mediaPlayer.subpictures().trackCount() > 0)
             }
             override fun paused(mediaPlayer: MediaPlayer) = _playback.update { it.copy(playing = false) }
-            override fun finished(mediaPlayer: MediaPlayer) = _playback.update { it.copy(playing = false, ended = true) }
+            // libVLC also reports "finished" when a stream drops mid-way; only the real end counts as ended,
+            // anything earlier is a failed source, so the player falls back instead of skipping the episode.
+            override fun finished(mediaPlayer: MediaPlayer) = _playback.update {
+                if (reachedEnd(it.positionMs, it.durationMs)) it.copy(playing = false, ended = true) else it.copy(playing = false, failed = true)
+            }
             override fun error(mediaPlayer: MediaPlayer) = _playback.update { it.copy(playing = false, failed = true) }
             override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) = _playback.update { it.copy(positionMs = newTime) }
             override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) = _playback.update { it.copy(durationMs = newLength) }
@@ -104,9 +114,11 @@ class VlcEngine : PlayerEngine {
     }
 
     override fun release() {
+        // Stop first so no frame callback runs while the bitmap goes away.
         runCatching { player.controls().stop() }
         runCatching { player.release() }
         runCatching { factory.release() }
+        runCatching { bitmap?.close(); bitmap = null }
     }
 }
 
@@ -118,3 +130,7 @@ internal fun useBundledVlc(resourcesDir: String? = System.getProperty("compose.a
     val dir = resourcesDir?.let { java.io.File(it) } ?: return
     if (java.io.File(dir, "libvlc.dll").exists()) System.setProperty("jna.library.path", dir.path)
 }
+
+/** True when playback stopped within the last 5% (or 30 s) of a known length. */
+fun reachedEnd(positionMs: Long, durationMs: Long): Boolean =
+    durationMs > 0 && durationMs - positionMs <= maxOf(durationMs / 20, 30_000L).coerceAtMost(durationMs)

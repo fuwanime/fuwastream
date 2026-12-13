@@ -71,6 +71,9 @@ import com.fuwanime.desktop.ui.PrimaryPill
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 
+/** Volume and mute as the user left them, kept for the whole run so the next episode does not start at full volume. */
+class SoundMemory(var volume: Int = 100, var muted: Boolean = false)
+
 /** "12:40" or "1:02:03". */
 fun clock(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
@@ -88,10 +91,11 @@ fun PlayerScreen(
     onNext: (() -> Unit)?,
     onBack: () -> Unit,
     autoNext: Boolean = true,
+    sound: SoundMemory = SoundMemory(),
     newEngine: () -> PlayerEngine = { VlcEngine() },
 ) {
     // No VLC runtime is a state of its own: say what is missing instead of showing a black window.
-    val engine = remember(episode.id) { runCatching(newEngine).getOrNull() }
+    val engine = remember(episode.id) { runCatching { newEngine().also { it.setVolume(sound.volume); it.setMuted(sound.muted) } }.getOrNull() }
     if (engine == null) {
         Box(Modifier.fillMaxSize().background(Fuwa.gradientTop), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -103,16 +107,17 @@ fun PlayerScreen(
     }
     val scope = rememberCoroutineScope()
     val model = remember(engine) { PlayerModel(scope, engine, deps, episode.id, title, episode.number, startMs).also { it.start() } }
-    DisposableEffect(engine) { onDispose { model.saveNow(); engine.release() } }
+    // Release always runs, whatever saving does.
+    DisposableEffect(engine) { onDispose { runCatching { model.saveNow() }; engine.release() } }
 
     val state by model.state.collectAsState()
     val playback by engine.playback.collectAsState()
-    val frame by engine.frame.collectAsState()
 
-    val bitmap = frame
-    // The whole picture, letterboxed: never cropped to fill the window.
-    val picture: (@Composable () -> Unit)? = if (bitmap == null) null else {
-        { Image(bitmap, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
+    // The whole picture, letterboxed: never cropped to fill the window. The frame is read in here, so thirty
+    // new frames a second redraw the picture only, not the controls.
+    val picture: @Composable () -> Unit = {
+        val bitmap by engine.frame.collectAsState()
+        bitmap?.let { Image(it, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize()) }
     }
 
     // The episode ran to its end: go on to the next one when the user wants that.
@@ -120,16 +125,16 @@ fun PlayerScreen(
 
     fun act(action: PlayerAction) {
         when (action) {
-            PlayerAction.TogglePlay -> engine.setPlaying(!playback.playing)
+            PlayerAction.TogglePlay -> if (playback.ended) model.replay() else engine.setPlaying(!playback.playing)
             PlayerAction.Back10 -> engine.seekTo(playback.positionMs - SEEK_STEP_MS)
             PlayerAction.Forward10 -> engine.seekTo(playback.positionMs + SEEK_STEP_MS)
             PlayerAction.Fullscreen -> onFullscreen(!fullscreen)
-            PlayerAction.Mute -> engine.setMuted(!playback.muted)
+            PlayerAction.Mute -> { sound.muted = !playback.muted; engine.setMuted(sound.muted) }
             PlayerAction.NextEpisode -> onNext?.invoke()
             // Esc leaves fullscreen first, then the player.
             PlayerAction.Escape -> if (fullscreen) onFullscreen(false) else onBack()
-            PlayerAction.VolumeUp -> engine.setVolume(playback.volume + VOLUME_STEP)
-            PlayerAction.VolumeDown -> engine.setVolume(playback.volume - VOLUME_STEP)
+            PlayerAction.VolumeUp -> { sound.volume = (playback.volume + VOLUME_STEP).coerceIn(0, 100); engine.setVolume(sound.volume) }
+            PlayerAction.VolumeDown -> { sound.volume = (playback.volume - VOLUME_STEP).coerceIn(0, 100); engine.setVolume(sound.volume) }
         }
     }
     PlayerContent(

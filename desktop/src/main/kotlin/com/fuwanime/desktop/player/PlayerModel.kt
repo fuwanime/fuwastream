@@ -78,6 +78,8 @@ class PlayerModel(
     private var usedAlternate = false
     private var upgradeChecked = false
     private var noteJob: Job? = null
+    /** The source that was playing fine before an automatic upgrade; the way back if the upgrade dies. */
+    private var beforeUpgrade: StreamSource? = null
 
     fun catalogueFor(source: StreamSource): String? = if (source.url in foreign) null else catalogue
 
@@ -115,7 +117,8 @@ class PlayerModel(
         }
         if (p.started && kotlin.math.abs(p.positionMs - lastSavedMs) >= SAVE_EVERY_MS) {
             lastSavedMs = p.positionMs
-            deps.savePosition(p.positionMs, p.durationMs)
+            // A full disk must not stop playback decisions: the next save tries again.
+            runCatching { deps.savePosition(p.positionMs, p.durationMs) }
         }
     }
 
@@ -126,6 +129,13 @@ class PlayerModel(
 
     /** A dead source steps down to the next lower one; when none is left, the other catalogues are asked once. */
     private fun onSourceFailed(ready: PlayerState.Ready, positionMs: Long) {
+        // An upgrade that dies goes straight back to the source that was working a moment ago.
+        val previous = beforeUpgrade
+        beforeUpgrade = null
+        if (previous != null && previous.url != ready.current.url) {
+            noteJob?.cancel()
+            return play(ready.sources, previous, positionMs)
+        }
         val lower = ready.sources.nextLowerThan(ready.current, tried) ?: ready.sources.firstOrNull { it.url !in tried }
         when {
             lower != null -> play(ready.sources, lower, positionMs)
@@ -152,6 +162,9 @@ class PlayerModel(
         val extra = deps.higher(title, number, episodeId.substringBefore(':', "").takeIf { it.isNotEmpty() }?.let { "$it:" }, ready.current.height).getOrNull().orEmpty()
         val target = upgradeTarget(ready.sources, extra, preferred) ?: return
         val now = _state.value as? PlayerState.Ready ?: return
+        // The lookup took a while: a source the user picked meanwhile, or a pause, wins over the upgrade.
+        if (now.current.url != ready.current.url || !engine.playback.value.playing) return
+        beforeUpgrade = now.current
         foreign += extra.map { it.url }
         val note = UpgradeNote(target.quality, target.server, previous = now.current)
         play((now.sources + extra).distinctBy { it.url }, target, engine.playback.value.positionMs, note)
@@ -166,6 +179,7 @@ class PlayerModel(
         val ready = _state.value as? PlayerState.Ready ?: return
         val note = ready.note ?: return
         noteJob?.cancel()
+        beforeUpgrade = null
         play(ready.sources, note.previous, engine.playback.value.positionMs)
     }
 
@@ -174,8 +188,18 @@ class PlayerModel(
         val ready = _state.value as? PlayerState.Ready ?: return
         if (source.url == ready.current.url) return
         noteJob?.cancel()
+        beforeUpgrade = null
         play(ready.sources, source, engine.playback.value.positionMs)
     }
 
-    fun saveNow() = engine.playback.value.let { if (it.started) deps.savePosition(it.positionMs, it.durationMs) }
+    fun saveNow() {
+        val p = engine.playback.value
+        if (p.started || p.ended) runCatching { deps.savePosition(p.positionMs, p.durationMs) }
+    }
+
+    /** Play pressed after the episode ended: start it again from the beginning. */
+    fun replay() {
+        val ready = _state.value as? PlayerState.Ready ?: return
+        play(ready.sources, ready.current, 0)
+    }
 }

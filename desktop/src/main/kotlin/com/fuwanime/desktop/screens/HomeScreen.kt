@@ -46,16 +46,17 @@ import com.fuwanime.desktop.ui.ErrorState
 import com.fuwanime.desktop.ui.GRID_COLUMNS
 import com.fuwanime.desktop.ui.GridRow
 import com.fuwanime.desktop.ui.Load
+import com.fuwanime.desktop.ui.LoadCache
 import com.fuwanime.desktop.ui.SectionTitle
 import com.fuwanime.desktop.ui.SkeletonGrid
 import com.fuwanime.desktop.ui.rememberLoad
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun HomeScreen(repo: AnimeRepository, resume: List<HistoryRow>, listState: LazyListState, notice: (@Composable () -> Unit)?, onResume: (HistoryRow) -> Unit, onOpen: (Anime) -> Unit) {
+fun HomeScreen(repo: AnimeRepository, loads: LoadCache, resume: List<HistoryRow>, listState: LazyListState, notice: (@Composable () -> Unit)?, onResume: (HistoryRow) -> Unit, onOpen: (Anime) -> Unit) {
     var retry by remember { mutableIntStateOf(0) }
-    val latest by rememberLoad(retry) { repo.latestReleases(limit = 24) }
-    val popular by rememberLoad(retry) { repo.explore(page = 0, sort = SortOrder.POPULAR) }
+    val latest by rememberLoad(loads, "home/latest", retry) { repo.latestReleases(limit = 24) }
+    val popular by rememberLoad(loads, "home/popular", retry) { repo.explore(page = 0, sort = SortOrder.POPULAR) }
     HomeContent(latest, popular, listState, resume = resume, onResume = onResume, notice = notice, onRetry = { retry++ }, onOpen = onOpen)
 }
 

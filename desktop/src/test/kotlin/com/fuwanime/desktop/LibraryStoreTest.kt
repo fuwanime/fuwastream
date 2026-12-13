@@ -138,6 +138,31 @@ class LibraryStoreTest {
         assertEquals(setOf("format", "app", "createdAt", "favorites", "history", "watchDaily", "searches", "settings"), JSONObject(lib.exportJson()).keySet())
     }
 
+    @Test fun importKeepsLocalSettingsTheFileDoesNotMention() {
+        val lib = library()
+        lib.setPreferredQuality(480); lib.setHideMature(false)
+        lib.importJson(android) // the file has source_order and theme_mode only
+        assertEquals(480, lib.preferredQuality); assertFalse(lib.hideMature); assertEquals(listOf("ak", "od", "kr"), lib.order)
+    }
+
+    @Test fun stateFromANewerVersionIsSetAsideNotOverwritten() {
+        dir.mkdirs()
+        val newer = android.replaceFirst("\"format\":5", "\"format\":6")
+        file.writeText(newer)
+        val lib = library()
+        assertTrue(lib.history.isEmpty())
+        lib.toggleFavorite(frieren)
+        assertEquals(newer, File(file.path + ".newer").readText())
+    }
+
+    @Test fun aWriteThatFailsDoesNotThrowAndKeepsTheStateInMemory() {
+        // The parent "folder" is a plain file, so nothing can be written under it.
+        val blocker = File(dir, "blocker").apply { writeText("x") }
+        val lib = Library(StateStore(File(blocker, "state.json")) { clock }) { clock }
+        lib.saveProgress(frieren, ep7, 760_000, 1_430_000)
+        assertEquals(760_000L, lib.history.single().positionMs)
+    }
+
     @Test fun clearAndRemove() {
         val lib = library()
         lib.saveProgress(frieren, ep7, 760_000, 1_430_000); lib.toggleFavorite(frieren)
