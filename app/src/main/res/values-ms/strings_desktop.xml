@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_home_popular">Popular</string>
+    <string name="desktop_watch_episode">Tonton Ep %1$s</string>
+    <string name="desktop_error_from_source">%1$s: %2$s</string>
+    <string name="desktop_try_next_source">Cuba sumber lain</string>
+    <string name="desktop_episodes">Episod</string>
+    <string name="desktop_episode_row">Episod %1$s</string>
+    <string name="desktop_show_more">Lagi</string>
+    <string name="desktop_show_less">Ringkas</string>
+    <string name="desktop_titles_count">%1$d tajuk</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings only the desktop app shows. Android ships them unused; they live here so every language is edited in one place. -->
+<resources>
+    <string name="desktop_home_popular">Populer</string>
+    <string name="desktop_watch_episode">Tonton Ep %1$s</string>
+    <string name="desktop_error_from_source">%1$s: %2$s</string>
+    <string name="desktop_try_next_source">Coba sumber lain</string>
+    <string name="desktop_episodes">Episode</string>
+    <string name="desktop_episode_row">Episode %1$s</string>
+    <string name="desktop_show_more">Selengkapnya</string>
+    <string name="desktop_show_less">Ringkas</string>
+    <string name="desktop_titles_count">%1$d judul</string>
+</resources>
