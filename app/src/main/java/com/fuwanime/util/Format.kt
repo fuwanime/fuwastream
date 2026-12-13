@@ -1,6 +1,7 @@
 package com.fuwanime.util
 
 import android.content.res.Resources
+import com.fuwanime.data.toUiText
 import androidx.annotation.StringRes
 import com.fuwanime.R
 import com.fuwanime.ui.explore.TypeFilter
@@ -147,6 +148,7 @@ fun offlineLabel(res: Resources, cacheServedAt: Long?, nowMs: Long): String {
 /** Network/server failure as a message; ViewModels keep this and the screen resolves it so it follows the app language. */
 fun Throwable.friendlyText(): UiText = when (this) {
     is UiTextException -> text
+    is com.fuwanime.data.SourceException -> toUiText()
     is java.net.UnknownHostException -> UiText(R.string.common_error_no_internet)
     is java.net.SocketTimeoutException -> UiText(R.string.common_error_timeout)
     is java.io.IOException -> UiText(R.string.common_error_connect)
