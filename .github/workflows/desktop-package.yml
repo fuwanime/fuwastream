@@ -33,7 +33,8 @@ jobs:
       contents: write # attach the installers to the release
     env:
       VERSION_NAME: ${{ inputs.version_name || '0.0.1' }}
-      VERSION_CODE: ${{ inputs.version_code || '0' }}
+      # The Android module is configured in the same build and refuses a version code of 0.
+      VERSION_CODE: ${{ inputs.version_code || '1' }}
       TAG_NAME: ${{ inputs.tag_name }}
       # libVLC shipped inside the Windows installer. Pinned by hash: a changed download must fail the build.
       VLC_VERSION: "3.0.21"
@@ -56,7 +57,7 @@ jobs:
         run: |
           curl -fsSL -o vlc.zip "https://get.videolan.org/vlc/${VLC_VERSION}/win64/vlc-${VLC_VERSION}-win64.zip"
           echo "${VLC_SHA256} *vlc.zip" | sha256sum -c -
-          unzip -q vlc.zip
+          7z x -y vlc.zip > /dev/null
           dest=desktop/appResources/windows-x64
           mkdir -p "$dest"
           cp "vlc-${VLC_VERSION}/libvlc.dll" "vlc-${VLC_VERSION}/libvlccore.dll" "$dest/"
