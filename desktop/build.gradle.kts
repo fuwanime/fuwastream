@@ -42,6 +42,7 @@ dependencies {
 }
 
 tasks.withType<Test>().configureEach {
+  dependsOn(syncAndroidResources)
   systemProperty("java.awt.headless", "true")
   systemProperty("fuwa.screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
 }
