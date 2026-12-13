@@ -1,0 +1,18 @@
+{"format":5,"app":"fuwanime","createdAt":1765584000000,
+ "favorites":[{"animeId":"od:one-piece","title":"One Piece","poster":"https://example.com/p.jpg","addedAt":1765000000000}],
+ "history":[{"episodeId":"od:op-1100","animeId":"od:one-piece","positionMs":760000,"durationMs":1430000,"updatedAt":1765584000001}],
+ "watchDaily":[{"epochDay":20435,"seconds":1200}],
+ "searches":[{"query":"frieren","at":1765500000000}],
+ "settings":[
+  {"key":"source_order","type":"string","value":"ak,od,kr"},
+  {"key":"preferred_quality","type":"int","value":"720"},
+  {"key":"hide_mature","type":"boolean","value":"true"},
+  {"key":"theme_mode","type":"string","value":"dark"},
+  {"key":"manga_brightness","type":"int","value":"40"}],
+ "mangaFavorites":[{"id":"mdx:abc","title":"Dandadan"}],
+ "mangaHistory":[{"mangaId":"mdx:abc","chapterId":"c9","page":12,"updatedAt":9007199254740993}],
+ "collectionLists":[{"id":3,"name":"Nonton bareng"}],
+ "collectionItems":[{"listId":3,"animeId":"od:one-piece"}],
+ "novelProgress":[{"novelId":"n1","chapter":4,"offset":0.25}],
+ "profile":{"xp":1234,"name":"Andra"},
+ "someFutureSection":{"kept":true}}
