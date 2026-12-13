@@ -8,7 +8,9 @@ import com.fuwanime.desktop.store.Library
 import com.fuwanime.desktop.store.StateStore
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.fuwanime.data.core.CoreConfigHolder
+import androidx.compose.runtime.mutableStateOf
 import com.fuwanime.data.remote.AnimeApiService
+import com.fuwanime.data.remote.GitHubApi
 import com.fuwanime.data.remote.RemoteSourcesStore
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +40,16 @@ class AppGraph(dataDir: File) {
         enabled = { id -> remoteSources.state.value.isEnabled(id, versionCode.takeIf { it > 0 } ?: Long.MAX_VALUE) },
     )
     val akBase: () -> String = stack.akBase
+
+    /** A newer release, looked up once per run in the background; null until known or when there is none. */
+    val update = mutableStateOf<Update?>(null)
+
+    init {
+        scope.launch {
+            val config = CoreConfigHolder.config
+            update.value = updateFor(runCatching { GitHubApi.latest() }.getOrNull(), config.versionName, config.updaterEnabled && config.versionCode > 0, config.updateRepo)
+        }
+    }
     val repository: AnimeRepository = stack.repository
 
     fun playerDeps(savePosition: (Long, Long) -> Unit) = PlayerDeps(

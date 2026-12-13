@@ -54,6 +54,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      version_name: ${{ steps.desktop_version.outputs.version_name }}
+      version_code: ${{ steps.desktop_version.outputs.version_code }}
+      tag_name: ${{ steps.desktop_version.outputs.tag_name }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -268,6 +272,16 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
+      # Hands the version to the desktop job below. On a dry run the tag stays empty, so nothing is attached.
+      - name: Version for the desktop packages
+        id: desktop_version
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          if [ "$DRY_RUN" = "true" ]; then echo "tag_name=" >> "$GITHUB_OUTPUT"; else echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"; fi
+
       - name: Create and push Git tag
         if: (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/release') && !inputs.dry_run
         run: |
@@ -293,3 +307,16 @@ jobs:
           generate_release_notes: ${{ inputs.notes == '' || inputs.notes == null }}
           make_latest: ${{ !inputs.prerelease }}
           prerelease: ${{ inputs.prerelease || false }}
+
+  # Windows .msi and Linux .deb of the desktop app, attached to the release made above.
+  # It runs after the Android release is published, so a desktop failure never blocks the APK.
+  desktop:
+    name: Desktop packages
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/desktop-package.yml
+    with:
+      version_name: ${{ needs.release.outputs.version_name }}
+      version_code: ${{ needs.release.outputs.version_code }}
+      tag_name: ${{ needs.release.outputs.tag_name }}

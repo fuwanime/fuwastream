@@ -108,6 +108,7 @@ private fun Shell(graph: AppGraph?, nav: Navigator, fullscreen: Boolean, onFulls
                     repo == null || library == null -> Placeholder(screen)
                     screen == Screen.Home -> HomeScreen(
                         repo, library.continueWatching(), listState,
+                        notice = graph.update.value?.let { u -> { UpdateNotice(u, ::openInBrowser) } },
                         onResume = { h ->
                             // Back from the player lands on the title's page, not on Home.
                             val anime = Anime(h.animeId, h.animeTitle, poster = h.animePoster, cover = h.animeCover)

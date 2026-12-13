@@ -30,7 +30,10 @@ class VlcEngine : PlayerEngine {
     private val _frame = MutableStateFlow<ImageBitmap?>(null)
     override val frame: StateFlow<ImageBitmap?> = _frame
 
-    private val factory = MediaPlayerFactory("--no-video-title-show", "--quiet")
+    private val factory = run {
+        useBundledVlc()
+        MediaPlayerFactory("--no-video-title-show", "--quiet")
+    }
     private val player = factory.mediaPlayers().newEmbeddedMediaPlayer()
     private var pixels = ByteArray(0)
 
@@ -105,4 +108,13 @@ class VlcEngine : PlayerEngine {
         runCatching { player.release() }
         runCatching { factory.release() }
     }
+}
+
+/**
+ * The Windows installer ships libVLC in the app's resources folder; point the native loader at it.
+ * libVLC finds its plugins folder beside the library by itself. Elsewhere this does nothing and the system's VLC is used.
+ */
+internal fun useBundledVlc(resourcesDir: String? = System.getProperty("compose.application.resources.dir")) {
+    val dir = resourcesDir?.let { java.io.File(it) } ?: return
+    if (java.io.File(dir, "libvlc.dll").exists()) System.setProperty("jna.library.path", dir.path)
 }
