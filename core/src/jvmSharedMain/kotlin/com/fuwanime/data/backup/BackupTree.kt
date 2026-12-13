@@ -34,7 +34,8 @@ class BackupTree private constructor(private val root: JSONObject) {
             val e = entries.optJSONObject(i) ?: continue
             val key = e.optString("key")
             val type = e.optString("type")
-            if (key in keys && e.has("value") && NativeCore.bridge.settingTypeAccepted(key, type)) put(key, e.getString("value"))
+            val value = e.opt("value")?.takeIf { it != JSONObject.NULL } ?: continue
+            if (key in keys && NativeCore.bridge.settingTypeAccepted(key, type)) put(key, value.toString())
         }
     }
 
@@ -45,8 +46,8 @@ class BackupTree private constructor(private val root: JSONObject) {
         val kept = JSONArray()
         val entries = list("settings")
         for (i in 0 until entries.length()) {
-            val e = entries.optJSONObject(i) ?: continue
-            if (e.optString("key") !in accepted) kept.put(e)
+            val e = entries.opt(i)
+            if (e !is JSONObject || e.optString("key") !in accepted) kept.put(e)
         }
         for ((key, tv) in accepted) kept.put(JSONObject().put("key", key).put("type", tv.first).put("value", tv.second))
         return replaceList("settings", kept)
