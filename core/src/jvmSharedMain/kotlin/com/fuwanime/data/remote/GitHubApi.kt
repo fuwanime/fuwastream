@@ -43,7 +43,8 @@ fun releaseFromTag(repo: String, tag: String): GitHubRelease {
 }
 
 object GitHubApi {
-    private val LATEST_URL = "https://api.github.com/repos/${CoreConfigHolder.config.updateRepo}/releases/latest"
+    // Read on each use: a value captured at class init could miss the config the app sets at startup.
+    private val LATEST_URL get() = "https://api.github.com/repos/${CoreConfigHolder.config.updateRepo}/releases/latest"
 
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)

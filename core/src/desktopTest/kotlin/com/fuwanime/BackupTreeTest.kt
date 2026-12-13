@@ -61,6 +61,13 @@ class BackupTreeTest {
     @Test fun withSettingsRefusesWrongType() =
         assertEquals("ak,od,kr", tree().withSettings(mapOf("source_order" to ("int" to "3"))).settings(DESKTOP_SETTING_KEYS)["source_order"])
 
+    @Test fun oddSettingEntriesNeitherCrashNorVanish() {
+        val odd = android.replace("\"settings\":[", "\"settings\":[7,{\"key\":\"preferred_quality\",\"type\":\"int\",\"value\":1080},")
+        val t = tree(odd)
+        assertEquals("1080", t.settings(setOf("preferred_quality")).values.first())
+        assertTrue(JSONObject(t.withSettings(mapOf("hide_mature" to ("boolean" to "false"))).toJson()).getJSONArray("settings").get(0) == 7)
+    }
+
     @Test fun emptyTreeIsReadableAndHasNoForeignSections() {
         val empty = BackupTree.empty(createdAt = 1L)
         assertTrue(BackupTree.parse(empty.toJson()) is TreeResult.Ok)
