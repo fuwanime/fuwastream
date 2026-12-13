@@ -36,18 +36,23 @@ class VlcEngine : PlayerEngine {
 
     private val format = object : BufferFormatCallback {
         override fun getBufferFormat(sourceWidth: Int, sourceHeight: Int): BufferFormat = RV32BufferFormat(sourceWidth, sourceHeight)
+        override fun newFormatSize(bufferWidth: Int, bufferHeight: Int, displayWidth: Int, displayHeight: Int) {}
         override fun allocatedBuffers(buffers: Array<out ByteBuffer>) {}
     }
 
-    private val render = RenderCallback { _, buffers, bufferFormat ->
-        val w = bufferFormat.width
-        val h = bufferFormat.height
-        val buffer = buffers[0]
-        if (pixels.size != w * h * 4) pixels = ByteArray(w * h * 4)
-        buffer.rewind()
-        buffer.get(pixels, 0, minOf(pixels.size, buffer.remaining()))
-        // RV32 is BGRA in memory, which is exactly Skia's BGRA_8888.
-        _frame.value = Image.makeRaster(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), pixels, w * 4).toComposeImageBitmap()
+    private val render = object : RenderCallback {
+        override fun lock(mediaPlayer: MediaPlayer) {}
+        override fun unlock(mediaPlayer: MediaPlayer) {}
+        override fun display(mediaPlayer: MediaPlayer, nativeBuffers: Array<out ByteBuffer>, bufferFormat: BufferFormat, displayWidth: Int, displayHeight: Int) {
+            val w = bufferFormat.width
+            val h = bufferFormat.height
+            val buffer = nativeBuffers[0]
+            if (pixels.size != w * h * 4) pixels = ByteArray(w * h * 4)
+            buffer.rewind()
+            buffer.get(pixels, 0, minOf(pixels.size, buffer.remaining()))
+            // RV32 is BGRA in memory, which is exactly Skia's BGRA_8888.
+            _frame.value = Image.makeRaster(ImageInfo(w, h, ColorType.BGRA_8888, ColorAlphaType.OPAQUE), pixels, w * 4).toComposeImageBitmap()
+        }
     }
 
     init {
