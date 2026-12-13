@@ -62,9 +62,9 @@ class BackupTreeTest {
         assertEquals("ak,od,kr", tree().withSettings(mapOf("source_order" to ("int" to "3"))).settings(DESKTOP_SETTING_KEYS)["source_order"])
 
     @Test fun oddSettingEntriesNeitherCrashNorVanish() {
-        val odd = android.replace("\"settings\":[", "\"settings\":[7,{\"key\":\"preferred_quality\",\"type\":\"int\",\"value\":1080},")
+        val odd = android.replace("\"settings\":[", "\"settings\":[7,{\"key\":\"auto_play_next\",\"type\":\"boolean\",\"value\":true},")
         val t = tree(odd)
-        assertEquals("1080", t.settings(setOf("preferred_quality")).values.first())
+        assertEquals("true", t.settings(setOf("auto_play_next"))["auto_play_next"])
         assertTrue(JSONObject(t.withSettings(mapOf("hide_mature" to ("boolean" to "false"))).toJson()).getJSONArray("settings").get(0) == 7)
     }
 
