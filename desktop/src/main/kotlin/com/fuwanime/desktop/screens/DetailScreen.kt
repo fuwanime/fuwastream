@@ -108,7 +108,7 @@ private fun Header(anime: Anime, next: Episode?, onPlay: (Episode) -> Unit) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Fuwa.card).padding(20.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
     ) {
-        Cover(anime.poster, Modifier.width(150.dp))
+        Cover(anime.poster, Modifier.width(150.dp), ground = Fuwa.nested)
         androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(anime.title, color = Fuwa.text, fontWeight = FontWeight.Bold, fontSize = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall)
             val meta = listOf(anime.type, anime.displayYear, anime.status, anime.studio).filter { it.isNotBlank() }.joinToString(" · ")
@@ -137,13 +137,10 @@ private fun EpisodeRow(episode: Episode, watched: Boolean, isNext: Boolean, onCl
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(episode.number, color = if (isNext) Fuwa.lavender else Fuwa.text2, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.width(48.dp), style = MaterialTheme.typography.bodyMedium)
-        Text(
-            episode.title.ifBlank { stringResource(Res.string.desktop_episode_row, episode.number) },
-            color = if (watched) Fuwa.meta else Fuwa.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-        )
+        // The number is said once: as the row's label, with the episode's own title beside it only when it has one.
+        Text(stringResource(Res.string.desktop_episode_row, episode.number), color = if (isNext) Fuwa.lavender else if (watched) Fuwa.meta else Fuwa.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.width(120.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(episode.title, color = if (watched) Fuwa.meta else Fuwa.text2, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(episode.releaseDate, color = Fuwa.meta, fontSize = 13.sp, style = MaterialTheme.typography.bodySmall)
-        androidx.compose.foundation.layout.Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (watched) Fuwa.lavender else Fuwa.ground))
+        androidx.compose.foundation.layout.Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (watched) Fuwa.lavender else androidx.compose.ui.graphics.Color.Transparent))
     }
 }

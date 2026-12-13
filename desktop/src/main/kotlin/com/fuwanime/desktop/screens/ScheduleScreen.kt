@@ -124,6 +124,6 @@ private fun ScheduleRow(anime: Anime, favorite: Boolean, onClick: () -> Unit) {
             val meta = listOf(anime.type, anime.nextAirTime).filter { it.isNotBlank() }.joinToString(" · ")
             if (meta.isNotBlank()) Text(meta, color = Fuwa.meta, fontSize = 13.sp, maxLines = 1, style = MaterialTheme.typography.bodySmall)
         }
-        androidx.compose.foundation.layout.Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (favorite) Fuwa.lavender else Fuwa.ground))
+        androidx.compose.foundation.layout.Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (favorite) Fuwa.lavender else androidx.compose.ui.graphics.Color.Transparent))
     }
 }

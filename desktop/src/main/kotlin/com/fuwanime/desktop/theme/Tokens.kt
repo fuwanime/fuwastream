@@ -19,7 +19,8 @@ object Fuwa {
     val rule = Color(0xFF221A2D)
 
     /** The one gradient: Home's top area, the player's idle backdrop and the About panel. Nowhere else. */
-    val gradientTop = Brush.verticalGradient(listOf(Color(0xFF0D0A12), Color(0xFF1B1328)))
+    // It returns to the ground at its end, so the area has no visible edge where it stops.
+    val gradientTop = Brush.verticalGradient(0f to Color(0xFF0D0A12), 0.45f to Color(0xFF1B1328), 1f to Color(0xFF0D0A12))
 
     val topBar = 48.dp
     val column = 1160.dp

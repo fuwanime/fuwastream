@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
 import androidx.compose.ui.text.font.FontWeight
@@ -39,10 +40,10 @@ val WholeNoBlur = object : ContentScale {
         coverScale(dstSize.width, dstSize.height, srcSize.width, srcSize.height).let { ScaleFactor(it, it) }
 }
 
-/** A 2:3 cover slot. The card colour shows while loading and around a picture of another shape. */
+/** A 2:3 cover slot. [ground] shows while loading and around a picture of another shape; pass the next lightness step when the slot sits on a card. */
 @Composable
-fun Cover(url: String, modifier: Modifier = Modifier) {
-    Box(modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(Fuwa.card), contentAlignment = Alignment.Center) {
+fun Cover(url: String, modifier: Modifier = Modifier, ground: Color = Fuwa.card) {
+    Box(modifier.aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(ground), contentAlignment = Alignment.Center) {
         if (url.isNotBlank()) AsyncImage(model = url, contentDescription = null, contentScale = WholeNoBlur, modifier = Modifier.fillMaxSize())
     }
 }
