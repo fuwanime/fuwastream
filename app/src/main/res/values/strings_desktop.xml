@@ -10,4 +10,14 @@
     <string name="desktop_show_more">Selengkapnya</string>
     <string name="desktop_show_less">Ringkas</string>
     <string name="desktop_titles_count">%1$d judul</string>
+    <string name="desktop_player_upgraded">Pindah ke %1$s (%2$s)</string>
+    <string name="desktop_player_undo">Batalkan</string>
+    <string name="desktop_player_next">Episode berikutnya</string>
+    <string name="desktop_player_fullscreen">Layar penuh</string>
+    <string name="desktop_player_exit_fullscreen">Keluar layar penuh</string>
+    <string name="desktop_player_subtitles">Subtitle</string>
+    <string name="desktop_player_source">Sumber</string>
+    <string name="desktop_player_no_vlc">VLC tidak ditemukan. Pasang VLC 3 lalu buka lagi aplikasinya.</string>
+    <string name="desktop_back">Kembali</string>
+    <string name="desktop_player_mute">Bisu</string>
 </resources>

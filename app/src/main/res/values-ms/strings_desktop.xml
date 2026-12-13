@@ -9,4 +9,14 @@
     <string name="desktop_show_more">Lagi</string>
     <string name="desktop_show_less">Ringkas</string>
     <string name="desktop_titles_count">%1$d tajuk</string>
+    <string name="desktop_player_upgraded">Tukar ke %1$s (%2$s)</string>
+    <string name="desktop_player_undo">Batal</string>
+    <string name="desktop_player_next">Episod seterusnya</string>
+    <string name="desktop_player_fullscreen">Skrin penuh</string>
+    <string name="desktop_player_exit_fullscreen">Keluar skrin penuh</string>
+    <string name="desktop_player_subtitles">Sari kata</string>
+    <string name="desktop_player_source">Sumber</string>
+    <string name="desktop_player_no_vlc">VLC tidak ditemui. Pasang VLC 3, kemudian buka semula aplikasi.</string>
+    <string name="desktop_back">Kembali</string>
+    <string name="desktop_player_mute">Bisu</string>
 </resources>

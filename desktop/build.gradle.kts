@@ -53,6 +53,7 @@ dependencies {
   implementation(compose.components.resources)
   implementation(libs.kotlinx.coroutines.swing)
   implementation(libs.coil.compose)
+  implementation(libs.vlcj)
   implementation(libs.coil.network.okhttp)
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
@@ -61,5 +62,7 @@ dependencies {
 tasks.withType<Test>().configureEach {
   dependsOn(syncAndroidResources)
   systemProperty("java.awt.headless", "true")
+  // CI installs libVLC and sets this; elsewhere the native-player test skips itself.
+  systemProperty("fuwa.vlc", System.getenv("FUWA_VLC") ?: "0")
   systemProperty("fuwa.screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
 }

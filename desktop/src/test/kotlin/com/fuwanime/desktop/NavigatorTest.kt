@@ -12,7 +12,7 @@ class NavigatorTest {
 
     @Test fun detailThenPlayerUnwindsInOrder() {
         val nav = Navigator()
-        nav.go(Screen.Detail("od:a")); nav.go(Screen.Player("od:a-1"))
+        nav.go(Screen.Detail("od:a")); nav.go(Screen.Player("od:a", "A", com.fuwanime.data.Episode("od:a-1", "1", "")))
         assertTrue(nav.back()); assertEquals(Screen.Detail("od:a"), nav.current)
         assertTrue(nav.back()); assertEquals(Screen.Home, nav.current)
     }

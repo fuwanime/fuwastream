@@ -3,6 +3,9 @@ package com.fuwanime.desktop
 import com.fuwanime.data.AnimeRepository
 import com.fuwanime.data.AnimeStack
 import com.fuwanime.data.DEFAULT_SOURCE_ORDER
+import com.fuwanime.data.streamHeaders
+import com.fuwanime.desktop.player.PlayerDeps
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.fuwanime.data.core.CoreConfigHolder
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.RemoteSourcesStore
@@ -34,4 +37,11 @@ class AppGraph(dataDir: File) {
     )
     val akBase: () -> String = stack.akBase
     val repository: AnimeRepository = stack.repository
+
+    fun playerDeps() = PlayerDeps(
+        stream = repository::stream,
+        alternate = repository::alternateStream,
+        higher = repository::higherSources,
+        headers = { url -> url.toHttpUrlOrNull()?.let { streamHeaders(it, CoreConfigHolder.config.userAgent, akBase()) }.orEmpty() },
+    )
 }
