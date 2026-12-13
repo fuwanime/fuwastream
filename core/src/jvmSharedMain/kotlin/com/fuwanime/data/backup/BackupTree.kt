@@ -1,0 +1,78 @@
+package com.fuwanime.data.backup
+
+import com.fuwanime.data.core.HeaderStatus
+import com.fuwanime.data.core.NativeCore
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Setting keys the desktop app reads from and writes to a backup; every other key passes through untouched. */
+val DESKTOP_SETTING_KEYS = setOf("quality_mode", "preferred_quality", "source_order", "auto_play_next", "hide_mature")
+
+sealed interface TreeResult {
+    data class Ok(val tree: BackupTree) : TreeResult
+    /** Written by a newer app version; refused the same way Android refuses it. */
+    data object TooNew : TreeResult
+    data object Invalid : TreeResult
+}
+
+/**
+ * A backup file as a JSON tree, for an app that understands only some of its sections (desktop has no manga,
+ * collections or profile). Sections it does not touch are kept as they were, so a file that goes
+ * Android -> desktop -> Android loses nothing.
+ */
+class BackupTree private constructor(private val root: JSONObject) {
+
+    /** A top-level list such as "favorites" or "history"; empty when the file has none. */
+    fun list(name: String): JSONArray = root.optJSONArray(name) ?: JSONArray()
+
+    fun replaceList(name: String, value: JSONArray): BackupTree = copy().also { it.root.put(name, value) }
+
+    /** Values of [keys] whose stored type is one the apps accept for that key; anything else is left out. */
+    fun settings(keys: Set<String>): Map<String, String> = buildMap {
+        val entries = list("settings")
+        for (i in 0 until entries.length()) {
+            val e = entries.optJSONObject(i) ?: continue
+            val key = e.optString("key")
+            val type = e.optString("type")
+            if (key in keys && e.has("value") && NativeCore.bridge.settingTypeAccepted(key, type)) put(key, e.getString("value"))
+        }
+    }
+
+    /** Sets each given key to its (type, value); entries for other keys stay exactly as they were. */
+    fun withSettings(values: Map<String, Pair<String, String>>): BackupTree {
+        val kept = JSONArray()
+        val entries = list("settings")
+        for (i in 0 until entries.length()) {
+            val e = entries.optJSONObject(i) ?: continue
+            if (e.optString("key") !in values) kept.put(e)
+        }
+        for ((key, tv) in values) {
+            if (!NativeCore.bridge.settingTypeAccepted(key, tv.first)) continue
+            kept.put(JSONObject().put("key", key).put("type", tv.first).put("value", tv.second))
+        }
+        return replaceList("settings", kept)
+    }
+
+    fun toJson(): String = root.toString()
+
+    private fun copy() = BackupTree(JSONObject(root.toString()))
+
+    companion object {
+        const val FORMAT = 5
+        const val APP = "fuwanime"
+
+        fun parse(json: String): TreeResult = when (NativeCore.bridge.backupHeaderStatus(json)) {
+            HeaderStatus.TOO_NEW -> TreeResult.TooNew
+            HeaderStatus.READABLE -> runCatching { TreeResult.Ok(BackupTree(JSONObject(json))) }.getOrDefault(TreeResult.Invalid)
+            else -> TreeResult.Invalid
+        }
+
+        /** A file with only the sections Android requires, all empty: what a desktop that never imported starts from. */
+        fun empty(createdAt: Long): BackupTree = BackupTree(
+            JSONObject()
+                .put("format", FORMAT).put("app", APP).put("createdAt", createdAt)
+                .put("favorites", JSONArray()).put("history", JSONArray())
+                .put("watchDaily", JSONArray()).put("searches", JSONArray()).put("settings", JSONArray()),
+        )
+    }
+}
