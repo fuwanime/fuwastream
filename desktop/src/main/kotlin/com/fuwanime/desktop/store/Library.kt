@@ -39,7 +39,11 @@ class Library(private val store: StateStore, private val now: () -> Long = Syste
     var tree by mutableStateOf(store.load())
         private set
 
-    private fun commit(next: BackupTree) { tree = next; store.save(next) }
+    /** The screens always get the new state; a failed write (full disk, locked file) is retried by the next change. */
+    private fun commit(next: BackupTree) {
+        tree = next
+        runCatching { store.save(next) }
+    }
 
     // ---- history ----
     val history: List<HistoryRow>
@@ -121,7 +125,7 @@ class Library(private val store: StateStore, private val now: () -> Long = Syste
 
     /**
      * Merges a backup into this computer's state: per episode the newer progress wins, favorites are united,
-     * the file's settings win, and sections desktop does not use are taken from the file.
+     * the file's settings win key by key, and sections desktop does not use are taken from the file.
      */
     fun importJson(json: String): ImportResult {
         val incoming = when (val r = BackupTree.parse(json)) {
@@ -133,7 +137,8 @@ class Library(private val store: StateStore, private val now: () -> Long = Syste
         for (name in incoming.names() - OWN_SECTIONS) next = next.replaceRaw(name, incoming.raw(name))
         next = next.replaceList("history", mergeBy("episodeId", tree.list("history"), incoming.list("history")) { a, b -> if (b.optLong("updatedAt") > a.optLong("updatedAt")) b else a })
         next = next.replaceList("favorites", mergeBy("animeId", tree.list("favorites"), incoming.list("favorites")) { a, _ -> a })
-        next = next.replaceList("settings", incoming.list("settings").takeIf { it.length() > 0 } ?: tree.list("settings"))
+        // Per key: what the file says wins, what only this computer has stays.
+        next = next.replaceList("settings", mergeBy("key", tree.list("settings"), incoming.list("settings")) { _, theirs -> theirs })
         commit(next)
         return ImportResult.Done
     }

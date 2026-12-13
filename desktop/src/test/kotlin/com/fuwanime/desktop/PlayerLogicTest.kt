@@ -129,6 +129,64 @@ class PlayerLogicTest {
         assertEquals(p720, back.current); assertNull(back.note)
     }
 
+    @Test fun upgradedSourceThatDiesGoesBackToTheOneThatWorked() = runTest {
+        val engine = FakeEngine()
+        val m = model(engine, higher = listOf(p1080))
+        engine.started(at = 5_000); runCurrent()
+        assertEquals(p1080, (m.state.value as PlayerState.Ready).current)
+        engine.fail(at = 6_000); runCurrent()
+        val back = m.state.value as PlayerState.Ready
+        assertEquals(p720, back.current); assertNull(back.note)
+        assertEquals(6_000L, engine.opened.last().third)
+    }
+
+    @Test fun aManualPickDuringTheUpgradeLookupIsNotOverridden() = runTest {
+        val engine = FakeEngine()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m = PlayerModel(
+            backgroundScope, engine,
+            PlayerDeps(
+                stream = { Result.success(EpisodeStream(null, listOf(p360, p480, p720))) }, alternate = { _, _ -> Result.failure(IOException()) },
+                higher = { _, _, _, _ -> gate.await(); Result.success(listOf(p1080)) }, headers = { emptyMap() },
+            ),
+            episodeId = "od:ep-7", title = "Frieren", number = "7",
+        ).also { it.start(); runCurrent() }
+        engine.started(); runCurrent()
+        m.select(p480); runCurrent()
+        engine.started(); gate.complete(Unit); runCurrent()
+        assertEquals(p480, (m.state.value as PlayerState.Ready).current)
+    }
+
+    @Test fun replayStartsTheEpisodeAgain() = runTest {
+        val engine = FakeEngine()
+        val m = model(engine, startMs = 700_000)
+        m.replay(); runCurrent()
+        assertEquals(0L, engine.opened.last().third); assertEquals(p720.url, engine.opened.last().first)
+    }
+
+    @Test fun aFailingSaveDoesNotStopThePlayer() = runTest {
+        val engine = FakeEngine()
+        val m = PlayerModel(
+            backgroundScope, engine,
+            PlayerDeps(
+                stream = { Result.success(EpisodeStream(null, listOf(p480, p720))) }, alternate = { _, _ -> Result.failure(IOException()) },
+                higher = { _, _, _, _ -> Result.success(emptyList()) }, headers = { emptyMap() }, savePosition = { _, _ -> throw IOException("disk full") },
+            ),
+            episodeId = "od:ep-7", title = "Frieren", number = "7",
+        ).also { it.start(); runCurrent() }
+        engine.started(at = 20_000); runCurrent()
+        engine.fail(at = 21_000); runCurrent()
+        assertEquals(p480, (m.state.value as PlayerState.Ready).current)
+        m.saveNow()
+    }
+
+    @Test fun onlyTheRealEndCountsAsEnded() {
+        assertTrue(com.fuwanime.desktop.player.reachedEnd(1_425_000, 1_430_000))
+        assertFalse(com.fuwanime.desktop.player.reachedEnd(300_000, 1_430_000))
+        assertFalse(com.fuwanime.desktop.player.reachedEnd(0, 0))
+        assertTrue(com.fuwanime.desktop.player.reachedEnd(20_000, 20_000))
+    }
+
     @Test fun upgradeNoteLeavesByItself() = runTest {
         val engine = FakeEngine()
         val m = model(engine, higher = listOf(p1080))

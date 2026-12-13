@@ -46,17 +46,18 @@ import com.fuwanime.desktop.ui.ErrorState
 import com.fuwanime.desktop.ui.GRID_COLUMNS
 import com.fuwanime.desktop.ui.GridRow
 import com.fuwanime.desktop.ui.Load
+import com.fuwanime.desktop.ui.LoadCache
 import com.fuwanime.desktop.ui.SectionTitle
 import com.fuwanime.desktop.ui.SkeletonGrid
 import com.fuwanime.desktop.ui.rememberLoad
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun HomeScreen(repo: AnimeRepository, resume: List<HistoryRow>, listState: LazyListState, onResume: (HistoryRow) -> Unit, onOpen: (Anime) -> Unit) {
+fun HomeScreen(repo: AnimeRepository, loads: LoadCache, resume: List<HistoryRow>, listState: LazyListState, notice: (@Composable () -> Unit)?, onResume: (HistoryRow) -> Unit, onOpen: (Anime) -> Unit) {
     var retry by remember { mutableIntStateOf(0) }
-    val latest by rememberLoad(retry) { repo.latestReleases(limit = 24) }
-    val popular by rememberLoad(retry) { repo.explore(page = 0, sort = SortOrder.POPULAR) }
-    HomeContent(latest, popular, listState, resume = resume, onResume = onResume, onRetry = { retry++ }, onOpen = onOpen)
+    val latest by rememberLoad(loads, "home/latest", retry) { repo.latestReleases(limit = 24) }
+    val popular by rememberLoad(loads, "home/popular", retry) { repo.explore(page = 0, sort = SortOrder.POPULAR) }
+    HomeContent(latest, popular, listState, resume = resume, onResume = onResume, notice = notice, onRetry = { retry++ }, onOpen = onOpen)
 }
 
 /** "What do I watch now?": the newest episodes first, then what is popular. One gradient, behind the top only. */
@@ -67,6 +68,8 @@ fun HomeContent(
     listState: LazyListState = rememberLazyListState(),
     resume: List<HistoryRow> = emptyList(),
     onResume: (HistoryRow) -> Unit = {},
+    /** A slot under Continue watching, used for the update notice. */
+    notice: (@Composable () -> Unit)? = null,
     onRetry: () -> Unit = {},
     onOpen: (Anime) -> Unit = {},
 ) {
@@ -85,6 +88,7 @@ fun HomeContent(
                 items(resume.chunked(3)) { row -> Centered { GridRow(row, columns = 3) { h, m -> ResumeTile(h, m) { onResume(h) } } } }
                 item { Spacer(Modifier.height(8.dp)) }
             }
+            if (notice != null) item { Centered { notice() } }
             item { Centered { SectionTitle(stringResource(Res.string.browse_home_latest)) } }
             when (latest) {
                 Load.Loading -> item { Centered { SkeletonGrid() } }

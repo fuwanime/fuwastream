@@ -43,7 +43,32 @@ compose.resources {
 }
 
 compose.desktop {
-  application { mainClass = "com.fuwanime.desktop.MainKt" }
+  application {
+    mainClass = "com.fuwanime.desktop.MainKt"
+    nativeDistributions {
+      targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi, org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb)
+      packageName = "fuwastream-desktop"
+      // Installers want plain x.y.z; a CI suffix like "-ci.12" is dropped.
+      packageVersion = fuwaVersionName.substringBefore('-')
+      description = "FuwaStream"
+      vendor = "FuwaStream"
+      // The whole JDK runtime: a trimmed one silently loses TLS curves and HTTPS to the sources fails.
+      includeAllModules = true
+      // Windows carries its own libVLC here (the release workflow fills windows-x64/); Linux uses the system's.
+      appResourcesRootDir.set(project.layout.projectDirectory.dir("appResources"))
+      windows {
+        menu = true
+        shortcut = true
+        menuGroup = "FuwaStream"
+        // Fixed forever: Windows uses it to see a new installer as an upgrade of the old one.
+        upgradeUuid = "8f3a6c1e-5b7d-4e2a-9c41-2d6f0b8a7e53"
+      }
+      linux {
+        debMaintainer = "fuwanime@users.noreply.github.com"
+        menuGroup = "AudioVideo"
+      }
+    }
+  }
 }
 
 dependencies {

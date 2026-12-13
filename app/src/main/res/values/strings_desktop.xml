@@ -47,4 +47,6 @@
     <string name="desktop_lang_en">English</string>
     <string name="desktop_lang_ms">Bahasa Melayu</string>
     <string name="desktop_lang_zh">中文</string>
+    <string name="desktop_update_available">FuwaStream %1$s sudah tersedia</string>
+    <string name="desktop_update_open">Buka halaman unduhan</string>
 </resources>

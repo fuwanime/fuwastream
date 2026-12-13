@@ -14,10 +14,25 @@ sealed interface Load<out T> {
 
 fun <T> Result<T>.toLoad(): Load<T> = fold({ Load.Ready(it) }, { Load.Failed(it) })
 
-/** Loads again whenever a key changes; pass a retry counter as a key to offer "try again". */
+/** What screens already loaded during this run, so coming back to one shows it at once instead of loading again. */
+class LoadCache {
+    private val ready = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    @Suppress("UNCHECKED_CAST")
+    fun <T : Any> get(key: String): T? = ready[key] as T?
+    fun put(key: String, value: Any) { ready[key] = value }
+    fun drop(key: String) { ready.remove(key) }
+}
+
+/**
+ * Loads [block] under [cacheKey]: a value already in [cache] is shown immediately and nothing is fetched.
+ * A changed [retry] drops the cached value and loads again ("try again").
+ */
 @Composable
-fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> Result<T>): State<Load<T>> =
-    produceState<Load<T>>(Load.Loading, *keys) {
+fun <T : Any> rememberLoad(cache: LoadCache, cacheKey: String, retry: Int = 0, block: suspend () -> Result<T>): State<Load<T>> =
+    produceState<Load<T>>(cache.get<T>(cacheKey)?.let { Load.Ready(it) } ?: Load.Loading, cacheKey, retry) {
+        if (retry > 0 && value is Load.Failed) cache.drop(cacheKey)
+        val known = cache.get<T>(cacheKey)
+        if (known != null) { value = Load.Ready(known); return@produceState }
         value = Load.Loading
-        value = runSuspendCatching { block().getOrThrow() }.toLoad()
+        value = runSuspendCatching { block().getOrThrow() }.onSuccess { cache.put(cacheKey, it) }.toLoad()
     }

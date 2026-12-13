@@ -46,6 +46,7 @@ import com.fuwanime.desktop.theme.Fuwa
 import com.fuwanime.desktop.ui.Cover
 import com.fuwanime.desktop.ui.ErrorState
 import com.fuwanime.desktop.ui.Load
+import com.fuwanime.desktop.ui.LoadCache
 import com.fuwanime.desktop.ui.PrimaryPill
 import com.fuwanime.desktop.ui.SectionTitle
 import com.fuwanime.desktop.ui.rememberLoad
@@ -62,10 +63,10 @@ fun nextEpisodeToWatch(episodes: List<Episode>, watchedIds: Set<String>): Episod
 }
 
 @Composable
-fun DetailScreen(repo: AnimeRepository, animeId: String, watchedIds: Set<String>, isFavorite: Boolean, listState: LazyListState, onFavorite: (Anime) -> Unit, onPlay: (Anime, Episode) -> Unit) {
+fun DetailScreen(repo: AnimeRepository, loads: LoadCache, animeId: String, watchedIds: Set<String>, isFavorite: Boolean, listState: LazyListState, onFavorite: (Anime) -> Unit, onPlay: (Anime, Episode) -> Unit) {
     var retry by remember { mutableIntStateOf(0) }
-    val anime by rememberLoad(animeId, retry) { repo.detail(animeId) }
-    val episodes by rememberLoad(animeId, retry) { repo.episodePage(animeId, 0) }
+    val anime by rememberLoad(loads, "detail/$animeId", retry) { repo.detail(animeId) }
+    val episodes by rememberLoad(loads, "episodes/$animeId", retry) { repo.episodePage(animeId, 0) }
     val known = (anime as? Load.Ready)?.value ?: repo.cachedAnime(animeId)
     DetailContent(anime, episodes, watchedIds, listState, isFavorite = isFavorite, onFavorite = { known?.let(onFavorite) }, onRetry = { retry++ }, onPlay = { e -> known?.let { onPlay(it, e) } })
 }
