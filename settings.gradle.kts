@@ -26,4 +26,5 @@ rootProject.name = "FuwaStream"
 
 include(":app")
 include(":core")
+include(":desktop")
 include(":baselineprofile")
