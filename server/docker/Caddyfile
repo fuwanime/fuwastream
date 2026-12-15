@@ -42,7 +42,14 @@ stream.fuwanime.cyou, api.fuwanime.cyou {
 	# --- Matchers --------------------------------------------------------
 	@scanner_path path_regexp scanner (?i)^/(\.env(\..*)?|\.git(/.*)?|\.svn(/.*)?|\.hg(/.*)?|\.ds_store|wp-admin(/.*)?|wp-login\.php|wp-content(/.*)?|wp-includes(/.*)?|xmlrpc\.php|phpmyadmin(/.*)?|pma(/.*)?|admin\.php|shell\.php|cgi-bin(/.*)?|vendor/phpunit(/.*)?|actuator(/.*)?|hnap1|owa|autodiscover|server-status|config\.json|credentials\.json|docker-compose\.yml|backup\.zip|db\.sql)(/.*)?$
 	@scanner_ua header_regexp User-Agent (?i)(sqlmap|nikto|nmap|masscan|zgrab|nuclei|wpscan|dirbuster|gobuster|ffuf|hydra|acunetix|openvas|nessus|w3af|skipfish|whatweb|jaeles|commix|dalfox|xray|goby)
-	@odd_method not method GET HEAD POST OPTIONS
+	# The account API uses DELETE (revoke a device, delete the account); everything else stays GET/HEAD/POST/OPTIONS.
+	@odd_method {
+		not method GET HEAD POST OPTIONS
+		not {
+			method DELETE
+			path /api/v1/*
+		}
+	}
 	@api_v1 path /api/v1/*
 	@health path /health
 
