@@ -1,0 +1,142 @@
+name: Deploy Account Server
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_caddy:
+        description: "Also update Caddyfile and reload fuwa-caddy"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build-and-deploy:
+    name: Build GHCR Image & Deploy to VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: https://api.fuwanime.cyou/health
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3.10.0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compute lowercase image name
+        id: meta
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "image=ghcr.io/${OWNER}/fuwastream-account-api" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push account-api image
+        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
+        with:
+          context: ./server/account-api
+          file: ./server/account-api/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:latest
+            ${{ steps.meta.outputs.image }}:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=account-api
+          cache-to: type=gha,mode=max,scope=account-api
+
+      - name: Deploy to VPS over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
+          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
+          GHCR_PULL_USER: ${{ secrets.GHCR_PULL_USER }}
+          IMAGE_TAG: ${{ steps.meta.outputs.image }}:sha-${{ github.sha }}
+          DEPLOY_CADDY: ${{ inputs.deploy_caddy }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::VPS_HOST and VPS_SSH_KEY secrets must be configured in the production environment."
+            exit 1
+          fi
+          PORT="${VPS_SSH_PORT:-22}"
+          USER_NAME="${VPS_USER:-root}"
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          SSH_OPTS=(-i ~/.ssh/deploy_key -p "$PORT" -o BatchMode=yes -o ConnectTimeout=15)
+
+          scp -i ~/.ssh/deploy_key -P "$PORT" -o BatchMode=yes \
+            server/docker/docker-compose.yml \
+            "${USER_NAME}@${VPS_HOST}:/srv/fuwastream/server/docker/docker-compose.yml"
+
+          if [ "$DEPLOY_CADDY" = "true" ]; then
+            scp -i ~/.ssh/deploy_key -P "$PORT" -o BatchMode=yes \
+              server/docker/Caddyfile \
+              "${USER_NAME}@${VPS_HOST}:/tmp/fuwa-Caddyfile.new"
+          fi
+
+          ssh "${SSH_OPTS[@]}" "${USER_NAME}@${VPS_HOST}" \
+            IMAGE_TAG="$IMAGE_TAG" \
+            DEPLOY_CADDY="$DEPLOY_CADDY" \
+            GHCR_PULL_TOKEN="$GHCR_PULL_TOKEN" \
+            GHCR_PULL_USER="${GHCR_PULL_USER:-${{ github.actor }}}" \
+            'bash -s' <<'REMOTE'
+          set -euo pipefail
+          cd /srv/fuwastream/server/docker
+
+          if [ -n "${GHCR_PULL_TOKEN:-}" ]; then
+            printf '%s' "$GHCR_PULL_TOKEN" | docker login ghcr.io -u "$GHCR_PULL_USER" --password-stdin
+          fi
+
+          export ACCOUNT_API_IMAGE="$IMAGE_TAG"
+          docker compose pull account-api
+          docker compose up -d --no-deps account-api
+
+          for i in $(seq 1 12); do
+            if docker exec fuwa-account-api wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1; then
+              echo "fuwa-account-api is healthy."
+              break
+            fi
+            if [ "$i" -eq 12 ]; then
+              echo "fuwa-account-api failed health check." >&2
+              docker logs --tail 50 fuwa-account-api >&2 || true
+              exit 1
+            fi
+            sleep 5
+          done
+
+          if [ "${DEPLOY_CADDY:-false}" = "true" ] && [ -f /tmp/fuwa-Caddyfile.new ]; then
+            cp Caddyfile "Caddyfile.bak-$(date +%Y%m%d-%H%M%S)"
+            docker run --rm -v /tmp/fuwa-Caddyfile.new:/etc/caddy/Caddyfile:ro fuwa-caddy:edge caddy validate --config /etc/caddy/Caddyfile
+            # Write in-place so the bind-mount inode stays intact.
+            cat /tmp/fuwa-Caddyfile.new > Caddyfile
+            rm -f /tmp/fuwa-Caddyfile.new
+            docker exec fuwa-caddy caddy reload --config /etc/caddy/Caddyfile
+          fi
+
+          docker image prune -f >/dev/null || true
+          docker compose ps
+          REMOTE
