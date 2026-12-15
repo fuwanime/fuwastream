@@ -1,12 +1,110 @@
-# FuwaStream VPS reverse proxy (Docker Caddy).
-# The account API is HTTPS only: Caddy gets and renews the certificate once api.fuwanime.cyou points here.
-api.fuwanime.cyou {
-	encode zstd gzip
-	reverse_proxy account-api:4000
+# FuwaStream edge — Docker Caddy (custom build: + caddy-ratelimit)
+#
+# Routing: /api/v1/* and /health -> account-api:4000, everything else -> fuwastream-web
+# (host :3000, via host.docker.internal).
+#
+# Anti-DDoS / anti-bot layer lives here, in front of every upstream:
+#   - scanner paths and scanner User-Agents get their connection aborted
+#   - per-IP sliding-window rate limits per route class (429 + Retry-After)
+#   - JSON access log at /var/log/caddy/access.log (host), read by fail2ban
+#
+# Production site block (automatic HTTPS via ACME HTTP-01): stream.fuwanime.cyou is the web,
+# api.fuwanime.cyou is the address the Android app uses for the account API. Same pipeline for both.
+
+{
+	# Cloudflare edge ranges (https://www.cloudflare.com/ips-v4, /ips-v6).
+	# Used only to resolve the real visitor IP ({client_ip}) when the site is behind
+	# Cloudflare; direct visitors keep their socket address.
+	servers {
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
+	}
 }
 
-# Bare IP over plain HTTP: only the existing fuwastream-web on host :3000, never the API (passwords would travel in clear).
-:80 {
-	encode zstd gzip
-	reverse_proxy host.docker.internal:3000
+stream.fuwanime.cyou, api.fuwanime.cyou {
+	# JSON access log — fail2ban reads /var/log/caddy/access.log on the host.
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 50MiB
+			roll_keep 5
+			roll_keep_for 168h
+		}
+		format json
+	}
+
+	header Strict-Transport-Security "max-age=31536000"
+
+	# --- Matchers --------------------------------------------------------
+	@scanner_path path_regexp scanner (?i)^/(\.env(\..*)?|\.git(/.*)?|\.svn(/.*)?|\.hg(/.*)?|\.ds_store|wp-admin(/.*)?|wp-login\.php|wp-content(/.*)?|wp-includes(/.*)?|xmlrpc\.php|phpmyadmin(/.*)?|pma(/.*)?|admin\.php|shell\.php|cgi-bin(/.*)?|vendor/phpunit(/.*)?|actuator(/.*)?|hnap1|owa|autodiscover|server-status|config\.json|credentials\.json|docker-compose\.yml|backup\.zip|db\.sql)(/.*)?$
+	@scanner_ua header_regexp User-Agent (?i)(sqlmap|nikto|nmap|masscan|zgrab|nuclei|wpscan|dirbuster|gobuster|ffuf|hydra|acunetix|openvas|nessus|w3af|skipfish|whatweb|jaeles|commix|dalfox|xray|goby)
+	@odd_method not method GET HEAD POST OPTIONS
+	@api_v1 path /api/v1/*
+	@health path /health
+
+	# --- Pipeline (literal order, first match wins) ----------------------
+	route {
+		# 1. bots / scanners: drop the connection, no response
+		abort @scanner_path
+		abort @scanner_ua
+		abort @odd_method
+
+		# 2. per-IP rate limits (sliding window, keyed on client IP)
+		rate_limit {
+			zone account {
+				match {
+					path /api/v1/* /health
+				}
+				key {client_ip}
+				window 1m
+				events 120
+			}
+			zone stream {
+				match {
+					path /api/stream*
+				}
+				key {client_ip}
+				window 1m
+				events 240
+			}
+			zone img {
+				match {
+					path /api/img*
+				}
+				key {client_ip}
+				window 1m
+				events 600
+			}
+			zone api {
+				match {
+					path /api/*
+					not path /api/v1/* /api/stream* /api/img*
+				}
+				key {client_ip}
+				window 1m
+				events 300
+			}
+			zone pages {
+				match {
+					not path /api/* /_next/* /favicon.ico /icon.svg /robots.txt /sitemap.xml /manifest.webmanifest
+				}
+				key {client_ip}
+				window 1m
+				events 600
+			}
+		}
+
+		# 3. routing
+		reverse_proxy @api_v1 account-api:4000
+		reverse_proxy @health account-api:4000
+		reverse_proxy host.docker.internal:3000
+	}
+
+	handle_errors 429 {
+		respond "Terlalu banyak permintaan. Coba lagi sebentar." 429
+	}
 }

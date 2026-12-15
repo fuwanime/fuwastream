@@ -40,7 +40,10 @@ services:
       - fuwa-net
 
   caddy:
-    image: caddy:2-alpine
+    build:
+      context: .
+      dockerfile: Caddy.Dockerfile
+    image: fuwa-caddy:edge
     container_name: fuwa-caddy
     restart: unless-stopped
     depends_on:
@@ -54,6 +57,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /var/log/caddy:/var/log/caddy
       - caddy_data:/data
       - caddy_config:/config
     networks:
@@ -67,4 +71,3 @@ volumes:
 networks:
   fuwa-net:
     driver: bridge
-
