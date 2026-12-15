@@ -1,29 +1,44 @@
-import Fastify from "fastify";
-import { initSchema, pool } from "./db/pool.js";
-import { authRoutes } from "./routes/auth.js";
-import { syncRoutes } from "./routes/sync.js";
+import { buildApp } from "./app.js";
+import { cleanupExpiredSessions, pool, runMigrations } from "./db/pool.js";
 
 const port = Number(process.env.PORT ?? 4000);
 const host = process.env.HOST ?? "0.0.0.0";
+const SESSION_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
-const app = Fastify({
-  logger: true,
-  trustProxy: true,
-  bodyLimit: 2 * 1024 * 1024, // 2 MB
+const app = await buildApp();
+const applied = await runMigrations();
+if (applied.length > 0) {
+  app.log.info({ applied }, "Applied database migrations");
+}
+
+await cleanupExpiredSessions().catch((err) => {
+  app.log.warn({ err }, "Initial session cleanup failed");
 });
 
-app.get("/health", async (_request, reply) => {
+const cleanupTimer = setInterval(() => {
+  cleanupExpiredSessions().catch((err) => {
+    app.log.warn({ err }, "Periodic session cleanup failed");
+  });
+}, SESSION_CLEANUP_INTERVAL_MS);
+cleanupTimer.unref();
+
+let shuttingDown = false;
+async function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  app.log.info({ signal }, "Shutting down gracefully");
+  clearInterval(cleanupTimer);
   try {
-    await pool.query("SELECT 1");
-    return { ok: true, db: "ok" };
-  } catch {
-    return reply.code(503).send({ ok: false, db: "error" });
+    await app.close();
+    await pool.end();
+    process.exit(0);
+  } catch (err) {
+    app.log.error({ err }, "Error during shutdown");
+    process.exit(1);
   }
-});
+}
 
-await app.register(authRoutes);
-await app.register(syncRoutes);
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("SIGINT", () => void shutdown("SIGINT"));
 
-await initSchema();
 await app.listen({ port, host });
-
