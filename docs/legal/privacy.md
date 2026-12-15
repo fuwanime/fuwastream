@@ -1,11 +1,13 @@
 # Kebijakan Privasi FuwaStream
 
-Terakhir diperbarui: 6 Desember 2026
+Terakhir diperbarui: 15 Desember 2026
 
 ## Ringkasan
 
-FuwaStream tidak memiliki akun, server, iklan, maupun pelacak milik FuwaStream sendiri, dan tidak
-mengirim data apa pun ke pengembang. Data yang kamu buat disimpan di perangkatmu. Namun aplikasi ini
+FuwaStream bisa dipakai tanpa akun, dan tanpa akun tidak ada data yang dikirim ke pengembang.
+FuwaStream tidak punya iklan maupun pelacak. Akun FuwaStream bersifat opsional: kalau kamu membuatnya,
+data akun dan data yang disinkronkan disimpan di server pengembang (`api.fuwanime.cyou`). Data yang
+kamu buat disimpan di perangkatmu. Namun aplikasi ini
 mengambil konten dari banyak situs pihak ketiga, dan fitur terjemahan manga mengunggah gambar halaman
 ke layanan MangaTranslate lewat akun sekali pakai yang dibuat otomatis (lihat bagian koneksi di bawah).
 
@@ -25,11 +27,16 @@ ke layanan MangaTranslate lewat akun sekali pakai yang dibuat otomatis (lihat ba
 - Cookie dan penyimpanan lokal pemutar trailer (WebView).
 
 Semua ini berada di database lokal (Room), penyimpanan privat aplikasi, atau folder unduhan yang
-dipilih pengguna. Tidak ada satu pun yang dikirim ke pengembang.
+dipilih pengguna. Tidak ada satu pun yang dikirim ke pengembang, kecuali data yang disinkronkan saat
+kamu masuk ke akun FuwaStream.
 
 ## Data yang tidak dikumpulkan
 
-- Tidak ada akun FuwaStream, email, nomor telepon, atau nama pengguna yang diisi pengguna.
+- Tanpa akun FuwaStream: tidak ada email, nomor telepon, atau nama pengguna yang diisi pengguna.
+- Dengan akun FuwaStream (opsional): username, email, kata sandi (disimpan sebagai hash), nama
+  perangkat, alamat IP saat terhubung, serta riwayat, favorit, progres, koleksi, profil, dan pengaturan
+  yang disinkronkan tersimpan di server pengembang. Untuk menghapus akun beserta datanya, hubungi
+  pengembang (lihat Kontak).
 - Tidak ada analitik, pelacakan perilaku, iklan, maupun SDK yang memprofilkan pengguna.
 - Tidak ada laporan crash otomatis. Jika aplikasi berhenti mendadak, laporan terakhir disimpan hanya di perangkat; pengguna yang memutuskan membagikannya.
 - Cookie: pemutar trailer memuat YouTube atau Dailymotion di WebView dengan JavaScript. Situs itu dapat
@@ -51,6 +58,7 @@ setiap situs yang dihubungi.
 | DNS-over-HTTPS | `dns.google` |
 | Terjemahan manga (unggah gambar dan email sekali pakai) | `mangatranslate.com`, `akunlama.com` |
 | Pembaruan aplikasi | `github.com`, `githubusercontent.com` |
+| Akun FuwaStream (opsional, server pengembang) | `fuwanime.cyou` |
 | Pemutar trailer (WebView) | `youtube.com`, `youtube-nocookie.com`, `google.com`, `gstatic.com`, `googlevideo.com`, `ytimg.com`, `dailymotion.com`, `dmcdn.net`, `youtu.be` |
 | CDN gambar | `pstatic.net`, `rawkuma.com` |
 

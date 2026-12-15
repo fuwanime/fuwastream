@@ -100,5 +100,5 @@ data class ApiErrorResponse(
     val message: String? = null,
 )
 
-const val DEFAULT_ACCOUNT_SERVER_URL = "http://50.114.206.35"
+const val DEFAULT_ACCOUNT_SERVER_URL = "https://api.fuwanime.cyou"
 

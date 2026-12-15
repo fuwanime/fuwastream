@@ -70,7 +70,8 @@ export async function syncRoutes(app: FastifyInstance): Promise<void> {
                  client_updated_at = EXCLUDED.client_updated_at,
                  server_updated_at = EXCLUDED.server_updated_at,
                  deleted_at = EXCLUDED.deleted_at
-             WHERE sync_records.client_updated_at <= EXCLUDED.client_updated_at`,
+             WHERE sync_records.client_updated_at <= EXCLUDED.client_updated_at
+               AND (sync_records.payload, sync_records.deleted_at) IS DISTINCT FROM (EXCLUDED.payload, EXCLUDED.deleted_at)`,
           [
             userId,
             item.entityType,
@@ -112,16 +113,29 @@ export async function syncRoutes(app: FastifyInstance): Promise<void> {
       server_updated_at: string;
       deleted_at: string | null;
     }>(
-      `SELECT entity_type, entity_key, payload, client_updated_at, server_updated_at, deleted_at
+      `WITH cut AS (
+         SELECT server_updated_at AS ts FROM sync_records
+         WHERE user_id = $1 AND server_updated_at > $2
+         ORDER BY server_updated_at ASC OFFSET $3 LIMIT 1
+       )
+       SELECT entity_type, entity_key, payload, client_updated_at, server_updated_at, deleted_at
        FROM sync_records
        WHERE user_id = $1 AND server_updated_at > $2
-       ORDER BY server_updated_at ASC
-       LIMIT $3`,
-      [userId, since, limit + 1]
+         AND server_updated_at <= COALESCE((SELECT ts FROM cut), 9223372036854775807)
+       ORDER BY server_updated_at ASC`,
+      [userId, since, limit - 1]
     );
 
-    const hasMore = rows.length > limit;
-    const sliced = hasMore ? rows.slice(0, limit) : rows;
+    const sliced = rows;
+    const last = rows.at(-1);
+    const hasMore = last
+      ? ((
+          await pool.query(`SELECT 1 FROM sync_records WHERE user_id = $1 AND server_updated_at > $2 LIMIT 1`, [
+            userId,
+            last.server_updated_at,
+          ])
+        ).rowCount ?? 0) > 0
+      : false;
 
     return {
       serverTime,

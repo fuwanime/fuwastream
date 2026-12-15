@@ -14,5 +14,6 @@
         <domain includeSubdomains="true">googleapis.com</domain>
         <domain includeSubdomains="true">youtube.com</domain>
         <domain includeSubdomains="true">dailymotion.com</domain>
+        <domain includeSubdomains="true">fuwanime.cyou</domain>
     </domain-config>
 </network-security-config>

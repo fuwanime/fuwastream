@@ -399,6 +399,40 @@ private fun BenefitRow(icon: androidx.compose.ui.graphics.vector.ImageVector, te
     }
 }
 
+/** The account is optional: signed out, Profile only offers the way in. */
+@Composable
+private fun SignedOutCard(modifier: Modifier) {
+    var showLogin by rememberSaveable { mutableStateOf(false) }
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(stringResource(R.string.account_section_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                stringResource(R.string.account_gate_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(onClick = { showLogin = true }) { Text(stringResource(R.string.account_tab_login)) }
+        }
+    }
+    if (showLogin) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showLogin = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box {
+                AccountAuthScreen(onAuthenticated = { showLogin = false })
+                TextButton(onClick = { showLogin = false }, modifier = Modifier.align(Alignment.TopEnd).systemBarsPadding().padding(8.dp)) {
+                    Text(stringResource(R.string.watch_close))
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountManageCard(modifier: Modifier = Modifier) {
@@ -412,7 +446,10 @@ fun AccountManageCard(modifier: Modifier = Modifier) {
     var sessions by remember { mutableStateOf<List<SessionInfo>>(emptyList()) }
     var loadingSessions by remember { mutableStateOf(false) }
 
-    val currentAuth: AccountAuthState = auth ?: return
+    val currentAuth: AccountAuthState = auth ?: run {
+        SignedOutCard(modifier)
+        return
+    }
 
     Card(
         modifier = modifier.fillMaxWidth(),

@@ -51,7 +51,7 @@ export async function signAccessToken(userId: string, sessionId: string): Promis
 }
 
 export async function verifyAccessToken(token: string): Promise<AccessTokenClaims> {
-  const { payload } = await jwtVerify(token, getJwtSecret());
+  const { payload } = await jwtVerify(token, getJwtSecret(), { algorithms: ["HS256"] });
   if (typeof payload.sub !== "string" || typeof payload.sid !== "string") {
     throw new Error("Invalid access token claims");
   }

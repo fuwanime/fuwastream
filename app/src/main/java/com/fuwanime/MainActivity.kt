@@ -40,7 +40,6 @@ import com.fuwanime.data.appContentVisible
 import com.fuwanime.data.local.ThemeMode
 import androidx.navigation.compose.rememberNavController
 import com.fuwanime.ui.legal.AgeGateScreen
-import com.fuwanime.ui.account.AccountAuthScreen
 import com.fuwanime.ui.legal.FirstRunScreen
 import com.fuwanime.ui.legal.WhatsNewAction
 import com.fuwanime.ui.legal.WhatsNewDialog
@@ -146,7 +145,6 @@ class MainActivity : ComponentActivity() {
             }
 
             val locked by appLock.locked.collectAsStateWithLifecycle()
-            val accountAuth by (application as FuwaApp).container.accountAuthStore.state.collectAsStateWithLifecycle()
             val nav = rememberNavController()
             val tick by promptTick
             LaunchedEffect(locked, tick) {
@@ -165,8 +163,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             }
-                        } else if (confirmed && accountAuth == null) {
-                            AccountAuthScreen(onAuthenticated = {})
                         } else if (confirmed) {
                             androidx.compose.foundation.layout.Box {
                                 FuwaNavHost(

@@ -17,7 +17,7 @@ class LegalTextTest {
         val res = testResources()
         assertEquals(12, LegalText.privacy(res).split("\n\n").size)
         assertEquals(10, LegalText.terms(res).split("\n\n").size)
-        assertTrue(LegalText.privacy(res).contains("RINGKASAN\nFuwaStream tidak memiliki akun"))
+        assertTrue(LegalText.privacy(res).contains("RINGKASAN\nFuwaStream bisa dipakai tanpa akun"))
         assertTrue(LegalText.about(res).contains("Email: ${LegalText.DEVELOPER_EMAIL}"))
         THIRD_PARTY_HOSTS.flatMap { it.domains }.forEach { assertTrue(it, LegalText.privacy(res).contains(it)) }
     }
@@ -27,7 +27,7 @@ class LegalTextTest {
         val res = testResources()
         assertEquals(12, LegalText.privacy(res).split("\n\n").size)
         assertEquals(10, LegalText.terms(res).split("\n\n").size)
-        assertTrue(LegalText.privacy(res).contains("SUMMARY\nFuwaStream has no accounts"))
+        assertTrue(LegalText.privacy(res).contains("SUMMARY\nFuwaStream works without an account"))
         assertTrue(LegalText.about(res).contains("DEVELOPER\n${LegalText.DEVELOPER_NAME}"))
         THIRD_PARTY_HOSTS.flatMap { it.domains }.forEach { assertTrue(it, LegalText.privacy(res).contains(it)) }
         assertTrue(LegalText.privacy(res).contains("mangatranslate"))

@@ -33,6 +33,7 @@ val THIRD_PARTY_HOSTS: List<HostGroup> = listOf(
         listOf("youtube.com", "youtube-nocookie.com", "google.com", "gstatic.com", "googlevideo.com", "ytimg.com", "dailymotion.com", "dmcdn.net", "youtu.be"),
     ),
     HostGroup(R.string.legal_hosts_images, listOf("pstatic.net", "rawkuma.com")),
+    HostGroup(R.string.legal_hosts_account, listOf("fuwanime.cyou")),
 )
 
 fun coversHost(host: String): Boolean = THIRD_PARTY_HOSTS.any { g -> g.domains.any { host == it || host.endsWith(".$it") } }
