@@ -213,6 +213,18 @@ jobs:
           path: dist/*
 
   # Desktop app (Windows/Linux): shared-code tests, desktop tests and screenshots of each screen for review.
+  # Account API (server/account-api): type-check, build and unit tests. Node comes with the runner image.
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build and test the account API
+        working-directory: server/account-api
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npm test
+
   desktop:
     runs-on: ubuntu-latest
     steps:

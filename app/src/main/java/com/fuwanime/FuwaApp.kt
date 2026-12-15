@@ -103,12 +103,20 @@ class AppContainer(private val app: Application) {
     suspend fun wipeLocalState() {
         com.fuwanime.data.wipeLocalState(app, database, apiCache, mangaHttpCache, readerImageLoader)
         aniListSync.reload()
+        accountAuthStore.clear()
     }
 
     val settingsStore = SettingsStore(app)
     val appLock by lazy { com.fuwanime.data.AppLock(app.getSharedPreferences("applock", android.content.Context.MODE_PRIVATE)) }
     private val incognito: IncognitoGate = { settingsStore.incognito.first() }
-    val libraryRepository = LibraryRepository(database, incognito).also { it.onEpisodeWatched = { runCatching { aniListSync.requestPush() } } }
+    val libraryRepository = LibraryRepository(database, incognito).also {
+        it.onEpisodeWatched = {
+            runCatching { aniListSync.requestPush() }
+            if (accountAuthStore.current() != null) {
+                runCatching { com.fuwanime.data.account.AccountSyncWorker.enqueueNow(app) }
+            }
+        }
+    }
     val collectionListRepository = CollectionListRepository(database)
     val profileRepository = ProfileRepository(database, incognito)
     val mangaLibrary = MangaLibrary(database, incognito)
@@ -289,6 +297,16 @@ class AppContainer(private val app: Application) {
         val http = metaHttpClient.newBuilder().followRedirects(false).followSslRedirects(false).readTimeout(60, TimeUnit.SECONDS).writeTimeout(60, TimeUnit.SECONDS).build()
         WebDavSync(WebDavStore(app.filesDir.resolve("webdav_auth.json")), backupRepository, libraryRepository, http)
     }
+
+    val accountAuthStore by lazy {
+        com.fuwanime.data.account.AccountAuthStore(app.filesDir.resolve("fuwa_account_auth.json"))
+    }
+    val accountApiClient by lazy {
+        com.fuwanime.data.account.AccountApiClient(metaHttpClient, accountAuthStore)
+    }
+    val accountSyncRepository by lazy {
+        com.fuwanime.data.account.AccountSyncRepository(accountAuthStore, accountApiClient, backupRepository)
+    }
 }
 
 class FuwaApp : Application(), SingletonImageLoader.Factory {
@@ -321,6 +339,9 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
             val backup = container.settingsStore.backup.first()
             if (backup.treeUri != null && backup.auto) BackupWorker.schedule(this@FuwaApp)
             if (withContext(Dispatchers.IO) { container.webDavSync.store.load().periodic }) WebDavSyncWorker.schedule(this@FuwaApp)
+            if (container.accountAuthStore.current() != null) {
+                com.fuwanime.data.account.AccountSyncWorker.schedulePeriodic(this@FuwaApp)
+            }
         }
     }
 

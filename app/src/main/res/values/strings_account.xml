@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_gate_title">Masuk ke FuwaStream</string>
+    <string name="account_gate_subtitle">Simpan riwayat tonton, daftar favorit, progres manga, dan XP profil secara aman antar perangkat.</string>
+    <string name="account_tab_login">Masuk</string>
+    <string name="account_tab_register">Daftar</string>
+    <string name="account_field_identifier">Email atau Username</string>
+    <string name="account_field_username">Username</string>
+    <string name="account_field_email">Email</string>
+    <string name="account_field_password">Kata Sandi</string>
+    <string name="account_password_hint">Minimal 8 karakter</string>
+    <string name="account_action_login">Masuk &amp; Sinkronkan</string>
+    <string name="account_action_register">Buat Akun</string>
+    <string name="account_action_sync_now">Sinkronkan Sekarang</string>
+    <string name="account_action_logout">Keluar</string>
+    <string name="account_status_syncing">Menyinkronkan data…</string>
+    <string name="account_status_synced">Tersinkron</string>
+    <string name="account_status_never">Belum pernah disinkronkan</string>
+    <string name="account_section_title">Akun FuwaStream</string>
+    <string name="account_devices_title">Perangkat Aktif</string>
+    <string name="account_device_current">Perangkat ini</string>
+    <string name="account_device_revoke">Putuskan</string>
+    <string name="account_err_empty">Lengkapi semua kolom terlebih dahulu.</string>
+    <string name="account_err_password_short">Kata sandi minimal 8 karakter.</string>
+    <string name="account_benefit_sync">Riwayat &amp; Favorit tersimpan di cloud</string>
+    <string name="account_benefit_xp">XP, Quest &amp; Border tidak hilang saat ganti HP</string>
+</resources>
+

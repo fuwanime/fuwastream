@@ -12,6 +12,8 @@
         <!-- AniList access token. -->
         <exclude domain="file" path="anilist_auth.json" />
         <exclude domain="file" path="webdav_auth.json" />
+        <!-- FuwaStream account tokens. -->
+        <exclude domain="file" path="fuwa_account_auth.json" />
         <!-- Trailer WebView cookies (YouTube, Dailymotion). -->
         <exclude domain="root" path="app_webview" />
         <!-- Manga downloads fall back here without external storage; same quota reason as external. -->
@@ -27,6 +29,8 @@
         <!-- AniList access token. -->
         <exclude domain="file" path="anilist_auth.json" />
         <exclude domain="file" path="webdav_auth.json" />
+        <!-- FuwaStream account tokens. -->
+        <exclude domain="file" path="fuwa_account_auth.json" />
         <!-- Trailer WebView cookies (YouTube, Dailymotion). -->
         <exclude domain="root" path="app_webview" />
         <!-- Manga downloads fall back here without external storage; same quota reason as external. -->

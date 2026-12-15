@@ -53,6 +53,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fuwanime.R
+import com.fuwanime.ui.account.AccountManageCard
 import com.fuwanime.data.Claimed
 import com.fuwanime.data.ProfileRepository
 import com.fuwanime.data.ProfileRules
@@ -135,6 +136,7 @@ fun ProfileRoute(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { Header(p, displayName, onEdit = { editing = true }) }
+            item { AccountManageCard() }
             item { Text(stringResource(R.string.profile_quests_header), style = MaterialTheme.typography.titleMedium) }
             quests(p.quests) { q ->
                 vm.claim(q.def.id) { result ->

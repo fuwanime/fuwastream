@@ -1,0 +1,104 @@
+package com.fuwanime.data.account
+
+import com.squareup.moshi.JsonClass
+
+@JsonClass(generateAdapter = true)
+data class AccountUser(
+    val id: String,
+    val username: String,
+    val email: String,
+    val createdAt: Long,
+)
+
+@JsonClass(generateAdapter = true)
+data class AccountAuthState(
+    val user: AccountUser,
+    val accessToken: String,
+    val refreshToken: String,
+    val serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
+    val lastSyncedAt: Long = 0L,
+)
+
+@JsonClass(generateAdapter = true)
+data class RegisterRequest(
+    val username: String,
+    val email: String,
+    val password: String,
+    val deviceName: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class LoginRequest(
+    val identifier: String,
+    val password: String,
+    val deviceName: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class RefreshRequest(
+    val refreshToken: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class AuthResponse(
+    val user: AccountUser,
+    val accessToken: String,
+    val refreshToken: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class RefreshResponse(
+    val accessToken: String,
+    val refreshToken: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class SessionInfo(
+    val id: String,
+    val deviceName: String,
+    val lastActiveAt: Long,
+    val createdAt: Long,
+    val current: Boolean,
+)
+
+@JsonClass(generateAdapter = true)
+data class SessionsResponse(
+    val sessions: List<SessionInfo>,
+)
+
+@JsonClass(generateAdapter = true)
+data class SyncItemDto(
+    val entityType: String,
+    val entityKey: String,
+    val payload: Map<String, Any?>,
+    val clientUpdatedAt: Long,
+    val serverUpdatedAt: Long? = null,
+    val deletedAt: Long? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class SyncPushRequest(
+    val items: List<SyncItemDto>,
+)
+
+@JsonClass(generateAdapter = true)
+data class SyncPushResponse(
+    val serverTime: Long,
+    val acceptedCount: Int,
+)
+
+@JsonClass(generateAdapter = true)
+data class SyncPullResponse(
+    val serverTime: Long,
+    val hasMore: Boolean,
+    val items: List<SyncItemDto>,
+)
+
+@JsonClass(generateAdapter = true)
+data class ApiErrorResponse(
+    val error: String? = null,
+    val message: String? = null,
+)
+
+const val DEFAULT_ACCOUNT_SERVER_URL = "https://api.fuwanime.cyou"
+
