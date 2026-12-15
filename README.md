@@ -16,7 +16,7 @@
   <a href="https://github.com/fuwanime/fuwastream/stargazers"><img src="https://img.shields.io/github/stars/fuwanime/fuwastream?style=flat-square&labelColor=0B0A0F&color=FFB0C9" alt="GitHub Stars"></a>
   <a href="https://github.com/fuwanime/fuwastream/network/members"><img src="https://img.shields.io/github/forks/fuwanime/fuwastream?style=flat-square&labelColor=0B0A0F&color=8FD3F2" alt="GitHub Forks"></a>
   <a href="https://github.com/fuwanime/fuwastream/issues"><img src="https://img.shields.io/github/issues/fuwanime/fuwastream?style=flat-square&labelColor=0B0A0F&color=D4BBFF" alt="Issues terbuka"></a>
-  <img src="https://img.shields.io/badge/Sumber%20manga-6%20sumber%20ID%20%C2%B7%20EN%20%C2%B7%20RAW-0B0A0F?style=flat-square&labelColor=0B0A0F&color=FFB0C9" alt="Enam sumber manga Indonesia, Inggris, dan raw Jepang">
+  <img src="https://img.shields.io/badge/Sumber%20manga-6%20sumber%20ID%20%C2%B7%20EN%20%C2%B7%20RAW-0B0A0F?style=flat-square&labelColor=0B0A0F&color=FFB0C9" alt="Enam sumber manga Indonesia, Inggris, dan RAW Jepang">
   <img src="https://img.shields.io/badge/Bahasa-ID%20%C2%B7%20MS%20%C2%B7%20EN%20%C2%B7%20ZH-0B0A0F?style=flat-square&labelColor=0B0A0F&color=1F1C27" alt="Bahasa Indonesia, Melayu, Inggris, Mandarin">
 </p>
 
@@ -24,7 +24,7 @@
 
 <br>
 
-<img src="docs/brand/stats.svg" width="100%" alt="64.000+ judul manga, 4 sumber manga jadi satu, 4 bahasa aplikasi, 0 iklan">
+<img src="docs/brand/stats.svg" width="100%" alt="64.000+ judul manga, 6 sumber manga, 4 bahasa aplikasi, 0 iklan">
 
 </div>
 
@@ -110,16 +110,16 @@
       <p><b>Satu judul, hingga enam sumber.</b> FuwaStream mencari judul yang sama di Shinigami, Komiku, WEBTOON, KakaManga, MangaPark, dan Rawkuma, lalu menggabungkannya jadi satu daftar chapter. Tiap chapter diambil dari sumber yang bisa dibaca dan paling sesuai.</p>
       <p><b>WEBTOON resmi.</b> Katalog Original dan Canvas berbahasa Indonesia: sampul, sinopsis, genre, daftar episode lengkap, dan panel vertikal langsung di reader. Judul WEBTOON yang sama juga ditemukan di sumber lain, begitu pula sebaliknya.</p>
       <p><b>Pilih bahasanya.</b> Indonesia, Inggris, atau RAW Jepang dari Rawkuma; hanya bahasa yang benar-benar ada untuk judul itu yang ditampilkan.</p>
-      <p><b>Manga, Manhwa, Manhua</b> bisa difilter langsung di tab Manga. Judul lama yang sudah tamat ikut tersedia dari arsip Komiku.</p>
+      <p><b>Manga, Manhwa, Manhua</b> bisa difilter langsung di tab Manga. Judul lama dan yang sudah tamat ikut tersedia dari arsip Komiku.</p>
       <p><b>Reader vertikal</b> dengan pemilih chapter, tombol Prev dan Next, lanjut dari halaman terakhir, dan mode hemat data. Konten dewasa hanya muncul kalau kamu nyalakan di Pengaturan.</p>
     </td>
     <td width="36%" valign="top"><img src="docs/readme/read.webp" width="100%" alt="Detail manga: sampul, judul, pengarang, tombol mulai baca, sinopsis, genre, dan daftar chapter"></td>
   </tr>
 </table>
 
-<img src="docs/readme/sources.webp" width="100%" alt="Diagram: MangaDex punya chapter 1 sampai 7, Shinigami chapter 3 sampai 6, Komiku chapter 1, 2, dan 4. Di FuwaStream jadi satu daftar: chapter 1 dan 2 dari Komiku, 3 sampai 6 dari Shinigami, 7 dari MangaDex.">
+<img src="docs/readme/sources.webp" width="100%" alt="Ilustrasi penggabungan chapter dari beberapa sumber manga menjadi satu daftar yang rapi">
 
-<sub>Urutan prioritas tiap chapter: yang bisa dibaca di aplikasi lebih dulu, lalu Shinigami, Komiku, WEBTOON, KakaManga, MangaPark, dan Rawkuma. Diagram di atas bersifat ilustratif dan belum menampilkan semua sumber.</sub>
+<sub>Urutan prioritas sumber: Shinigami, Komiku, WEBTOON, KakaManga, MangaPark, lalu Rawkuma. Hanya chapter yang tersedia dan dapat dibaca yang dipilih.</sub>
 
 ## Temukan
 
@@ -193,12 +193,12 @@ Kotlin dan Jetpack Compose dengan Material 3, Media3 ExoPlayer untuk pemutar, Ro
 
 <br>
 
-Butuh JDK 17+, Android SDK 36, dan Gradle yang kompatibel.
+Butuh JDK 17+, Android SDK 37, dan Gradle Wrapper yang tersedia di repository.
 
 ```bash
 git clone https://github.com/fuwanime/fuwastream.git
 cd fuwastream
-gradle testDebugUnitTest assembleDebug
+./gradlew testDebugUnitTest assembleDebug
 ```
 
 APK debug ada di `app/build/outputs/apk/debug/app-debug.apk`.
@@ -245,15 +245,7 @@ com.fuwanime
 | **Seiaaxn (Chiel)** | Kontributor.<br>• **Gamifikasi dan profil**: XP dan level, 50 *rank tag*, papan misi 3 hari, bingkai avatar, akun dan profil lokal (PR #32).<br>• **Sumber**: sumber Animekompi (anime, jadwal, unduhan), LINE Webtoon sebagai sumber manga keempat (#37).<br>• **Anime**: trailer AniList dan *thumbnail* cadangan di halaman detail (#55), ide dan implementasi awal karakter dan pengisi suara (#45).<br>• **Build**: pembaruan KSP agar CI stabil (#36), penyesuaian `build.yml` dan `release.yml`. |
 | **LT-SYAII (BANG SYAII)** | Kontributor.<br>• **Sumber anime**: integrasi Kuramanime (pencarian, detail, episode, pemutaran), statistik penonton AniList dan *thumbnail* episode.<br>• **Terjemahan manga**: terjemahan chapter ke Bahasa Indonesia (IsManga dan MangaTranslate), berjalan di latar belakang, OCR dan *retry*, serta *translator* cadangan.<br>• **Reader dan manga**: sumber Rawkuma untuk raw Jepang, gulir otomatis dan lanjut ke chapter berikutnya, *skeleton loading*, perbaikan pemuatan chapter, pembersihan genre dan filter Jelajah.<br>• **Notifikasi**: cek rilis episode dan manga tiap 15 menit, perbaikan deteksi rilis, notifikasi pembaruan aplikasi.<br>• **Konten dewasa**: toggle konten dewasa juga untuk anime.<br>• **CI rilis**: APK universal, verifikasi kunci tanda tangan resmi, *pin* aksi ke SHA. |
 
-Mau ikut membantu? Fork repository ini, buat branch, jalankan `gradle testDebugUnitTest`, lalu kirim Pull Request dengan penjelasan singkat dan cara mengujinya. Ide fitur dan laporan bug masuk ke [Issues](https://github.com/fuwanime/fuwastream/issues).
-
-## Catatan konten
-
-1. **Fork** repository ini dan buat branch untuk perubahanmu.
-2. Uji perubahanmu (`gradle testDebugUnitTest`).
-3. Kirim **Pull Request** dengan penjelasan singkat dan cara mengujinya.
-
-Punya ide fitur atau menemukan bug? [Buat Issue](https://github.com/fuwanime/fuwastream/issues) — cek dulu apakah sudah pernah dilaporkan.
+Mau ikut membantu? Fork repository ini, buat branch, jalankan `./gradlew testDebugUnitTest`, lalu kirim Pull Request dengan penjelasan singkat dan cara mengujinya. Ide fitur dan laporan bug masuk ke [Issues](https://github.com/fuwanime/fuwastream/issues).
 
 ## Catatan konten
 
