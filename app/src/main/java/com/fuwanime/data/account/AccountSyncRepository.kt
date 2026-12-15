@@ -203,7 +203,7 @@ class AccountSyncRepository(
             out.add(SyncItemDto("collection_lists", l.name, toMap(collListAdapter, l), l.createdAt))
         }
         file.collectionItems.forEach { i ->
-            out.add(SyncItemDto("collection_items", "${i.listId}:${i.mediaType}:${i.mediaId}", toMap(collItemAdapter, i), i.addedAt))
+            out.add(SyncItemDto("collection_items", "${i.listId}:${i.mediaType}:${i.contentId}", toMap(collItemAdapter, i), i.addedAt))
         }
         file.savedSearchFilters.forEach { s ->
             out.add(SyncItemDto("saved_search_filters", s.name, toMap(filterAdapter, s), s.createdAt))
@@ -212,7 +212,7 @@ class AccountSyncRepository(
             out.add(SyncItemDto("playback_bookmarks", "${b.episodeId}:${b.positionMs}", toMap(bookmarkAdapter, b), b.createdAt))
         }
         file.novelProgress.forEach { n ->
-            out.add(SyncItemDto("novel_progress", n.novelId, toMap(novelAdapter, n), n.updatedAt))
+            out.add(SyncItemDto("novel_progress", n.slug, toMap(novelAdapter, n), n.updatedAt))
         }
         file.settings.forEach { s ->
             out.add(SyncItemDto("settings", s.key, toMap(settingAdapter, s), now))
