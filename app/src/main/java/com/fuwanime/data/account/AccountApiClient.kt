@@ -1,0 +1,225 @@
+package com.fuwanime.data.account
+
+import android.os.Build
+import com.squareup.moshi.Moshi
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Authenticator
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okhttp3.Route
+
+sealed interface AccountResult<out T> {
+    data class Ok<T>(val data: T) : AccountResult<T>
+    data class Error(val code: Int, val message: String) : AccountResult<Nothing>
+}
+
+class AccountApiClient(
+    baseHttpClient: OkHttpClient,
+    private val authStore: AccountAuthStore,
+    private val moshi: Moshi = Moshi.Builder().build(),
+) {
+    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
+    private val refreshLock = Any()
+
+    private val registerAdapter = moshi.adapter(RegisterRequest::class.java)
+    private val loginAdapter = moshi.adapter(LoginRequest::class.java)
+    private val refreshReqAdapter = moshi.adapter(RefreshRequest::class.java)
+    private val authRespAdapter = moshi.adapter(AuthResponse::class.java)
+    private val refreshRespAdapter = moshi.adapter(RefreshResponse::class.java)
+    private val sessionsAdapter = moshi.adapter(SessionsResponse::class.java)
+    private val pushReqAdapter = moshi.adapter(SyncPushRequest::class.java)
+    private val pushRespAdapter = moshi.adapter(SyncPushResponse::class.java)
+    private val pullRespAdapter = moshi.adapter(SyncPullResponse::class.java)
+    private val errAdapter = moshi.adapter(ApiErrorResponse::class.java)
+
+    private val rawClient: OkHttpClient = baseHttpClient.newBuilder().build()
+
+    private val authedClient: OkHttpClient = baseHttpClient.newBuilder()
+        .authenticator(TokenAuthenticator())
+        .build()
+
+    private fun baseUrl(overrideUrl: String? = null): String {
+        val raw = overrideUrl ?: authStore.current()?.serverUrl ?: DEFAULT_ACCOUNT_SERVER_URL
+        return raw.trimEnd('/')
+    }
+
+    private fun deviceName(): String {
+        val model = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android"
+        val manufacturer = Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: ""
+        return if (manufacturer.isNotBlank() && !model.startsWith(manufacturer, ignoreCase = true)) {
+            "$manufacturer $model"
+        } else {
+            model
+        }.take(80)
+    }
+
+    suspend fun register(
+        username: String,
+        email: String,
+        password: String,
+        serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
+    ): AccountResult<AuthResponse> = withContext(Dispatchers.IO) {
+        val body = registerAdapter.toJson(
+            RegisterRequest(username = username, email = email, password = password, deviceName = deviceName()),
+        ).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(serverUrl)}/api/v1/auth/register")
+            .post(body)
+            .build()
+        execute(rawClient, req, authRespAdapter)
+    }
+
+    suspend fun login(
+        identifier: String,
+        password: String,
+        serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
+    ): AccountResult<AuthResponse> = withContext(Dispatchers.IO) {
+        val body = loginAdapter.toJson(
+            LoginRequest(identifier = identifier, password = password, deviceName = deviceName()),
+        ).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(serverUrl)}/api/v1/auth/login")
+            .post(body)
+            .build()
+        execute(rawClient, req, authRespAdapter)
+    }
+
+    suspend fun logout(): AccountResult<Unit> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Ok(Unit)
+        val body = refreshReqAdapter.toJson(RefreshRequest(auth.refreshToken)).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/auth/logout")
+            .post(body)
+            .build()
+        runCatching { rawClient.newCall(req).execute().close() }
+        authStore.clear()
+        AccountResult.Ok(Unit)
+    }
+
+    suspend fun sessions(): AccountResult<List<SessionInfo>> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/auth/sessions")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .get()
+            .build()
+        when (val res = execute(authedClient, req, sessionsAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.sessions)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun revokeSession(sessionId: String): AccountResult<Unit> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/auth/sessions/$sessionId")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .delete()
+            .build()
+        runCatching {
+            authedClient.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) AccountResult.Ok(Unit)
+                else AccountResult.Error(resp.code, parseError(resp))
+            }
+        }.getOrElse { AccountResult.Error(0, it.message ?: "Network error") }
+    }
+
+    suspend fun pushSync(items: List<SyncItemDto>): AccountResult<SyncPushResponse> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val body = pushReqAdapter.toJson(SyncPushRequest(items)).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/sync/push")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .post(body)
+            .build()
+        execute(authedClient, req, pushRespAdapter)
+    }
+
+    suspend fun pullSync(since: Long, limit: Int = 500): AccountResult<SyncPullResponse> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/sync/pull?since=$since&limit=$limit")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .get()
+            .build()
+        execute(authedClient, req, pullRespAdapter)
+    }
+
+    private fun <T> execute(
+        client: OkHttpClient,
+        request: Request,
+        adapter: com.squareup.moshi.JsonAdapter<T>,
+    ): AccountResult<T> {
+        return try {
+            client.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    return AccountResult.Error(resp.code, parseError(resp))
+                }
+                val raw = resp.body?.string() ?: return AccountResult.Error(resp.code, "Empty response")
+                val parsed = adapter.fromJson(raw) ?: return AccountResult.Error(resp.code, "Invalid JSON")
+                AccountResult.Ok(parsed)
+            }
+        } catch (e: IOException) {
+            AccountResult.Error(0, e.message ?: "Network error")
+        }
+    }
+
+    private fun parseError(resp: Response): String {
+        val raw = runCatching { resp.body?.string() }.getOrNull() ?: return "HTTP ${resp.code}"
+        val err = runCatching { errAdapter.fromJson(raw) }.getOrNull()
+        return err?.message ?: err?.error ?: "HTTP ${resp.code}"
+    }
+
+    private inner class TokenAuthenticator : Authenticator {
+        override fun authenticate(route: Route?, response: Response): Request? {
+            if (responseCount(response) >= 2) return null
+            val auth = authStore.current() ?: return null
+            val failedToken = response.request.header("Authorization")?.removePrefix("Bearer ")?.trim()
+
+            synchronized(refreshLock) {
+                val latest = authStore.current() ?: return null
+                if (latest.accessToken != failedToken) {
+                    return response.request.newBuilder()
+                        .header("Authorization", "Bearer ${latest.accessToken}")
+                        .build()
+                }
+                val body = refreshReqAdapter.toJson(RefreshRequest(latest.refreshToken)).toRequestBody(jsonMediaType)
+                val refreshReq = Request.Builder()
+                    .url("${baseUrl(latest.serverUrl)}/api/v1/auth/refresh")
+                    .post(body)
+                    .build()
+                val refreshed = runCatching {
+                    rawClient.newCall(refreshReq).execute().use { r ->
+                        if (!r.isSuccessful) return@use null
+                        r.body?.string()?.let { refreshRespAdapter.fromJson(it) }
+                    }
+                }.getOrNull()
+
+                if (refreshed == null) {
+                    authStore.clear()
+                    return null
+                }
+                authStore.updateTokens(refreshed.accessToken, refreshed.refreshToken)
+                return response.request.newBuilder()
+                    .header("Authorization", "Bearer ${refreshed.accessToken}")
+                    .build()
+            }
+        }
+
+        private fun responseCount(response: Response): Int {
+            var count = 1
+            var prior = response.priorResponse
+            while (prior != null) {
+                count++
+                prior = prior.priorResponse
+            }
+            return count
+        }
+    }
+}
+

@@ -1,0 +1,21 @@
+# FuwaStream VPS Reverse Proxy (Docker Caddy)
+# Default: HTTP on :80 (IP access) + proxies existing fuwastream-web on host :3000.
+# When your domain is ready, replace `:80` with `api.fuwanime.cyou, stream.fuwanime.cyou` (or your domain)
+# and Caddy will automatically issue & renew Let's Encrypt TLS certificates.
+
+:80 {
+	encode zstd gzip
+
+	handle /api/v1/* {
+		reverse_proxy account-api:4000
+	}
+
+	handle /health {
+		reverse_proxy account-api:4000
+	}
+
+	handle {
+		reverse_proxy host.docker.internal:3000
+	}
+}
+

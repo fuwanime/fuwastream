@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_gate_title">Sign in to FuwaStream</string>
+    <string name="account_gate_subtitle">Keep your watch history, favorites, manga progress, and profile XP safely synced across devices.</string>
+    <string name="account_tab_login">Sign In</string>
+    <string name="account_tab_register">Register</string>
+    <string name="account_field_identifier">Email or Username</string>
+    <string name="account_field_username">Username</string>
+    <string name="account_field_email">Email</string>
+    <string name="account_field_password">Password</string>
+    <string name="account_password_hint">At least 8 characters</string>
+    <string name="account_action_login">Sign In &amp; Sync</string>
+    <string name="account_action_register">Create Account</string>
+    <string name="account_action_sync_now">Sync Now</string>
+    <string name="account_action_logout">Sign Out</string>
+    <string name="account_status_syncing">Syncing data…</string>
+    <string name="account_status_synced">Synced</string>
+    <string name="account_status_never">Never synced yet</string>
+    <string name="account_section_title">FuwaStream Account</string>
+    <string name="account_devices_title">Active Devices</string>
+    <string name="account_device_current">This device</string>
+    <string name="account_device_revoke">Revoke</string>
+    <string name="account_err_empty">Please fill in all required fields.</string>
+    <string name="account_err_password_short">Password must be at least 8 characters.</string>
+    <string name="account_benefit_sync">History &amp; Favorites backed up to cloud</string>
+    <string name="account_benefit_xp">XP, Quests &amp; Borders preserved across phones</string>
+</resources>
+

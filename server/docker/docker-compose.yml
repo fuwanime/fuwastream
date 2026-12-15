@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fuwa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fuwastream}
+      POSTGRES_USER: ${POSTGRES_USER:-fuwastream}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fuwastream} -d ${POSTGRES_DB:-fuwastream}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - fuwa-net
+
+  account-api:
+    build:
+      context: ../account-api
+      dockerfile: Dockerfile
+    container_name: fuwa-account-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      HOST: 0.0.0.0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fuwastream}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-fuwastream}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - fuwa-net
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: fuwa-caddy
+    restart: unless-stopped
+    depends_on:
+      account-api:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - fuwa-net
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  fuwa-net:
+    driver: bridge
+

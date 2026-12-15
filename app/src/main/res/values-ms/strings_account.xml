@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_gate_title">Log Masuk ke FuwaStream</string>
+    <string name="account_gate_subtitle">Simpan sejarah tontonan, kegemaran, kemajuan manga dan XP profil dengan selamat merentas peranti.</string>
+    <string name="account_tab_login">Log Masuk</string>
+    <string name="account_tab_register">Daftar</string>
+    <string name="account_field_identifier">E-mel atau Nama Pengguna</string>
+    <string name="account_field_username">Nama Pengguna</string>
+    <string name="account_field_email">E-mel</string>
+    <string name="account_field_password">Kata Laluan</string>
+    <string name="account_password_hint">Sekurang-kurangnya 8 aksara</string>
+    <string name="account_action_login">Log Masuk &amp; Segerak</string>
+    <string name="account_action_register">Cipta Akaun</string>
+    <string name="account_action_sync_now">Segerak Sekarang</string>
+    <string name="account_action_logout">Log Keluar</string>
+    <string name="account_status_syncing">Menyegerakkan data…</string>
+    <string name="account_status_synced">Disegerakkan</string>
+    <string name="account_status_never">Belum pernah disegerakkan</string>
+    <string name="account_section_title">Akaun FuwaStream</string>
+    <string name="account_devices_title">Peranti Aktif</string>
+    <string name="account_device_current">Peranti ini</string>
+    <string name="account_device_revoke">Putuskan</string>
+    <string name="account_err_empty">Sila lengkapkan semua ruangan.</string>
+    <string name="account_err_password_short">Kata laluan mestilah sekurang-kurangnya 8 aksara.</string>
+    <string name="account_benefit_sync">Sejarah &amp; Kegemaran disimpan di awan</string>
+    <string name="account_benefit_xp">XP, Misi &amp; Bingkai kekal apabila tukar telefon</string>
+</resources>
+

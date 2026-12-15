@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_gate_title">登录 FuwaStream</string>
+    <string name="account_gate_subtitle">跨设备安全同步你的观看记录、收藏、漫画进度和个人经验值。</string>
+    <string name="account_tab_login">登录</string>
+    <string name="account_tab_register">注册</string>
+    <string name="account_field_identifier">邮箱或用户名</string>
+    <string name="account_field_username">用户名</string>
+    <string name="account_field_email">邮箱</string>
+    <string name="account_field_password">密码</string>
+    <string name="account_password_hint">至少 8 个字符</string>
+    <string name="account_action_login">登录并同步</string>
+    <string name="account_action_register">创建账号</string>
+    <string name="account_action_sync_now">立即同步</string>
+    <string name="account_action_logout">退出登录</string>
+    <string name="account_status_syncing">正在同步数据…</string>
+    <string name="account_status_synced">已同步</string>
+    <string name="account_status_never">尚未同步</string>
+    <string name="account_section_title">FuwaStream 账号</string>
+    <string name="account_devices_title">活跃设备</string>
+    <string name="account_device_current">当前设备</string>
+    <string name="account_device_revoke">移除</string>
+    <string name="account_err_empty">请填写所有必填项。</string>
+    <string name="account_err_password_short">密码至少需要 8 个字符。</string>
+    <string name="account_benefit_sync">观看历史与收藏云端备份</string>
+    <string name="account_benefit_xp">更换手机不丢失经验值、任务与头像框</string>
+</resources>
+

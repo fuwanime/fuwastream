@@ -1,0 +1,60 @@
+import crypto from "node:crypto";
+import { promisify } from "node:util";
+import { SignJWT, jwtVerify } from "jose";
+
+const scryptAsync = promisify(crypto.scrypt);
+const SCRYPT_KEYLEN = 64;
+
+function getJwtSecret(): Uint8Array {
+  const raw = process.env.JWT_SECRET;
+  if (!raw || raw.length < 32) {
+    throw new Error("JWT_SECRET must be at least 32 characters");
+  }
+  return new TextEncoder().encode(raw);
+}
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = (await scryptAsync(password, salt, SCRYPT_KEYLEN)) as Buffer;
+  return `scrypt:${salt}:${derived.toString("hex")}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const parts = stored.split(":");
+  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
+  const [, salt, hashHex] = parts;
+  const expected = Buffer.from(hashHex, "hex");
+  const actual = (await scryptAsync(password, salt, expected.length)) as Buffer;
+  return crypto.timingSafeEqual(expected, actual);
+}
+
+export function generateRefreshToken(): string {
+  return crypto.randomBytes(32).toString("base64url");
+}
+
+export function hashToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+export interface AccessTokenClaims {
+  sub: string;
+  sid: string;
+}
+
+export async function signAccessToken(userId: string, sessionId: string): Promise<string> {
+  return new SignJWT({ sid: sessionId })
+    .setProtectedHeader({ alg: "HS256" })
+    .setSubject(userId)
+    .setIssuedAt()
+    .setExpirationTime("15m")
+    .sign(getJwtSecret());
+}
+
+export async function verifyAccessToken(token: string): Promise<AccessTokenClaims> {
+  const { payload } = await jwtVerify(token, getJwtSecret());
+  if (typeof payload.sub !== "string" || typeof payload.sid !== "string") {
+    throw new Error("Invalid access token claims");
+  }
+  return { sub: payload.sub, sid: payload.sid };
+}
+
