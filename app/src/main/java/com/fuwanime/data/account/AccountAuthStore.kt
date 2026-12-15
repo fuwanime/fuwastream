@@ -48,6 +48,23 @@ class AccountAuthStore(
         }
     }
 
+    fun updateSyncMetadata(
+        timestamp: Long,
+        knownKeys: Map<String, List<String>>,
+        settingSnapshots: Map<String, SettingSyncSnapshot>,
+    ) {
+        synchronized(lock) {
+            val cur = _state.value ?: return
+            save(
+                cur.copy(
+                    lastSyncedAt = timestamp,
+                    knownKeys = knownKeys,
+                    settingSnapshots = settingSnapshots,
+                ),
+            )
+        }
+    }
+
     fun clear() {
         synchronized(lock) {
             if (file.exists()) file.delete()
