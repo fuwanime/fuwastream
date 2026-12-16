@@ -1,6 +1,7 @@
 package com.fuwanime.desktop.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -26,13 +28,21 @@ fun <T> GridRow(items: List<T>, columns: Int = GRID_COLUMNS, cell: @Composable (
     }
 }
 
-/** Placeholder rows with the size of real covers, so nothing jumps when the data lands. */
+/** Placeholder rows matching real cover cards so nothing jumps when data lands. */
 @Composable
 fun SkeletonGrid(rows: Int = 2, columns: Int = GRID_COLUMNS) {
+    val coverShape = RoundedCornerShape(10.dp)
+    val lineShape = RoundedCornerShape(4.dp)
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         repeat(rows) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                repeat(columns) { Box(Modifier.weight(1f).aspectRatio(2f / 3f).clip(RoundedCornerShape(10.dp)).background(Fuwa.card)) }
+                repeat(columns) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(coverShape).background(Fuwa.card).border(1.dp, Fuwa.border, coverShape))
+                        Box(Modifier.fillMaxWidth(0.82f).height(12.dp).clip(lineShape).background(Fuwa.card))
+                        Box(Modifier.fillMaxWidth(0.45f).height(10.dp).clip(lineShape).background(Fuwa.card))
+                    }
+                }
             }
         }
     }

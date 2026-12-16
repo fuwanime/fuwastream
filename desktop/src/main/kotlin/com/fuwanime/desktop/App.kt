@@ -112,6 +112,7 @@ private fun Shell(graph: AppGraph?, nav: Navigator, fullscreen: Boolean, onFulls
                 // Typing anywhere is a search: it lands on Explore.
                 onQuery = { query = it; if (nav.current != Screen.Explore) nav.go(Screen.Explore) },
                 onOpen = { if (it != Screen.Explore) query = ""; nav.go(it) },
+                accountUsername = graph?.accountStore?.state?.user?.username,
             )
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val repo = graph?.repository

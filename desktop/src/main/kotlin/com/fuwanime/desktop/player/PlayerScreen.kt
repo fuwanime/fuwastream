@@ -97,7 +97,7 @@ fun PlayerScreen(
     // No VLC runtime is a state of its own: say what is missing instead of showing a black window.
     val engine = remember(episode.id) { runCatching { newEngine().also { it.setVolume(sound.volume); it.setMuted(sound.muted) } }.getOrNull() }
     if (engine == null) {
-        Box(Modifier.fillMaxSize().background(Fuwa.gradientTop), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(Fuwa.ground), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(Res.string.desktop_player_no_vlc), color = Fuwa.text, style = MaterialTheme.typography.bodyLarge)
                 PrimaryPill(stringResource(Res.string.desktop_back), onClick = onBack)
@@ -187,7 +187,7 @@ fun PlayerContent(
             .pointerInput(Unit) { detectTapGestures(onTap = { onAction(PlayerAction.TogglePlay) }, onDoubleTap = { onAction(PlayerAction.Fullscreen) }) },
     ) {
         // Until the first frame arrives the purple backdrop shows, never a leftover picture.
-        if (frame != null && playback.started) frame() else Box(Modifier.fillMaxSize().background(Fuwa.gradientTop))
+        if (frame != null && playback.started) frame() else Box(Modifier.fillMaxSize().background(Fuwa.ground))
 
         if (state is PlayerState.Failed) {
             Box(Modifier.fillMaxSize().background(Fuwa.ground.copy(alpha = 0.92f)), contentAlignment = Alignment.Center) {
@@ -262,7 +262,7 @@ private fun Label(text: String, dim: Boolean = false, onClick: () -> Unit) {
 
 @Composable
 private fun Chip(text: String, onClick: () -> Unit) {
-    Box(Modifier.height(32.dp).clip(RoundedCornerShape(16.dp)).background(Fuwa.nested).clickable(onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.height(32.dp).clip(RoundedCornerShape(8.dp)).background(Fuwa.nested).clickable(onClick = onClick).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
         Text(text, color = Fuwa.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, style = MaterialTheme.typography.labelLarge)
     }
 }

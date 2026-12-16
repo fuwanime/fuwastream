@@ -16,6 +16,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import com.fuwanime.data.core.CoreConfigHolder
 import androidx.compose.runtime.mutableStateOf
 import com.fuwanime.data.remote.AnimeApiService
+import com.fuwanime.data.remote.DohFallbackDns
 import com.fuwanime.data.remote.GitHubApi
 import com.fuwanime.data.remote.RemoteSourcesStore
 import java.io.File
@@ -28,7 +29,7 @@ import okhttp3.OkHttpClient
 /** Everything the screens share, built once per run. */
 class AppGraph(dataDir: File) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    val httpClient: OkHttpClient = AnimeApiService.createHttpClient()
+    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(DohFallbackDns()).build()
     val library = Library(StateStore(File(dataDir, "state.json")))
     val accountStore = DesktopAccountStore(File(dataDir, "account.json"))
     val accountClient = CoreAccountClient(

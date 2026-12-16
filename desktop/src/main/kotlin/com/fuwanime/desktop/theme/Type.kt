@@ -13,7 +13,7 @@ import com.fuwanime.desktop.res.plus_jakarta_sans_regular
 import com.fuwanime.desktop.res.plus_jakarta_sans_semibold
 import org.jetbrains.compose.resources.Font
 
-/** The app's own face (Plus Jakarta Sans, OFL), the same files Android ships. */
+/** Plus Jakarta Sans (OFL), matching Android v4.2. */
 @Composable
 fun fuwaFontFamily() = FontFamily(
     Font(Res.font.plus_jakarta_sans_regular, FontWeight.Normal),
@@ -29,9 +29,16 @@ fun FuwaTheme(content: @Composable () -> Unit) {
     fun androidx.compose.ui.text.TextStyle.fuwa() = copy(fontFamily = family)
     MaterialTheme(
         colorScheme = darkColorScheme(
-            background = Fuwa.ground, surface = Fuwa.ground, surfaceVariant = Fuwa.card,
-            onBackground = Fuwa.text, onSurface = Fuwa.text, onSurfaceVariant = Fuwa.text2,
-            primary = Fuwa.text, onPrimary = Fuwa.ground,
+            background = Fuwa.ground,
+            surface = Fuwa.card,
+            surfaceVariant = Fuwa.nested,
+            onBackground = Fuwa.text,
+            onSurface = Fuwa.text,
+            onSurfaceVariant = Fuwa.text2,
+            primary = Fuwa.lavender,
+            onPrimary = Fuwa.onLavender,
+            outline = Fuwa.border,
+            error = Fuwa.danger,
         ),
         typography = Typography(
             titleLarge = base.titleLarge.fuwa(), titleMedium = base.titleMedium.fuwa(), titleSmall = base.titleSmall.fuwa(),
