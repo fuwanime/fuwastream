@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CloudDone
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
@@ -51,9 +52,10 @@ import com.fuwanime.ui.profile.borderRes
 import com.fuwanime.ui.motion.LocalReduceMotion
 import com.fuwanime.ui.motion.Motion
 
-/** Top bar shared by the four mode tabs: wordmark, settings, account/cloud, and mascot avatar. The mode switch lives in the bottom bar. */
+/** Top bar shared by the four mode tabs: wordmark, Trakteer support, settings, account/cloud, and mascot avatar. The mode switch lives in the bottom bar. */
 @Composable
 fun ModeTopBar(
+    onSupport: () -> Unit,
     onSettings: () -> Unit,
     incognito: Boolean,
     onTurnOffIncognito: () -> Unit,
@@ -76,6 +78,7 @@ fun ModeTopBar(
                 if (incognito) {
                     IncognitoBadge(onTurnOffIncognito, Modifier.padding(end = 2.dp))
                 }
+                IconWithTooltip(stringResource(R.string.mine_donate_title), Icons.Rounded.Favorite, onSupport, tint = MaterialTheme.colorScheme.onSurface)
                 IconWithTooltip(stringResource(R.string.browse_settings), Icons.Rounded.Settings, onSettings, tint = MaterialTheme.colorScheme.onSurface)
                 IconWithTooltip(
                     stringResource(if (accountSignedIn) R.string.account_section_title else R.string.account_tab_login),

@@ -689,8 +689,8 @@ private fun HeroPager(items: List<HeroPage>, onOpen: (Anime) -> Unit, onContinue
 }
 
 /**
- * Editorial full-bleed hero card: 100% edge-to-edge cropped artwork with a deep bottom-left scrim so the badge,
- * 2-line title, progress bar, and pill CTA get full card width and never truncate on 360dp phones.
+ * Editorial hero card: blurred ambient backdrop for atmosphere + uncropped 2:3 poster cleanly framed on the right
+ * (96dp wide) so artwork is never cropped, while the left column gets ~190dp+ so titles and CTAs never truncate.
  */
 @Composable
 private fun HeroCard(page: HeroPage, index: Int, onOpen: (Anime) -> Unit, onContinue: (WatchHistoryEntity) -> Unit) {
@@ -710,89 +710,106 @@ private fun HeroCard(page: HeroPage, index: Int, onOpen: (Anime) -> Unit, onCont
             .border(1.dp, colors.outlineVariant.copy(alpha = 0.25f), heroShape),
     ) {
         Box(Modifier.fillMaxSize().clickable(interactionSource = press, indication = null, onClick = open)) {
-            NetImage(
-                url = poster,
-                modifier = Modifier.fillMaxSize().then(shared),
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
+            AmbientBackdrop(poster, Modifier.fillMaxSize())
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.horizontalGradient(
+                        0f to ImageScrim.copy(alpha = 0.88f),
+                        0.62f to ImageScrim.copy(alpha = 0.72f),
+                        1f to ImageScrim.copy(alpha = 0.45f),
+                    ),
+                ),
             )
-            // Bottom-left editorial scrim ensures crisp white typography over any bright artwork.
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.32f to ImageScrim.copy(alpha = 0.28f),
-                        0.72f to ImageScrim.copy(alpha = 0.78f),
-                        1f to ImageScrim.copy(alpha = 0.95f),
+                        0.65f to ImageScrim.copy(alpha = 0.35f),
+                        1f to ImageScrim.copy(alpha = 0.78f),
                     ),
                 ),
             )
-            Column(
-                Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                when (page) {
-                    is HeroPage.Continue -> {
-                        MicroPill(
-                            text = stringResource(R.string.browse_home_continue),
-                            container = colors.primary,
-                            content = colors.onPrimary,
-                        )
-                        HeroTitle(page.entry.animeTitle)
-                        LinearProgressIndicator(
-                            progress = { page.entry.progress },
-                            modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).clip(CircleShape),
-                            color = colors.primary,
-                            trackColor = Color.White.copy(alpha = 0.22f),
-                            drawStopIndicator = {},
-                            gapSize = 0.dp,
-                        )
-                        Button(
-                            onClick = open,
-                            modifier = Modifier.padding(top = 12.dp).heightIn(min = 40.dp),
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                stringResource(R.string.watch_continue_ep, page.entry.episodeNumber),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+                    when (page) {
+                        is HeroPage.Continue -> {
+                            MicroPill(
+                                text = stringResource(R.string.browse_home_continue),
+                                container = colors.primary,
+                                content = colors.onPrimary,
                             )
+                            HeroTitle(page.entry.animeTitle)
+                            LinearProgressIndicator(
+                                progress = { page.entry.progress },
+                                modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).clip(CircleShape),
+                                color = colors.primary,
+                                trackColor = Color.White.copy(alpha = 0.22f),
+                                drawStopIndicator = {},
+                                gapSize = 0.dp,
+                            )
+                            Button(
+                                onClick = open,
+                                modifier = Modifier.padding(top = 12.dp).heightIn(min = 40.dp),
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    stringResource(R.string.watch_continue_ep, page.entry.episodeNumber),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
-                    }
-                    is HeroPage.Spotlight -> {
-                        val anime = page.anime
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        is HeroPage.Spotlight -> {
+                            val anime = page.anime
                             MicroPill(
                                 text = stringResource(R.string.browse_hero_rank, index + 1),
                                 container = colors.primary,
                                 content = colors.onPrimary,
                             )
+                            HeroTitle(anime.title)
                             val kind = listOf(
                                 anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(LocalContext.current.resources, it) }.orEmpty(),
                                 anime.displayYear,
                             ).filter { it.isNotBlank() }.joinToString(" · ")
-                            if (kind.isNotBlank()) {
-                                MicroPill(text = kind, container = ImageScrim.copy(alpha = 0.72f), content = Color.White)
+                            val sub = listOf(kind, anime.genres.take(2).joinToString(" · "))
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · ")
+                            if (sub.isNotBlank()) {
+                                Text(
+                                    sub,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.80f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
-                        HeroTitle(anime.title)
-                        if (anime.genres.isNotEmpty()) {
-                            Text(
-                                anime.genres.take(3).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.80f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
+                }
+                Box(
+                    Modifier
+                        .width(96.dp)
+                        .aspectRatio(0.7f)
+                        .shadow(12.dp, MaterialTheme.shapes.medium)
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(ImageScrim.copy(alpha = 0.45f))
+                        .border(1.dp, Color.White.copy(alpha = 0.16f), MaterialTheme.shapes.medium),
+                ) {
+                    NetImage(
+                        url = poster,
+                        modifier = Modifier.fillMaxSize().then(shared),
+                        contentDescription = title,
+                        contentScale = ContentScale.Fit,
+                    )
                 }
             }
         }

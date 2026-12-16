@@ -317,7 +317,7 @@ fun PosterCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(2f / 3f)
+                .aspectRatio(0.7f)
                 .clip(posterClip),
         ) {
             // Only the image is shared. Badges render above shared elements, so while a transition is active the
@@ -328,7 +328,7 @@ fun PosterCard(
                 // Dim outside the shared element so the flying copy stays at full brightness.
                 Modifier.fillMaxSize().alpha(if (marked) 0.55f else 1f).sharedKey(poster).clip(posterClip),
                 null,
-                ContentScale.Crop,
+                ContentScale.Fit,
             )
             val cornerBadge = Modifier.align(Alignment.TopStart).aboveSharedElements().revealWhenLanded(poster).padding(8.dp)
             when {
@@ -452,7 +452,7 @@ fun PosterSkeleton(modifier: Modifier = Modifier, width: Dp? = null) {
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        SkeletonBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+        SkeletonBox(Modifier.fillMaxWidth().aspectRatio(0.7f), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
         Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             SkeletonBox(Modifier.fillMaxWidth(0.85f).height(12.dp), CircleShape)
             Spacer(Modifier.height(8.dp))

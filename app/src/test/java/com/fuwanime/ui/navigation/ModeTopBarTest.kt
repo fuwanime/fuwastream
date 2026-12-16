@@ -38,11 +38,13 @@ class ModeTopBarTest {
         assertTrue(nav.contains("reduceMotion = reduceMotion"))
     }
 
-    @Test fun accountSitsBesideAvatarAndTopBarHasNoHeart() {
+    @Test fun trakteerSettingsAccountAndAvatarSitInOrder() {
         val top = File("src/main/java/com/fuwanime/ui/navigation/ModeTopBar.kt").readText()
         val settings = File("src/main/java/com/fuwanime/ui/settings/SettingsScreen.kt").readText()
         assertFalse(top.contains("onSearch"))
-        assertFalse(top.contains("Icons.Rounded.Favorite"))
+        assertTrue(top.contains("onSupport"))
+        assertTrue(top.contains("Icons.Rounded.Favorite"))
+        assertTrue(top.indexOf("R.string.browse_settings") > top.indexOf("Icons.Rounded.Favorite"))
         assertTrue(top.indexOf("R.string.account_section_title") > top.indexOf("R.string.browse_settings"))
         assertTrue(top.indexOf("TopBarAvatar(profile") > top.indexOf("R.string.account_section_title"))
         assertFalse(settings.contains("https://trakteer.id"))

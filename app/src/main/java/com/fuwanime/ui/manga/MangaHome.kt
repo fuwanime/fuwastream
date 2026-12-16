@@ -15,11 +15,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalContext
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.fuwanime.ui.components.LocalBlurEnabled
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -285,55 +294,81 @@ private fun MangaHeroPager(items: List<Manga>, onMangaClick: OpenManga) {
                     .border(1.dp, colors.outlineVariant.copy(alpha = 0.25f), heroShape),
             ) {
                 Box(Modifier.fillMaxSize().clickable(interactionSource = press, indication = null) { onMangaClick(manga.id, "manga-hero") }) {
-                    NetImage(
-                        url = manga.coverUrl.orEmpty(),
-                        modifier = Modifier.fillMaxSize().sharedKey(sharedPosterKey(manga.id, "manga-hero")),
-                        contentDescription = manga.title,
+                    val ctx = LocalContext.current
+                    val cover = manga.coverUrl.orEmpty()
+                    AsyncImage(
+                        model = remember(cover) { ImageRequest.Builder(ctx).data(cover).size(64).memoryCacheKey("$cover#ambient").crossfade(250).build() },
+                        contentDescription = null,
                         contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().background(colors.surfaceContainerHigh)
+                            .then(if (LocalBlurEnabled.current) Modifier.blur(36.dp, BlurredEdgeTreatment.Rectangle) else Modifier),
+                    )
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.horizontalGradient(
+                                0f to ImageScrim.copy(alpha = 0.88f),
+                                0.62f to ImageScrim.copy(alpha = 0.72f),
+                                1f to ImageScrim.copy(alpha = 0.45f),
+                            ),
+                        ),
                     )
                     Box(
                         Modifier.fillMaxSize().background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
-                                0.35f to ImageScrim.copy(alpha = 0.30f),
-                                0.75f to ImageScrim.copy(alpha = 0.80f),
-                                1f to ImageScrim.copy(alpha = 0.95f),
+                                0.65f to ImageScrim.copy(alpha = 0.35f),
+                                1f to ImageScrim.copy(alpha = 0.78f),
                             ),
                         ),
                     )
-                    Column(
-                        Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                    Row(
+                        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
                             MicroPill(
                                 text = stringResource(R.string.browse_hero_rank, page + 1),
                                 container = colors.primary,
                                 content = colors.onPrimary,
                             )
+                            Text(
+                                manga.title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
+                            )
                             val kind = listOfNotNull(manga.type, manga.year?.toString()).joinToString(" · ")
-                            if (kind.isNotBlank()) {
-                                MicroPill(text = kind, container = ImageScrim.copy(alpha = 0.72f), content = Color.White)
+                            val sub = listOf(kind, manga.tags.take(2).joinToString(" · "))
+                                .filter { it.isNotBlank() }
+                                .joinToString(" · ")
+                            if (sub.isNotBlank()) {
+                                Text(
+                                    sub,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.White.copy(alpha = 0.80f),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
                             }
                         }
-                        Text(
-                            manga.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                        )
-                        if (manga.tags.isNotEmpty()) {
-                            Text(
-                                manga.tags.take(3).joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.80f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                        Box(
+                            Modifier
+                                .width(96.dp)
+                                .aspectRatio(0.7f)
+                                .shadow(12.dp, MaterialTheme.shapes.medium)
+                                .clip(MaterialTheme.shapes.medium)
+                                .background(ImageScrim.copy(alpha = 0.45f))
+                                .border(1.dp, Color.White.copy(alpha = 0.16f), MaterialTheme.shapes.medium),
+                        ) {
+                            NetImage(
+                                url = cover,
+                                modifier = Modifier.fillMaxSize().sharedKey(sharedPosterKey(manga.id, "manga-hero")),
+                                contentDescription = manga.title,
+                                contentScale = ContentScale.Fit,
                             )
                         }
                     }
