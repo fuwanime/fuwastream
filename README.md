@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/brand/banner.webp" alt="FuwaStream: teman nonton anime dan baca manga di Android dan Desktop" width="100%">
+<img src="docs/brand/banner-v42.webp" alt="FuwaStream: teman nonton anime dan baca manga di Android dan Desktop" width="100%">
 
 <br>
 
@@ -46,16 +46,16 @@
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/screenshots/home.webp" width="190" alt="Beranda v4.2: tema Obsidian, tombol ganti mode aktif di tengah bawah, top bar dengan akun dan maskot"><br><sub><b>Beranda (v4.2)</b><br>Tema Obsidian &amp; hero baru</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/explore.webp" width="190" alt="Jelajah: kolom pencarian, chip tipe dan genre, grid poster"><br><sub><b>Jelajah</b><br>Cari, filter, urutkan</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/schedule.webp" width="190" alt="Jadwal tayang per hari dengan jam rilis"><br><sub><b>Jadwal</b><br>Rilis per hari</sub></td>
-    <td align="center" width="25%"><img src="docs/screenshots/detail.webp" width="190" alt="Detail anime: poster, statistik, tombol tonton, genre, sinopsis"><br><sub><b>Detail</b><br>Episode &amp; info lengkap</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/home-v42.webp" width="190" alt="Beranda v4.2: tema Obsidian, tombol ganti mode aktif di tengah bawah, top bar dengan akun dan maskot"><br><sub><b>Beranda (v4.2)</b><br>Tema Obsidian &amp; hero baru</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/explore-v42.webp" width="190" alt="Jelajah: kolom pencarian dengan tombol acak, chip filter, grid poster"><br><sub><b>Jelajah</b><br>Cari, filter, urutkan</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/schedule-v42.webp" width="190" alt="Jadwal tayang per hari dengan jam rilis"><br><sub><b>Jadwal</b><br>Rilis per hari</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/detail-v42.webp" width="190" alt="Detail anime: poster, statistik, tombol tonton, genre, tab Episode dan Tentang"><br><sub><b>Detail</b><br>Episode &amp; info lengkap</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/player.webp" width="190" alt="Pemutar video dengan pilihan kualitas dan daftar episode"><br><sub><b>Pemutar</b><br>Kualitas, PiP, gestur</sub></td>
-    <td align="center"><img src="docs/screenshots/collection.webp" width="190" alt="Koleksi: tab Riwayat, Favorit, dan Unduhan"><br><sub><b>Koleksi</b><br>Riwayat, favorit, unduhan</sub></td>
-    <td align="center"><img src="docs/screenshots/settings.webp" width="190" alt="Pengaturan tema, pemutar, unduhan, dan notifikasi"><br><sub><b>Pengaturan</b><br>Atur sesukamu</sub></td>
-    <td align="center"><img src="docs/screenshots/manga-explore.webp" width="190" alt="Mode Manga: aksen Sakura Pink, pencarian dan filter Manga, Manhwa, Manhua, Light Novel"><br><sub><b>Mode Manga</b><br>Aksen Sakura Pink &amp; filter</sub></td>
+    <td align="center"><img src="docs/screenshots/player-v42.webp" width="190" alt="Pemutar video dengan pilihan kualitas, kecepatan, dan bookmark"><br><sub><b>Pemutar</b><br>Kualitas, PiP, gestur</sub></td>
+    <td align="center"><img src="docs/screenshots/collection-v42.webp" width="190" alt="Koleksi: ringkasan mingguan, tab Koleksi, Manga, dan Unduhan"><br><sub><b>Koleksi</b><br>Riwayat, favorit, unduhan</sub></td>
+    <td align="center"><img src="docs/screenshots/settings-v42.webp" width="190" alt="Pengaturan tema, bahasa, pemutar, unduhan, dan notifikasi"><br><sub><b>Pengaturan</b><br>Atur sesukamu</sub></td>
+    <td align="center"><img src="docs/screenshots/manga-v42.webp" width="190" alt="Mode Manga: aksen Sakura Pink, pencarian dan filter Manga, Manhwa, Manhua, Light Novel"><br><sub><b>Mode Manga</b><br>Aksen Sakura Pink &amp; filter</sub></td>
   </tr>
 </table>
 
@@ -125,7 +125,7 @@ FuwaStream Desktop dibangun dengan Compose Multiplatform + libVLC (VLCJ) dan ber
       <p><b>Reader nyaman.</b> HUD dark obsidian seragam dengan slider adaptif &amp; penghitung halaman, gulir vertikal maupun spread dua halaman (landscape/tablet), zona ketuk &amp; tombol volume, filter warna, pengatur kecerahan, mode hemat data, serta terjemahan chapter otomatis via MangaTranslate. Light Novel juga bisa dibaca dengan perpindahan chapter in-place dan ukuran font tersimpan.</p>
       <p><b>Jadwal &amp; pembaruan manga.</b> Pekerja latar mengecek chapter baru secara berkala dan menampilkan perkiraan jadwal rilis per hari.</p>
     </td>
-    <td width="36%" valign="top"><img src="docs/readme/read.webp" width="100%" alt="Detail manga: sampul, judul, pengarang, tombol mulai baca, sinopsis, genre, dan daftar chapter"></td>
+    <td width="36%" valign="top"><img src="docs/readme/read-v42.webp" width="100%" alt="Mode Manga: pencarian dan filter Manga, Manhwa, Manhua, Light Novel"></td>
   </tr>
 </table>
 
@@ -142,7 +142,7 @@ FuwaStream Desktop dibangun dengan Compose Multiplatform + libVLC (VLCJ) dan ber
       <p><b>Koleksi &amp; backup</b> menyatukan riwayat, favorit, manga, unduhan, dan feed Pembaruan. Bisa dicadangkan ke folder lokal, transfer QR, WebDAV, atau sinkron otomatis lewat Akun FuwaStream.</p>
       <p><b>Tahan offline.</b> Layar yang pernah dibuka langsung tampil dari cache terakhir dan diperbarui diam-diam saat internet kembali.</p>
     </td>
-    <td width="36%" valign="top"><img src="docs/readme/save.webp" width="100%" alt="Koleksi: ringkasan nonton minggu ini dan tab Riwayat, Favorit, Manga, Unduhan"></td>
+    <td width="36%" valign="top"><img src="docs/readme/save-v42.webp" width="100%" alt="Koleksi: ringkasan nonton minggu ini dan tab Riwayat, Favorit, Manga, Unduhan"></td>
   </tr>
 </table>
 
