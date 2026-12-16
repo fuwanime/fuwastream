@@ -28,6 +28,7 @@ class AccountApiClient(
 
     private val registerAdapter = moshi.adapter(RegisterRequest::class.java)
     private val loginAdapter = moshi.adapter(LoginRequest::class.java)
+    private val googleExchangeAdapter = moshi.adapter(GoogleExchangeRequest::class.java)
     private val refreshReqAdapter = moshi.adapter(RefreshRequest::class.java)
     private val authRespAdapter = moshi.adapter(AuthResponse::class.java)
     private val refreshRespAdapter = moshi.adapter(RefreshResponse::class.java)
@@ -94,6 +95,25 @@ class AccountApiClient(
         ).toRequestBody(jsonMediaType)
         val req = Request.Builder()
             .url("${baseUrl(serverUrl)}/api/v1/auth/login")
+            .post(body)
+            .build()
+        execute(rawClient, req, authRespAdapter)
+    }
+
+    fun googleStartUrl(serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL): String {
+        val encoded = java.net.URLEncoder.encode(deviceName(), "UTF-8")
+        return "${baseUrl(serverUrl)}/api/v1/auth/google/start?platform=android&deviceName=$encoded"
+    }
+
+    suspend fun exchangeGoogleCode(
+        code: String,
+        serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
+    ): AccountResult<AuthResponse> = withContext(Dispatchers.IO) {
+        val body = googleExchangeAdapter.toJson(
+            GoogleExchangeRequest(code = code, deviceName = deviceName()),
+        ).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(serverUrl)}/api/v1/auth/google/exchange")
             .post(body)
             .build()
         execute(rawClient, req, authRespAdapter)

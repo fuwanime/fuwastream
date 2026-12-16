@@ -97,7 +97,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (intent != null && isFreshLaunch(savedInstanceState != null, intent.flags)) pendingTarget.value = intent.launchTarget()
-        if (savedInstanceState == null) intent?.let(::handleAniListRedirect)
+        if (savedInstanceState == null) {
+            intent?.let(::handleAniListRedirect)
+            intent?.let(::handleGoogleAuthRedirect)
+        }
         val store = (application as FuwaApp).container.settingsStore
         val settingsFlow = store.settings
         val ageFlow = store.ageConfirmed
@@ -196,6 +199,26 @@ class MainActivity : ComponentActivity() {
         // singleTask: taps on notifications, shortcuts and the widget while running arrive here.
         intent.launchTarget()?.let { pendingTarget.value = it }
         handleAniListRedirect(intent)
+        handleGoogleAuthRedirect(intent)
+    }
+
+    /** `fuwastream://auth/google?code=...`: exchanges a one-time OAuth code for a FuwaStream session. */
+    private fun handleGoogleAuthRedirect(intent: Intent) {
+        val uri = intent.data?.takeIf { it.scheme == "fuwastream" && it.host == "auth" } ?: return
+        val code = uri.getQueryParameter("code")?.takeIf { it.isNotBlank() } ?: return
+        intent.data = null
+        val container = (application as FuwaApp).container
+        lifecycleScope.launch {
+            val res = container.accountSyncRepository.loginWithGoogleCode(code)
+            val msg = when (res) {
+                is com.fuwanime.data.account.AccountResult.Ok -> {
+                    com.fuwanime.data.account.AccountSyncWorker.schedulePeriodic(this@MainActivity)
+                    "@${res.data.username}"
+                }
+                is com.fuwanime.data.account.AccountResult.Error -> res.message
+            }
+            Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+        }
     }
 
     /** `fuwastream://anilist#access_token=...`: validated and stored by AniListSync; the token is never logged. */

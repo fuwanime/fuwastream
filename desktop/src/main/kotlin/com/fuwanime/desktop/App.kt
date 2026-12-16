@@ -46,6 +46,7 @@ import com.fuwanime.desktop.shell.Screen
 import com.fuwanime.desktop.shell.TopBar
 import com.fuwanime.desktop.store.DesktopSyncStatus
 import com.fuwanime.desktop.store.ImportResult
+import com.fuwanime.desktop.store.awaitDesktopGoogleLoginCode
 import com.fuwanime.desktop.theme.Fuwa
 import com.fuwanime.desktop.theme.FuwaTheme
 import java.text.DateFormat
@@ -222,6 +223,23 @@ private fun Settings(graph: AppGraph, listState: androidx.compose.foundation.laz
                         is CoreAccountOutcome.Ok -> recoveryCode = res.data
                         is CoreAccountOutcome.Error -> accountError = res.message
                     }
+                }
+            },
+            onAccountGoogleLogin = {
+                if (accountBusy) return@SettingsActions
+                accountError = null
+                accountBusy = true
+                graph.scope.launch {
+                    val deviceName = "FuwaStream Desktop (${System.getProperty("os.name").orEmpty().take(32)})"
+                    val code = awaitDesktopGoogleLoginCode(deviceName = deviceName, openBrowser = ::openInBrowser)
+                    if (code.isNullOrBlank()) {
+                        accountBusy = false
+                        accountError = "Google sign-in timed out or was cancelled"
+                        return@launch
+                    }
+                    val res = graph.accountSync.loginWithGoogleCode(code)
+                    accountBusy = false
+                    if (res is CoreAccountOutcome.Error) accountError = res.message
                 }
             },
             onAccountSync = {

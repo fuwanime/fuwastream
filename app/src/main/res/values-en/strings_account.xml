@@ -10,6 +10,7 @@
     <string name="account_field_password">Password</string>
     <string name="account_password_hint">At least 8 characters</string>
     <string name="account_action_login">Sign In &amp; Sync</string>
+    <string name="account_action_google_login">Continue with Google</string>
     <string name="account_action_register">Create Account</string>
     <string name="account_action_sync_now">Sync Now</string>
     <string name="account_action_logout">Sign Out</string>

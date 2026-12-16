@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fuwanime.desktop.res.Res
+import com.fuwanime.desktop.res.account_action_google_login
 import com.fuwanime.desktop.res.account_action_login
 import com.fuwanime.desktop.res.account_action_logout
 import com.fuwanime.desktop.res.account_action_register
@@ -121,6 +122,7 @@ class SettingsActions(
     val onClearHistory: () -> Unit = {},
     val onAccountLogin: (String, String) -> Unit = { _, _ -> },
     val onAccountRegister: (String, String, String) -> Unit = { _, _, _ -> },
+    val onAccountGoogleLogin: () -> Unit = {},
     val onAccountSync: () -> Unit = {},
     val onAccountLogout: () -> Unit = {},
     val onDismissRecoveryCode: () -> Unit = {},
@@ -215,11 +217,12 @@ fun SettingsContent(view: SettingsView, actions: SettingsActions = SettingsActio
                         shape = RoundedCornerShape(Fuwa.radiusSm),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Row {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PrimaryPill(stringResource(if (registerMode) Res.string.account_action_register else Res.string.account_action_login)) {
                             if (registerMode) actions.onAccountRegister(username.trim(), email.trim(), password)
                             else actions.onAccountLogin(identifier.trim(), password)
                         }
+                        QuietPill(stringResource(Res.string.account_action_google_login), onPanel = true, onClick = actions.onAccountGoogleLogin)
                     }
                 }
             }
