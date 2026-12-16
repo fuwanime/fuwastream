@@ -341,6 +341,8 @@ private fun FuwaNavHostBody(
     val reduceMotion = rememberReduceMotion()
     val profile by remember(container) { container.profileRepository.observe() }.collectAsStateWithLifecycle(initialValue = null)
     var profileSheet by rememberSaveable { mutableStateOf(false) }
+    var accountSheet by rememberSaveable { mutableStateOf(false) }
+    val accountAuth by container.accountAuthStore.state.collectAsStateWithLifecycle()
     val openMangaFrom: OpenManga = { id, from -> nav.navigate(Routes.mangaDetail(id, from)) }
     val openManga: (String) -> Unit = { openMangaFrom(it, "") }
     // Fresh Explore entry (no restoreState) so the new genre/focus arguments take effect.
@@ -436,6 +438,8 @@ private fun FuwaNavHostBody(
                     profile = profile,
                     reduceMotion = reduceMotion,
                     onProfile = { profileSheet = true },
+                    accountSignedIn = accountAuth != null,
+                    onAccount = { accountSheet = true },
                 )
             }
             // The bar already pads the status bar, so tab screens below it must not pad it again.
@@ -718,6 +722,30 @@ private fun FuwaNavHostBody(
                         onOpenProfile = { profileSheet = false; nav.navigate(Routes.PROFILE) },
                         onDismiss = { profileSheet = false },
                     )
+                }
+                if (accountSheet) {
+                    if (accountAuth == null) {
+                        androidx.compose.ui.window.Dialog(
+                            onDismissRequest = { accountSheet = false },
+                            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+                        ) {
+                            Box {
+                                com.fuwanime.ui.account.AccountAuthScreen(onAuthenticated = { accountSheet = false })
+                                androidx.compose.material3.TextButton(
+                                    onClick = { accountSheet = false },
+                                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
+                                ) {
+                                    Text(stringResource(R.string.watch_close))
+                                }
+                            }
+                        }
+                    } else {
+                        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { accountSheet = false }) {
+                            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                                com.fuwanime.ui.account.AccountManageCard()
+                            }
+                        }
+                    }
                 }
             }
           }
