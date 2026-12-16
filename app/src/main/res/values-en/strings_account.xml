@@ -24,5 +24,22 @@
     <string name="account_err_password_short">Password must be at least 8 characters.</string>
     <string name="account_benefit_sync">History &amp; Favorites backed up to cloud</string>
     <string name="account_benefit_xp">XP, Quests &amp; Borders preserved across phones</string>
+    <string name="account_forgot_password">Forgot password?</string>
+    <string name="account_reset_title">Reset Password</string>
+    <string name="account_field_recovery_code">Recovery Code</string>
+    <string name="account_field_current_password">Current Password</string>
+    <string name="account_field_new_password">New Password</string>
+    <string name="account_action_reset_password">Reset Password</string>
+    <string name="account_recovery_title">Save Recovery Code</string>
+    <string name="account_recovery_body">This code is shown only once. Store it safely to reset your password if you ever forget it.</string>
+    <string name="account_recovery_copy">Copy Code</string>
+    <string name="account_recovery_copied">Recovery code copied</string>
+    <string name="account_recovery_saved">I saved it</string>
+    <string name="account_action_change_password">Change Password</string>
+    <string name="account_action_regen_recovery">Recovery Code</string>
+    <string name="account_action_delete">Delete Account</string>
+    <string name="account_delete_warning">Your account and all cloud sync data will be permanently deleted. Local data on this device stays intact.</string>
+    <string name="account_password_changed">Password updated. Other devices have been signed out.</string>
+    <string name="account_password_reset_done">Password reset. Save your new recovery code and sign in again.</string>
 </resources>
 

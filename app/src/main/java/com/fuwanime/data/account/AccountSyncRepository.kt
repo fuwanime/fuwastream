@@ -93,7 +93,7 @@ class AccountSyncRepository(
         email: String,
         password: String,
         serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
-    ): AccountResult<AccountUser> {
+    ): AccountResult<AuthResponse> {
         return when (val res = api.register(username, email, password, serverUrl)) {
             is AccountResult.Error -> res
             is AccountResult.Ok -> {
@@ -107,12 +107,22 @@ class AccountSyncRepository(
                     ),
                 )
                 syncNow()
-                AccountResult.Ok(res.data.user)
+                AccountResult.Ok(res.data)
             }
         }
     }
 
-    suspend fun logout(): AccountResult<Unit> = api.logout()
+    suspend fun logout(): AccountResult<Unit> {
+        val res = api.logout()
+        _syncState.value = SyncState.Idle
+        return res
+    }
+
+    suspend fun deleteAccount(password: String): AccountResult<Unit> {
+        val res = api.deleteAccount(password)
+        if (res is AccountResult.Ok) _syncState.value = SyncState.Idle
+        return res
+    }
 
     suspend fun syncNow(): AccountResult<Long> = syncMutex.withLock {
         val auth = authStore.current() ?: return@withLock AccountResult.Error(401, "Not logged in")
