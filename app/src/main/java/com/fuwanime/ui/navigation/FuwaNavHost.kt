@@ -724,28 +724,10 @@ private fun FuwaNavHostBody(
                     )
                 }
                 if (accountSheet) {
-                    if (accountAuth == null) {
-                        androidx.compose.ui.window.Dialog(
-                            onDismissRequest = { accountSheet = false },
-                            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-                        ) {
-                            Box {
-                                com.fuwanime.ui.account.AccountAuthScreen(onAuthenticated = { accountSheet = false })
-                                androidx.compose.material3.TextButton(
-                                    onClick = { accountSheet = false },
-                                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
-                                ) {
-                                    Text(stringResource(R.string.watch_close))
-                                }
-                            }
-                        }
-                    } else {
-                        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { accountSheet = false }) {
-                            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
-                                com.fuwanime.ui.account.AccountManageCard()
-                            }
-                        }
-                    }
+                    TopBarAccountOverlay(
+                        signedIn = accountAuth != null,
+                        onDismiss = { accountSheet = false },
+                    )
                 }
             }
           }
@@ -811,5 +793,32 @@ private fun NavLabel(text: String, selected: Boolean) {
     val d = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(d.density, navLabelFontScale(d.fontScale))) {
         Text(text, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun TopBarAccountOverlay(signedIn: Boolean, onDismiss: () -> Unit) {
+    if (!signedIn) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = onDismiss,
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            Box {
+                com.fuwanime.ui.account.AccountAuthScreen(onAuthenticated = onDismiss)
+                androidx.compose.material3.TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp),
+                ) {
+                    Text(stringResource(R.string.watch_close))
+                }
+            }
+        }
+    } else {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+                com.fuwanime.ui.account.AccountManageCard()
+            }
+        }
     }
 }
