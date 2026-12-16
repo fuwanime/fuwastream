@@ -9,9 +9,9 @@ import org.junit.Test
 import java.io.File
 
 class ModeTopBarTest {
-    @Test fun centreButtonNamesTheTargetMode() {
-        assertEquals(R.string.mode_manga, modeTarget(reading = false))
-        assertEquals(R.string.mode_anime, modeTarget(reading = true))
+    @Test fun centreButtonNamesTheActiveMode() {
+        assertEquals(R.string.mode_anime, modeActive(reading = false))
+        assertEquals(R.string.mode_manga, modeActive(reading = true))
     }
 
     @Test fun switchSitsInTheBottomBarNotTheTopBar() {
@@ -38,11 +38,13 @@ class ModeTopBarTest {
         assertTrue(nav.contains("reduceMotion = reduceMotion"))
     }
 
-    @Test fun trakteerReplacesSearchAndSharesOneUrl() {
+    @Test fun accountSitsBesideAvatarAndTopBarHasNoHeart() {
         val top = File("src/main/java/com/fuwanime/ui/navigation/ModeTopBar.kt").readText()
         val settings = File("src/main/java/com/fuwanime/ui/settings/SettingsScreen.kt").readText()
         assertFalse(top.contains("onSearch"))
-        assertTrue(top.contains("onSupport"))
+        assertFalse(top.contains("Icons.Rounded.Favorite"))
+        assertTrue(top.indexOf("R.string.account_section_title") > top.indexOf("R.string.browse_settings"))
+        assertTrue(top.indexOf("TopBarAvatar(profile") > top.indexOf("R.string.account_section_title"))
         assertFalse(settings.contains("https://trakteer.id"))
     }
 }

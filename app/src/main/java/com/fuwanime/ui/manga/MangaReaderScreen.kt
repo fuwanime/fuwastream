@@ -848,7 +848,10 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                                 if (!moved && !multiTouch && zone != TapAction.TOGGLE_CONTROLS && zoom.scale <= READER_MIN_ZOOM) {
                                     stepState.value(zone)
                                 } else if (!moved && !multiTouch) {
-                                    if (readerMode == ReaderMode.WEBTOON) {
+                                    // When tap zones are OFF, a tap always toggles the HUD instead of unexpectedly jumping chapters.
+                                    if (tapLayoutState.value == TapLayout.OFF) {
+                                        controls = controls.toggled(System.currentTimeMillis())
+                                    } else if (readerMode == ReaderMode.WEBTOON) {
                                         if (next != null && !listState.canScrollForward) openNext()
                                         else controls = controls.toggled(System.currentTimeMillis())
                                     } else {
@@ -964,7 +967,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 if (translation.error != null) {
                     val partialFailure = translation.done > 0
                     val errorPosition = if (partialFailure) {
-                        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 58.dp)
+                        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 80.dp)
                     } else {
                         Modifier.align(Alignment.Center)
                     }
@@ -993,7 +996,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         chapterInfo = label + translationSuffix + " · " + stringResource(R.string.manga_reader_page, currentPage + 1, pages.size),
                         onBack = { touch(); onBack() },
                         onPick = { touch(); pickerOpen = true },
-                        translateTint = if (translationAvailable) (if (showingTranslated) MaterialTheme.colorScheme.primary else Color.White) else null,
+                        translateTint = if (translationAvailable) (if (showingTranslated) Color(0xFFFFB0C9) else Color.White) else null,
                         translateEnabled = !translation.running,
                         onTranslate = { touch(); if (showingTranslated) vm.showOriginal() else vm.translateCurrentChapter() },
                         modifier = Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),

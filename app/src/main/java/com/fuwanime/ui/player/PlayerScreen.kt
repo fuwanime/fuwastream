@@ -1164,7 +1164,7 @@ private fun VideoSurface(
                 enter = fadeIn(tween(Motion.Short)) + slideInHorizontally(tween(Motion.Short)) { it / 2 },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = if (fullscreen) 32.dp else 12.dp, bottom = if (controlsVisible) 72.dp else 16.dp),
+                    .padding(end = if (fullscreen) 32.dp else 12.dp, bottom = if (controlsVisible) 104.dp else 16.dp),
             ) {
                 FilledTonalButton(
                     onClick = {

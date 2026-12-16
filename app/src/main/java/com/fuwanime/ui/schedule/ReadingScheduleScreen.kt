@@ -232,7 +232,7 @@ fun ReadingScheduleRoute(
     }
     val scope = rememberCoroutineScope()
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         Text(
             stringResource(R.string.reading_schedule_title),
             style = MaterialTheme.typography.headlineMedium,

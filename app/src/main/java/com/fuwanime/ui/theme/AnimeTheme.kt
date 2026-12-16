@@ -26,8 +26,10 @@ fun AnimeTheme(seed: Color?, content: @Composable () -> Unit) {
         return
     }
     val dark = LocalFuwaDark.current
-    val scheme = remember(seed, dark) {
-        dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.TonalSpot)
+    val amoled = LocalAmoledBlack.current
+    val scheme = remember(seed, dark, amoled) {
+        val base = dynamicColorScheme(seedColor = seed, isDark = dark, style = PaletteStyle.TonalSpot)
+        if (dark && amoled) base.toAmoled() else base
     }
     MaterialTheme(
         colorScheme = scheme,

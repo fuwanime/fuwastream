@@ -34,14 +34,27 @@ class ModeAccentTest {
         assertTrue(contrast(a.primary, DarkScheme.background) >= 3f)
     }
 
-    @Test fun mangaChangesOnlyTheFourPrimaryRoles() {
+    @Test fun mangaChangesOnlyModeAccentRoles() {
         for ((base, dark) in listOf(DarkScheme to true, LightScheme to false)) {
             val out = base.withAccent(modeAccent(reading = true, dark = dark))
             assertNotEquals(base.primary, out.primary)
             assertNotEquals(base.primaryContainer, out.primaryContainer)
             assertNotEquals(base.onPrimaryContainer, out.onPrimaryContainer)
+            assertNotEquals(base.secondaryContainer, out.secondaryContainer)
             // ColorScheme has no equals(); toString lists every field.
-            assertEquals(base.copy(primary = out.primary, onPrimary = out.onPrimary, primaryContainer = out.primaryContainer, onPrimaryContainer = out.onPrimaryContainer).toString(), out.toString())
+            assertEquals(
+                base.copy(
+                    primary = out.primary,
+                    onPrimary = out.onPrimary,
+                    primaryContainer = out.primaryContainer,
+                    onPrimaryContainer = out.onPrimaryContainer,
+                    secondaryContainer = out.secondaryContainer,
+                    onSecondaryContainer = out.onSecondaryContainer,
+                    tertiary = out.tertiary,
+                    onTertiary = out.onTertiary,
+                ).toString(),
+                out.toString(),
+            )
         }
     }
 

@@ -1,5 +1,12 @@
 package com.fuwanime.ui.manga
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
+import com.fuwanime.ui.components.FuwaChip
+import com.fuwanime.ui.components.ImageScrim
+import com.fuwanime.ui.components.fadeToBackground
 import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.motion.sharedPosterKey
 import androidx.compose.ui.layout.ContentScale
@@ -372,37 +379,29 @@ fun MangaDetailRoute(mangaId: String, origin: String?, onBack: () -> Unit, onRea
                     val at = inApp?.indexOfFirst { it.id == target?.id } ?: -1
                     ranges.indexOfFirst { at in it }.coerceAtLeast(0)
                 }
+                var detailTab by rememberSaveable(mangaId) { mutableIntStateOf(0) }
                 LazyColumn(
                     Modifier.fillMaxSize().readableWidth(),
                     contentPadding = PaddingValues(bottom = 24.dp),
                 ) {
                     item(key = "header") {
-                        Header(
-                            manga = manga,
-                            origin = origin,
-                            favorite = state.favorite,
-                            onCollection = { collectionOpen = true },
-                            onNotification = { notificationOpen = true },
-                        )
+                        Header(manga = manga, origin = origin)
                     }
                     if (vm.sourceDisabled) item(key = "disabled") {
-                        MangaSourceNotice(null, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), R.string.manga_source_disabled)
-                    }
-                    item(key = "info") {
-                        val own = sourceLabel(mangaId)
-                        InfoTable(manga, sources.ifEmpty { listOf(own) }.joinToString(" + "), inApp?.maxOfOrNull { it.publishAt }?.takeIf { it > 0 })
+                        MangaSourceNotice(null, Modifier.padding(horizontal = 16.dp, vertical = 8.dp), R.string.manga_source_disabled)
                     }
                     item(key = "read") {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Button(
                                 onClick = { target?.let { onRead(readId, it.id) } },
                                 enabled = target != null,
-                                modifier = Modifier.weight(1f),
+                                shape = CircleShape,
+                                modifier = Modifier.weight(1f).defaultMinSize(minHeight = 48.dp),
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.MenuBook, null)
+                                Icon(Icons.AutoMirrored.Rounded.MenuBook, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     when {
@@ -410,12 +409,34 @@ fun MangaDetailRoute(mangaId: String, origin: String?, onBack: () -> Unit, onRea
                                         resumed -> stringResource(R.string.manga_detail_resume, chapterLabel(target))
                                         else -> stringResource(R.string.manga_detail_start)
                                     },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             Spacer(Modifier.width(8.dp))
                             FilledTonalIconButton(
+                                onClick = { collectionOpen = true },
+                                modifier = Modifier.size(48.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Icon(
+                                    if (state.favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    stringResource(R.string.ux_collection_change),
+                                    tint = if (state.favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            FilledTonalIconButton(
+                                onClick = { notificationOpen = true },
+                                modifier = Modifier.size(48.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
+                                shape = RoundedCornerShape(14.dp),
+                            ) {
+                                Icon(Icons.Rounded.Notifications, stringResource(R.string.ux_notification_title))
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            FilledTonalIconButton(
                                 onClick = { addToListOpen = true },
-                                modifier = Modifier.size(52.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
+                                modifier = Modifier.size(48.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp)),
                                 shape = RoundedCornerShape(14.dp),
                             ) {
                                 Icon(
@@ -426,114 +447,152 @@ fun MangaDetailRoute(mangaId: String, origin: String?, onBack: () -> Unit, onRea
                             }
                         }
                     }
-                    item(key = "synopsis") { Synopsis(manga) }
-                    item(key = "personal") {
-                        PersonalRatingNoteCard(
-                            rating = state.preference?.personalRating ?: 0,
-                            note = state.preference?.personalNote.orEmpty(),
-                            onSave = vm::setPersonal,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                        )
-                    }
                     if (manga.tags.isNotEmpty()) {
                         item(key = "tags") {
-                            // One swipeable row: sources tag a title with 20+ themes, which as a wrapped grid pushed the chapters off screen.
-                            LazyRow(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(manga.tags) { TagChip(it, onClick = { onGenre(it) }, selected = true) }
+                            var tagsExpanded by rememberSaveable(mangaId) { mutableStateOf(false) }
+                            val shownTags = if (tagsExpanded || manga.tags.size <= 5) manga.tags else manga.tags.take(5)
+                            val extra = manga.tags.size - shownTags.size
+                            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(shownTags) { FuwaChip(it, selected = false, onClick = { onGenre(it) }) }
+                                if (extra > 0) {
+                                    item(key = "tags-more") {
+                                        FuwaChip("+$extra", selected = false, onClick = { tagsExpanded = true })
+                                    }
+                                }
                             }
                         }
                     }
-                    item(key = "chaptersTitle") {
-                        Text(
-                            inApp?.size?.let { pluralStringResource(R.plurals.manga_detail_chapters_count, it, it) } ?: stringResource(R.string.manga_detail_chapters),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
-                        )
+                    item(key = "detailTabs") {
+                        androidx.compose.material3.PrimaryTabRow(
+                            selectedTabIndex = detailTab,
+                            containerColor = MaterialTheme.colorScheme.background,
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) {
+                            androidx.compose.material3.Tab(
+                                selected = detailTab == 0,
+                                onClick = { detailTab = 0 },
+                                text = {
+                                    Text(
+                                        inApp?.size?.let { pluralStringResource(R.plurals.manga_detail_chapters_count, it, it) }
+                                            ?: stringResource(R.string.manga_detail_chapters),
+                                        fontWeight = if (detailTab == 0) FontWeight.Bold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                },
+                            )
+                            androidx.compose.material3.Tab(
+                                selected = detailTab == 1,
+                                onClick = { detailTab = 1 },
+                                text = { Text(stringResource(R.string.mine_group_about), fontWeight = if (detailTab == 1) FontWeight.Bold else FontWeight.Medium) },
+                            )
+                        }
                     }
-                    val chapters = inApp
-                    when {
-                        state.chaptersError != null -> item(key = "chErr") { ErrorState(state.chaptersError!!, vm::load) }
-                        // Searching the other sources and loading their chapter lists can take a few seconds.
-                        chapters == null -> item(key = "chLoading") {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp).semantics(mergeDescendants = true) {},
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(12.dp))
-                                Text(stringResource(R.string.manga_detail_finding_sources), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (detailTab == 0) {
+                        val chapters = inApp
+                        when {
+                            state.chaptersError != null -> item(key = "chErr") { ErrorState(state.chaptersError!!, vm::load) }
+                            // Searching the other sources and loading their chapter lists can take a few seconds.
+                            chapters == null -> item(key = "chLoading") {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp).semantics(mergeDescendants = true) {},
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Text(stringResource(R.string.manga_detail_finding_sources), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
-                        }
-                        chapters.isEmpty() -> item(key = "chEmpty") {
-                            MessageState(Icons.AutoMirrored.Rounded.MenuBook, stringResource(R.string.manga_detail_no_chapters))
-                        }
-                        else -> {
-                            if (available.size >= 2) {
-                                item(key = "chLangs") {
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        items(available) { l ->
-                                            TagChip(stringResource(LANG_LABELS.getValue(l)), onClick = { chosen = l; picked = -1 }, selected = l == lang)
+                            chapters.isEmpty() -> item(key = "chEmpty") {
+                                MessageState(Icons.AutoMirrored.Rounded.MenuBook, stringResource(R.string.manga_detail_no_chapters))
+                            }
+                            else -> {
+                                if (available.size >= 2) {
+                                    item(key = "chLangs") {
+                                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(available) { l ->
+                                                FuwaChip(stringResource(LANG_LABELS.getValue(l)), selected = l == lang, onClick = { chosen = l; picked = -1 })
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            if (ranges.isNotEmpty()) {
-                                item(key = "chRanges") {
-                                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        itemsIndexed(ranges) { i, r -> TagChip(rangeLabel(chapters, r), onClick = { picked = i }, selected = i == rangeIndex) }
+                                if (ranges.isNotEmpty()) {
+                                    item(key = "chRanges") {
+                                        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            itemsIndexed(ranges) { i, r -> FuwaChip(rangeLabel(chapters, r), selected = i == rangeIndex, onClick = { picked = i }) }
+                                        }
                                     }
                                 }
-                            }
-                            val shown = ranges.getOrNull(rangeIndex)?.let { chapters.slice(it) } ?: chapters
-                            item(key = "chDownload") {
-                                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
-                                    TextButton(onClick = { queue(shown) }) {
-                                        Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            ranges.getOrNull(rangeIndex)?.let { stringResource(R.string.manga_download_range, rangeLabel(chapters, it)) }
-                                                ?: stringResource(R.string.manga_download_all),
-                                        )
+                                val shown = ranges.getOrNull(rangeIndex)?.let { chapters.slice(it) } ?: chapters
+                                item(key = "chDownload") {
+                                    Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
+                                        TextButton(onClick = { queue(shown) }) {
+                                            Icon(Icons.Rounded.Download, null, Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(
+                                                ranges.getOrNull(rangeIndex)?.let { stringResource(R.string.manga_download_range, rangeLabel(chapters, it)) }
+                                                    ?: stringResource(R.string.manga_download_all),
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                            // Three boxed cells per row, like the chapter grids on Indonesian manga sites.
-                            items(shown.chunked(3), key = { it.first().id }) { row ->
-                                Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    row.forEach { c ->
-                                        ChapterCell(
-                                            c, read = isRead(c), current = resumed && c.id == target?.id, Modifier.weight(1f),
-                                            download = downloads[c.id],
-                                            onDownload = { queue(listOf(c)) },
-                                            onDelete = { vm.deleteDownload(c.id) },
-                                            onMark = { read -> vm.markChapter(c, labelOf(c), read) },
-                                            onMarkBefore = { vm.markBefore(c, chapters, labelOf) },
-                                        ) { onRead(readId, c.id) }
-                                    }
-                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                // Full-width single-column chapter rows so chapter titles, dates, and download icons never crush on 360dp phones.
+                                items(shown, key = { it.id }) { c ->
+                                    ChapterRow(
+                                        c = c,
+                                        read = isRead(c),
+                                        current = resumed && c.id == target?.id,
+                                        download = downloads[c.id],
+                                        onDownload = { queue(listOf(c)) },
+                                        onDelete = { vm.deleteDownload(c.id) },
+                                        onMark = { read -> vm.markChapter(c, labelOf(c), read) },
+                                        onMarkBefore = { vm.markBefore(c, chapters, labelOf) },
+                                        onClick = { onRead(readId, c.id) },
+                                    )
                                 }
                             }
                         }
-                    }
-                    item(key = "credit") {
-                        Text(
-                            if (sources.size > 1) {
-                                stringResource(R.string.manga_credit_merged, sources.joinToString(" + "))
-                            } else {
-                                stringResource(creditRes(mangaId))
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp).navigationBarsPadding(),
-                        )
+                    } else {
+                        item(key = "synopsis") { Synopsis(manga) }
+                        item(key = "info") {
+                            val own = sourceLabel(mangaId)
+                            InfoTable(manga, sources.ifEmpty { listOf(own) }.joinToString(" + "), inApp?.maxOfOrNull { it.publishAt }?.takeIf { it > 0 })
+                        }
+                        item(key = "personal") {
+                            PersonalRatingNoteCard(
+                                rating = state.preference?.personalRating ?: 0,
+                                note = state.preference?.personalNote.orEmpty(),
+                                onSave = vm::setPersonal,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                        item(key = "credit") {
+                            Text(
+                                if (sources.size > 1) {
+                                    stringResource(R.string.manga_credit_merged, sources.joinToString(" + "))
+                                } else {
+                                    stringResource(creditRes(mangaId))
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp).navigationBarsPadding(),
+                            )
+                        }
                     }
                 }
             }
         }
         FuwaSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
-        IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(4.dp)) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mine_back))
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(8.dp)
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(ImageScrim.copy(alpha = 0.58f)),
+        ) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mine_back), tint = Color.White)
         }
     }
     if (collectionOpen) {
@@ -609,29 +668,43 @@ internal fun chapterLabel(c: MangaChapter): String =
     c.number?.let { stringResource(R.string.manga_chapter_number, it) } ?: c.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.manga_chapter_oneshot)
 
 @Composable
-private fun Header(manga: Manga, origin: String?, favorite: Boolean, onCollection: () -> Unit, onNotification: () -> Unit) {
-    Row(Modifier.statusBarsPadding().padding(start = 20.dp, end = 12.dp, top = 52.dp), verticalAlignment = Alignment.Bottom) {
+private fun Header(manga: Manga, origin: String?) {
+    val bg = MaterialTheme.colorScheme.background
+    Box {
         NetImage(
             manga.coverUrl.orEmpty(),
-            // 2:3 like the card it flies from; Fit keeps the whole cover visible.
-            Modifier.width(120.dp).aspectRatio(2f / 3f).sharedKey(origin?.let { sharedPosterKey(manga.id, it) }).clip(RoundedCornerShape(12.dp)),
-            contentDescription = manga.title,
-            contentScale = ContentScale.Fit,
+            Modifier.fillMaxWidth().height(220.dp).fadeToBackground(bg),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
         )
-        Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(manga.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis)
-            manga.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            manga.type?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
-        }
-        IconButton(onClick = onNotification) {
-            Icon(Icons.Rounded.Notifications, stringResource(R.string.ux_notification_title), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        IconButton(onClick = onCollection) {
-            Icon(
-                if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                stringResource(R.string.ux_collection_change),
-                tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        Row(
+            Modifier.statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 72.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            NetImage(
+                manga.coverUrl.orEmpty(),
+                Modifier
+                    .width(104.dp)
+                    .aspectRatio(2f / 3f)
+                    .sharedKey(origin?.let { sharedPosterKey(manga.id, it) })
+                    .clip(MaterialTheme.shapes.medium),
+                contentDescription = manga.title,
+                contentScale = ContentScale.Crop,
             )
+            Column(Modifier.weight(1f).padding(start = 16.dp, bottom = 2.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    manga.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                manga.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                val meta = listOfNotNull(manga.type, manga.year?.toString(), mangaStatusLabel()(manga.status)).joinToString(" · ")
+                if (meta.isNotBlank()) {
+                    Text(meta, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
@@ -684,13 +757,12 @@ private fun InfoTable(manga: Manga, source: String, updated: Long?) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-/** One boxed chapter in the grid: number and date; read chapters are dimmed, the one "Lanjut" opens is outlined. */
+/** Full-width single-column chapter row: clear title, date/language metadata, read mark, and direct download button. */
 @Composable
-private fun ChapterCell(
+private fun ChapterRow(
     c: MangaChapter,
     read: Boolean,
     current: Boolean,
-    modifier: Modifier,
     download: MangaDownloadEntity?,
     onDownload: () -> Unit,
     onDelete: () -> Unit,
@@ -704,38 +776,62 @@ private fun ChapterCell(
     val canDownload = download == null || download.state == MangaDownloadState.FAILED.name
     val actionLabel = stringResource(if (canDownload) R.string.manga_download else R.string.manga_download_delete)
     val act = { if (canDownload) onDownload() else onDelete() }
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
-            // TalkBack gets the long-press action too.
-            .semantics { customActions = listOf(CustomAccessibilityAction(actionLabel) { act(); true }) },
-        shape = RoundedCornerShape(10.dp),
-        color = colors.surfaceContainerLow,
-        border = BorderStroke(if (current) 1.5.dp else 1.dp, if (current) colors.primary else colors.outlineVariant),
-    ) {
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    chapterLabel(c),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = if (read) colors.onSurfaceVariant else colors.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (read) Icon(Icons.Rounded.CheckCircle, stringResource(R.string.manga_chapter_read), Modifier.size(14.dp), tint = colors.primary)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (c.publishAt > 0) dates.format(Date(c.publishAt)) else c.language.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
-                )
-                download?.let { DownloadMark(it) }
+    val titleSuffix = c.title?.takeIf { it.isNotBlank() && c.number != null && !it.equals(c.number, ignoreCase = true) }
+    val subtitle = listOfNotNull(
+        c.publishAt.takeIf { it > 0 }?.let { dates.format(Date(it)) },
+        c.language.takeIf { it.isNotBlank() }?.uppercase(),
+        c.group?.takeIf { it.isNotBlank() },
+    ).joinToString(" · ")
+
+    Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 56.dp)
+                .clip(MaterialTheme.shapes.small)
+                .combinedClickable(onClick = onClick, onLongClick = { menuOpen = true })
+                .semantics { customActions = listOf(CustomAccessibilityAction(actionLabel) { act(); true }) },
+            shape = MaterialTheme.shapes.small,
+            color = if (current) colors.primaryContainer.copy(alpha = 0.45f) else colors.surfaceContainerLow,
+            border = BorderStroke(if (current) 1.5.dp else 0.5.dp, if (current) colors.primary else colors.outlineVariant.copy(alpha = 0.35f)),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (titleSuffix != null) "${chapterLabel(c)} — $titleSuffix" else chapterLabel(c),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (read && !current) colors.onSurfaceVariant else colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (read) {
+                            Icon(Icons.Rounded.CheckCircle, stringResource(R.string.manga_chapter_read), Modifier.size(15.dp), tint = colors.primary)
+                        }
+                    }
+                    if (subtitle.isNotBlank()) {
+                        Text(
+                            subtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+                IconButton(onClick = act) {
+                    if (download != null) {
+                        DownloadMark(download)
+                    } else {
+                        Icon(Icons.Rounded.Download, actionLabel, Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                    }
+                }
             }
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {

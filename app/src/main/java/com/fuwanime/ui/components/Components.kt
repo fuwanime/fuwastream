@@ -47,6 +47,8 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.Close
@@ -174,6 +176,84 @@ fun Pill(
     }
 }
 
+/** Compact translucent pill for dense card or hero metadata. */
+@Composable
+fun MicroPill(
+    text: String,
+    modifier: Modifier = Modifier,
+    container: Color = ImageScrim.copy(alpha = 0.78f),
+    content: Color = Color.White,
+    leading: ImageVector? = null,
+) {
+    Row(
+        modifier
+            .clip(CircleShape)
+            .background(container)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) {
+            Icon(leading, null, Modifier.size(12.dp), tint = content)
+            Spacer(Modifier.width(4.dp))
+        }
+        Text(
+            text,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Unified compact filter/genre chip (M3 32dp visual height, CircleShape, 48dp touch target preserved). */
+@Composable
+fun FuwaChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        modifier = modifier,
+        shape = CircleShape,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = colors.surfaceContainerLow,
+            labelColor = colors.onSurfaceVariant,
+            iconColor = colors.onSurfaceVariant,
+            selectedContainerColor = colors.primaryContainer,
+            selectedLabelColor = colors.onPrimaryContainer,
+            selectedLeadingIconColor = colors.onPrimaryContainer,
+            selectedTrailingIconColor = colors.onPrimaryContainer,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = colors.outlineVariant,
+            selectedBorderColor = Color.Transparent,
+            borderWidth = 1.dp,
+            selectedBorderWidth = 0.dp,
+        ),
+    )
+}
+
 @Composable
 fun LiveDot(modifier: Modifier = Modifier) {
     Box(modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
@@ -208,12 +288,19 @@ fun PosterCard(
     val res = LocalContext.current.resources
     val colors = MaterialTheme.colorScheme
     val marked = highlighted || selected
+    val cardShape = MaterialTheme.shapes.medium
+    val posterClip = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     Column(
         (if (width != null) modifier.width(width) else modifier)
             .pressScale(interaction)
-            .clip(MaterialTheme.shapes.medium)
+            .clip(cardShape)
             // Tonal filled card; the active/selected title gets the primary container instead.
             .background(if (marked) colors.primaryContainer else colors.surfaceContainerLow)
+            .border(
+                width = if (marked) 1.5.dp else 0.5.dp,
+                color = if (marked) colors.primary else colors.outlineVariant.copy(alpha = 0.25f),
+                shape = cardShape,
+            )
             .combinedClickable(
                 interactionSource = interaction,
                 indication = LocalIndication.current,
@@ -224,16 +311,14 @@ fun PosterCard(
             .semantics(mergeDescendants = true) {
                 contentDescription = posterDescription(res, anime.title, caption, badge, isNew, anime.isOngoing, selected, rating)
                 if (onLongClick != null) customActions = listOf(CustomAccessibilityAction(longClickLabel) { onLongClick(); true })
-            }
-            .padding(8.dp),
+            },
     ) {
         val poster = rememberSharedKey(sharedOrigin?.let { sharedPosterKey(anime.id, it) })
         Box(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
-                .clip(MaterialTheme.shapes.small)
-                .then(if (marked) Modifier.border(2.dp, colors.primary, MaterialTheme.shapes.small) else Modifier),
+                .clip(posterClip),
         ) {
             // Only the image is shared. Badges render above shared elements, so while a transition is active the
             // image (drawn in the transition overlay) never covers them.
@@ -241,40 +326,47 @@ fun PosterCard(
                 anime.poster,
                 // Clip after the shared key so the flying copy keeps its rounded corners.
                 // Dim outside the shared element so the flying copy stays at full brightness.
-                Modifier.fillMaxSize().alpha(if (marked) 0.55f else 1f).sharedKey(poster).clip(MaterialTheme.shapes.small),
+                Modifier.fillMaxSize().alpha(if (marked) 0.55f else 1f).sharedKey(poster).clip(posterClip),
                 null,
-                ContentScale.Fit,
+                ContentScale.Crop,
             )
             val cornerBadge = Modifier.align(Alignment.TopStart).aboveSharedElements().revealWhenLanded(poster).padding(8.dp)
             when {
                 isNew -> NewBadge(cornerBadge)
                 anime.isOngoing -> Row(
                     cornerBadge
-                        .clip(RoundedCornerShape(50))
+                        .clip(CircleShape)
                         .background(ImageScrim.copy(alpha = 0.78f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     LiveDot()
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text(stringResource(R.string.common_status_airing), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
-            if (badge != null && !selected) {
-                Text(
-                    badge,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = colors.onPrimary,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .aboveSharedElements()
-                        .revealWhenLanded(poster)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(colors.primary)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
+            if (!selected) {
+                when {
+                    badge != null -> Text(
+                        badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = colors.onPrimary,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .aboveSharedElements()
+                            .revealWhenLanded(poster)
+                            .padding(8.dp)
+                            .clip(CircleShape)
+                            .background(colors.primary)
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    )
+                    rating > 0 -> MicroPill(
+                        text = "$rating",
+                        leading = Icons.Rounded.Star,
+                        modifier = Modifier.align(Alignment.TopEnd).aboveSharedElements().revealWhenLanded(poster).padding(8.dp),
+                    )
+                }
             }
             if (selected) {
                 Box(
@@ -289,40 +381,28 @@ fun PosterCard(
                     )
                 }
             }
-            if (rating > 0 && !selected) {
-                // Personal score on the artwork: scrim pill like the airing badge, theme-independent white.
-                Row(
-                    Modifier.align(Alignment.BottomStart).aboveSharedElements().revealWhenLanded(poster).padding(8.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(ImageScrim.copy(alpha = 0.78f))
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Rounded.Star, null, Modifier.size(12.dp), tint = Color.White)
-                    Spacer(Modifier.width(3.dp))
-                    Text("$rating", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = Color.White)
-                }
-            }
         }
-        Text(
-            anime.title,
-            style = MaterialTheme.typography.titleSmall,
-            color = if (marked) colors.onPrimaryContainer else colors.onSurface,
-            maxLines = 2,
-            minLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        val meta = caption ?: listOf(anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(LocalContext.current.resources, it) }.orEmpty(), anime.displayYear).filter { it.isNotBlank() }.joinToString(" · ")
-        if (meta.isNotBlank()) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
             Text(
-                meta,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (highlighted) FontWeight.Bold else null,
-                color = if (highlighted) colors.primary else colors.onSurfaceVariant,
-                maxLines = 1,
+                anime.title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (marked) colors.onPrimaryContainer else colors.onSurface,
+                maxLines = 2,
+                minLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+            val meta = caption ?: listOf(anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(LocalContext.current.resources, it) }.orEmpty(), anime.displayYear).filter { it.isNotBlank() }.joinToString(" · ")
+            if (meta.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (highlighted) FontWeight.Bold else null,
+                    color = if (highlighted) colors.primary else colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -353,14 +433,14 @@ fun TagChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, s
     Surface(
         selected = selected,
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = 48.dp),
-        shape = RoundedCornerShape(50),
+        modifier = modifier.defaultMinSize(minHeight = 36.dp),
+        shape = CircleShape,
         color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
         contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
         border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-            Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
+        Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
@@ -370,14 +450,14 @@ fun PosterSkeleton(modifier: Modifier = Modifier, width: Dp? = null) {
     Column(
         (if (width != null) modifier.width(width) else modifier)
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(8.dp),
+            .background(MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        SkeletonBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f), MaterialTheme.shapes.small)
-        Spacer(Modifier.height(8.dp))
-        SkeletonBox(Modifier.fillMaxWidth(0.85f).height(12.dp), RoundedCornerShape(50))
-        Spacer(Modifier.height(8.dp))
-        SkeletonBox(Modifier.fillMaxWidth(0.5f).height(12.dp), RoundedCornerShape(50))
+        SkeletonBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            SkeletonBox(Modifier.fillMaxWidth(0.85f).height(12.dp), CircleShape)
+            Spacer(Modifier.height(8.dp))
+            SkeletonBox(Modifier.fillMaxWidth(0.5f).height(10.dp), CircleShape)
+        }
     }
 }
 

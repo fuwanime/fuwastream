@@ -23,6 +23,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,7 +83,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.fuwanime.ui.components.FuwaChip
 import com.fuwanime.ui.components.ImageScrim
+import com.fuwanime.ui.components.MicroPill
 import com.fuwanime.ui.components.Pill
 import com.fuwanime.ui.components.TagChip
 import androidx.compose.ui.unit.Dp
@@ -232,7 +235,7 @@ private fun HomeScreen(
                 Crossfade(heroLoading, animationSpec = tween(Motion.Medium), label = "hero") { loading ->
                     if (loading) {
                         SkeletonBox(
-                            Modifier.padding(top = heroClearance()).padding(horizontal = 20.dp)
+                            Modifier.padding(top = heroClearance()).padding(horizontal = 16.dp)
                                 .fillMaxWidth().height(heroCardHeightDp(LocalDensity.current.fontScale).dp),
                             shape = MaterialTheme.shapes.large,
                         )
@@ -244,19 +247,13 @@ private fun HomeScreen(
                 }
             }
 
-            // Below the hero, not under the status bar where the edge-to-edge hero starts.
-            if (update != null) {
-                item(key = "updateBanner") {
+            // Show at most one priority banner below the hero so the feed stays breathable.
+            when {
+                update != null -> item(key = "updateBanner") {
                     UpdateBanner(update, onClick = { showUpdateSheet = true }, onDismiss = onDismissUpdate)
                 }
-            }
-
-            if (showRestore) {
-                item(key = "restoreBanner") { RestoreBanner(onRestore, onDismissRestore) }
-            }
-
-            if (state.updates.total > 0) {
-                item(key = "updatesSummary") { UpdatesSummary(state.updates) }
+                showRestore -> item(key = "restoreBanner") { RestoreBanner(onRestore, onDismissRestore) }
+                state.updates.total > 0 -> item(key = "updatesSummary") { UpdatesSummary(state.updates) }
             }
 
             if (feed.error != null && feed.popular.isEmpty()) {
@@ -267,7 +264,7 @@ private fun HomeScreen(
                 item(key = "cw") {
                     Section(stringResource(R.string.browse_home_continue)) {
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             items(
@@ -366,12 +363,13 @@ private fun HomeScreen(
 
             item(key = "genres") {
                 Section(stringResource(R.string.browse_home_genres)) {
-                    FlowRow(
-                        Modifier.padding(horizontal = 20.dp),
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        QuickGenres.forEach { g -> TagChip(g, onClick = { onExplore(g) }) }
+                        items(QuickGenres, key = { it }) { g ->
+                            FuwaChip(label = g, selected = false, onClick = { onExplore(g) })
+                        }
                     }
                 }
             }
@@ -398,7 +396,7 @@ private fun UpdateBanner(info: UpdateRepository.UpdateInfo, onClick: () -> Unit,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -426,7 +424,7 @@ private fun UpdatesSummary(updates: HomeUpdates) {
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -450,46 +448,53 @@ private fun UpdatesSummary(updates: HomeUpdates) {
 internal fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, onHide: (() -> Unit)? = null) {
     val progress = if (entry.pageCount > 0) ((entry.page + 1f) / entry.pageCount).coerceIn(0f, 1f) else 0f
     val press = remember { MutableInteractionSource() }
+    val colors = MaterialTheme.colorScheme
     Surface(
         onClick = onClick,
-        modifier = Modifier.width(280.dp).pressScale(press),
+        modifier = Modifier
+            .width(264.dp)
+            .pressScale(press)
+            .border(0.5.dp, colors.outlineVariant.copy(alpha = 0.25f), MaterialTheme.shapes.medium),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = colors.surfaceContainerLow,
         interactionSource = press,
     ) {
-        Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(
-                Modifier.height(120.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                Modifier.height(104.dp).aspectRatio(2f / 3f).clip(MaterialTheme.shapes.small)
+                    .background(colors.surfaceContainerHigh),
             ) {
-                NetImage(entry.coverUrl.orEmpty(), Modifier.fillMaxSize(), entry.mangaTitle, contentScale = ContentScale.Fit)
+                NetImage(entry.coverUrl.orEmpty(), Modifier.fillMaxSize(), entry.mangaTitle, contentScale = ContentScale.Crop)
             }
-            Column(Modifier.weight(1f).height(120.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f).height(104.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.Top) {
                     Text(
                         entry.mangaTitle,
                         style = MaterialTheme.typography.titleSmall,
-                        maxLines = 3,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(top = 4.dp),
+                        modifier = Modifier.weight(1f).padding(top = 2.dp),
                     )
                     if (onHide != null) {
-                        IconButton(onClick = onHide) {
-                            Icon(Icons.Rounded.Close, stringResource(R.string.ux_hide_continue), modifier = Modifier.size(18.dp))
+                        IconButton(onClick = onHide, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.Close, stringResource(R.string.ux_hide_continue), modifier = Modifier.size(16.dp))
                         }
                     }
                 }
                 Column {
                     Text(
                         stringResource(R.string.manga_detail_resume, entry.chapterLabel),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     LinearProgressIndicator(
                         progress = { progress },
-                        modifier = Modifier.padding(top = 6.dp, bottom = 4.dp).fillMaxWidth().height(3.dp),
+                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp).fillMaxWidth().height(3.dp).clip(CircleShape),
+                        color = colors.primary,
+                        trackColor = colors.onSurface.copy(alpha = 0.14f),
                         drawStopIndicator = {},
                         gapSize = 0.dp,
                     )
@@ -506,7 +511,7 @@ private fun RestoreBanner(onRestore: () -> Unit, onDismiss: () -> Unit) {
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp),
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -651,7 +656,7 @@ private fun HeroPager(items: List<HeroPage>, onOpen: (Anime) -> Unit, onContinue
         HorizontalPager(
             state = pager,
             modifier = Modifier.fillMaxWidth().height(heroCardHeightDp(LocalDensity.current.fontScale).dp),
-            contentPadding = PaddingValues(horizontal = 20.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
             pageSpacing = 12.dp,
             beyondViewportPageCount = 1,
         ) { page ->
@@ -684,92 +689,108 @@ private fun HeroPager(items: List<HeroPage>, onOpen: (Anime) -> Unit, onContinue
 }
 
 /**
- * One hero card: whole 2:3 poster on the left, text centred beside it, over a blurred poster (API 31+) or a flat
- * surface. Only the bottom edge is scrimmed, so there is no empty band above the content.
+ * Editorial full-bleed hero card: 100% edge-to-edge cropped artwork with a deep bottom-left scrim so the badge,
+ * 2-line title, progress bar, and pill CTA get full card width and never truncate on 360dp phones.
  */
 @Composable
 private fun HeroCard(page: HeroPage, index: Int, onOpen: (Anime) -> Unit, onContinue: (WatchHistoryEntity) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val container = colors.surfaceContainerLow
     val press = remember { MutableInteractionSource() }
     val poster = when (page) { is HeroPage.Continue -> page.entry.animePoster; is HeroPage.Spotlight -> page.anime.poster }
+    val title = when (page) { is HeroPage.Continue -> page.entry.animeTitle; is HeroPage.Spotlight -> page.anime.title }
     val open = { when (page) { is HeroPage.Continue -> onContinue(page.entry); is HeroPage.Spotlight -> onOpen(page.anime) } }
-    Surface(color = container, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxSize()) {
+    val shared = if (page is HeroPage.Spotlight) Modifier.sharedKey(sharedPosterKey(page.anime.id, "home-hero")) else Modifier
+    val heroShape = MaterialTheme.shapes.large
+    Surface(
+        color = colors.surfaceContainerLow,
+        shape = heroShape,
+        modifier = Modifier
+            .fillMaxSize()
+            .pressScale(press)
+            .border(1.dp, colors.outlineVariant.copy(alpha = 0.25f), heroShape),
+    ) {
         Box(Modifier.fillMaxSize().clickable(interactionSource = press, indication = null, onClick = open)) {
-            if (LocalBlurEnabled.current) {
-                AmbientBackdrop(poster, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(container.copy(alpha = 0.55f)))
-            } else {
-                Box(Modifier.fillMaxSize().background(colors.surfaceContainerHigh))
-            }
+            NetImage(
+                url = poster,
+                modifier = Modifier.fillMaxSize().then(shared),
+                contentDescription = title,
+                contentScale = ContentScale.Crop,
+            )
+            // Bottom-left editorial scrim ensures crisp white typography over any bright artwork.
             Box(
                 Modifier.fillMaxSize().background(
-                    Brush.verticalGradient(0.6f to Color.Transparent, 1f to container.copy(alpha = 0.9f)),
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.32f to ImageScrim.copy(alpha = 0.28f),
+                        0.72f to ImageScrim.copy(alpha = 0.78f),
+                        1f to ImageScrim.copy(alpha = 0.95f),
+                    ),
                 ),
             )
-            Row(Modifier.fillMaxSize().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                val shared = if (page is HeroPage.Spotlight) Modifier.sharedKey(sharedPosterKey(page.anime.id, "home-hero")) else Modifier
-                // The frame takes the picture's own shape, so the whole poster shows with no empty bands.
-                var ratio by remember(poster) { mutableFloatStateOf(2f / 3f) }
-                NetImage(
-                    poster,
-                    Modifier
-                        .fillMaxHeight()
-                        .aspectRatio(heroPosterRatio(ratio))
-                        .pressScale(press)
-                        .then(shared)
-                        .shadow(16.dp, MaterialTheme.shapes.medium)
-                        .clip(MaterialTheme.shapes.medium),
-                    when (page) { is HeroPage.Continue -> page.entry.animeTitle; is HeroPage.Spotlight -> page.anime.title },
-                    ContentScale.Fit,
-                    onAspect = { ratio = it },
-                )
-                Column(Modifier.weight(1f).padding(start = 16.dp), verticalArrangement = Arrangement.Center) {
-                    when (page) {
-                        is HeroPage.Continue -> {
-                            Pill(stringResource(R.string.browse_home_continue), container = colors.primary, content = colors.onPrimary)
-                            HeroTitle(page.entry.animeTitle)
-                            LinearProgressIndicator(
-                                progress = { page.entry.progress },
-                                modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp),
-                                color = colors.primary,
-                                trackColor = colors.onSurface.copy(alpha = 0.15f),
-                                drawStopIndicator = {},
-                                gapSize = 0.dp,
+            Column(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+            ) {
+                when (page) {
+                    is HeroPage.Continue -> {
+                        MicroPill(
+                            text = stringResource(R.string.browse_home_continue),
+                            container = colors.primary,
+                            content = colors.onPrimary,
+                        )
+                        HeroTitle(page.entry.animeTitle)
+                        LinearProgressIndicator(
+                            progress = { page.entry.progress },
+                            modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).clip(CircleShape),
+                            color = colors.primary,
+                            trackColor = Color.White.copy(alpha = 0.22f),
+                            drawStopIndicator = {},
+                            gapSize = 0.dp,
+                        )
+                        Button(
+                            onClick = open,
+                            modifier = Modifier.padding(top = 12.dp).heightIn(min = 40.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.watch_continue_ep, page.entry.episodeNumber),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Button(
-                                onClick = open,
-                                modifier = Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 48.dp),
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                            ) {
-                                Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    stringResource(R.string.watch_continue_ep, page.entry.episodeNumber),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                        }
+                    }
+                    is HeroPage.Spotlight -> {
+                        val anime = page.anime
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            MicroPill(
+                                text = stringResource(R.string.browse_hero_rank, index + 1),
+                                container = colors.primary,
+                                content = colors.onPrimary,
+                            )
+                            val kind = listOf(
+                                anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(LocalContext.current.resources, it) }.orEmpty(),
+                                anime.displayYear,
+                            ).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (kind.isNotBlank()) {
+                                MicroPill(text = kind, container = ImageScrim.copy(alpha = 0.72f), content = Color.White)
                             }
                         }
-                        is HeroPage.Spotlight -> {
-                            val anime = page.anime
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Pill(stringResource(R.string.browse_hero_rank, index + 1), container = colors.primary, content = colors.onPrimary)
-                                val kind = listOf(anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(LocalContext.current.resources, it) }.orEmpty(), anime.displayYear).filter { it.isNotBlank() }.joinToString(" · ")
-                                if (kind.isNotBlank()) Pill(kind, Modifier.weight(1f, fill = false))
-                            }
-                            HeroTitle(anime.title)
-                            if (anime.genres.isNotEmpty()) {
-                                Text(
-                                    anime.genres.take(3).joinToString(" · "),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                        HeroTitle(anime.title)
+                        if (anime.genres.isNotEmpty()) {
+                            Text(
+                                anime.genres.take(3).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.80f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -786,10 +807,11 @@ private fun HeroTitle(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.onSurface,
+        fontWeight = FontWeight.ExtraBold,
+        color = Color.White,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
     )
 }
 
@@ -797,9 +819,9 @@ private fun HeroTitle(title: String) {
 @Composable
 private fun PopularGrid(items: List<Anime>, onClick: (Anime) -> Unit, origin: String) {
     val res = LocalContext.current.resources
-    Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 row.forEach { anime ->
                     val caption = listOf(
                         anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(res, it) }.orEmpty(),

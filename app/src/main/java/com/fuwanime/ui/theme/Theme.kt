@@ -76,45 +76,45 @@ internal val LightScheme: ColorScheme = lightColorScheme(
 )
 
 internal val DarkScheme: ColorScheme = darkColorScheme(
-    primary = Color(0xFFC0C2FD),
-    onPrimary = Color(0xFF042C71),
-    primaryContainer = Color(0xFF04409F),
-    onPrimaryContainer = Color(0xFFE0E0FC),
+    primary = Color(0xFFD4BBFF),
+    onPrimary = Color(0xFF281157),
+    primaryContainer = Color(0xFF2F346B),
+    onPrimaryContainer = Color(0xFFE8DEFF),
     secondary = Color(0xFFC3C3E9),
     onSecondary = Color(0xFF2B2D48),
-    secondaryContainer = Color(0xFF424463),
-    onSecondaryContainer = Color(0xFFE0E0FE),
+    secondaryContainer = Color(0xFF323452),
+    onSecondaryContainer = Color(0xFFE2E2FF),
     tertiary = Color(0xFFF0B7D4),
     onTertiary = Color(0xFF43102A),
     tertiaryContainer = Color(0xFF6E334E),
     onTertiaryContainer = Color(0xFFFFD8E7),
-    background = Color(0xFF131317),
-    onBackground = Color(0xFFE2E2E8),
-    surface = Color(0xFF131317),
-    onSurface = Color(0xFFE2E2E8),
+    background = Color(0xFF0B0A0F),
+    onBackground = Color(0xFFE6E4EE),
+    surface = Color(0xFF0B0A0F),
+    onSurface = Color(0xFFE6E4EE),
     surfaceVariant = Color(0xFF464651),
     onSurfaceVariant = Color(0xFFC6C5D2),
-    surfaceTint = Color(0xFFC0C2FD),
-    inverseSurface = Color(0xFFE2E2E8),
-    inverseOnSurface = Color(0xFF303034),
-    inversePrimary = Color(0xFF3757BA),
+    surfaceTint = Color(0xFFD4BBFF),
+    inverseSurface = Color(0xFFE6E4EE),
+    inverseOnSurface = Color(0xFF2B2A32),
+    inversePrimary = Color(0xFF5A4396),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410),
     errorContainer = Color(0xFF8C1D18),
     onErrorContainer = Color(0xFFF9DEDC),
     outline = Color(0xFF90909C),
-    outlineVariant = Color(0xFF464651),
+    outlineVariant = Color(0xFF393845),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF3B3B40),
-    surfaceDim = Color(0xFF131317),
-    surfaceContainerLowest = Color(0xFF0E0E12),
-    surfaceContainerLow = Color(0xFF1B1B1F),
-    surfaceContainer = Color(0xFF1F1F23),
-    surfaceContainerHigh = Color(0xFF2A2A2E),
-    surfaceContainerHighest = Color(0xFF343439),
+    surfaceBright = Color(0xFF363442),
+    surfaceDim = Color(0xFF0B0A0F),
+    surfaceContainerLowest = Color(0xFF07060A),
+    surfaceContainerLow = Color(0xFF14131A),
+    surfaceContainer = Color(0xFF1B1924),
+    surfaceContainerHigh = Color(0xFF242130),
+    surfaceContainerHighest = Color(0xFF2F2C3D),
 )
 
-private fun ColorScheme.toAmoled() = copy(
+internal fun ColorScheme.toAmoled() = copy(
     background = Color.Black,
     surface = Color.Black,
     surfaceDim = Color.Black,
@@ -149,17 +149,20 @@ private val AppTypography = Typography().run {
     )
 }
 
-/** Expressive shape scale: pill buttons/chips come from component defaults; 20dp cards, 28dp dialogs. */
+/** Expressive shape scale: 8dp badges, 12dp inner media, 16dp cards, 24dp hero/sheets, 28dp dialogs. */
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 /** Whether the app is currently in dark mode, so content-seeded subtrees (anime colour) can match. */
 val LocalFuwaDark = compositionLocalOf { true }
+
+/** Whether pure-black AMOLED surfaces are active, so [AnimeTheme] preserves pure black on detail/player. */
+val LocalAmoledBlack = compositionLocalOf { false }
 
 /**
  * Material 3 Expressive motion, straight from the design system: spatial transitions use its light
@@ -186,7 +189,11 @@ fun FuwaTheme(settings: AppSettings = AppSettings(), content: @Composable () -> 
     val lowRam = remember(context) { (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice }
     val blur = blurEnabled(settings.reduceTransparency, lowRam, Build.VERSION.SDK_INT)
 
-    CompositionLocalProvider(LocalFuwaDark provides dark, LocalBlurEnabled provides blur) {
+    CompositionLocalProvider(
+        LocalFuwaDark provides dark,
+        LocalAmoledBlack provides (dark && settings.amoledBlack),
+        LocalBlurEnabled provides blur,
+    ) {
         // MaterialExpressiveTheme defaults to MotionScheme.expressive(), which gives every
         // component the expressive spring, emphasized type and expressive component metrics.
         MaterialExpressiveTheme(
