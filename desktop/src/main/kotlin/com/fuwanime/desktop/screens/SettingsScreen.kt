@@ -216,7 +216,7 @@ fun SettingsContent(view: SettingsView, actions: SettingsActions = SettingsActio
                         modifier = Modifier.fillMaxWidth(),
                     )
                     QuietPill(
-                        text = stringResource(if (registerMode) Res.string.account_action_register else Res.string.account_action_login),
+                        label = stringResource(if (registerMode) Res.string.account_action_register else Res.string.account_action_login),
                         selected = acc.syncing,
                         onPanel = true,
                     ) {
