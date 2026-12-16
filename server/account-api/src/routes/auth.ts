@@ -153,7 +153,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         id: string;
         username: string;
         email: string | null;
-        password_hash: string;
+        password_hash: string | null;
         created_at: Date;
       }>(
         `SELECT id, username, email, password_hash, created_at
@@ -164,7 +164,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       );
 
       const user = rows[0];
-      if (!user || !(await verifyPassword(password, user.password_hash))) {
+      if (!user || !user.password_hash || !(await verifyPassword(password, user.password_hash))) {
         return reply.code(401).send({ error: "invalid_credentials", message: "Invalid credentials" });
       }
 
@@ -285,11 +285,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
       }
       const { currentPassword, newPassword } = parsed.data;
-      const { rows } = await pool.query<{ password_hash: string }>(
+      const { rows } = await pool.query<{ password_hash: string | null }>(
         `SELECT password_hash FROM users WHERE id = $1`,
         [request.auth!.userId]
       );
-      if (rows.length === 0 || !(await verifyPassword(currentPassword, rows[0].password_hash))) {
+      if (rows.length === 0 || !rows[0].password_hash || !(await verifyPassword(currentPassword, rows[0].password_hash))) {
         return reply.code(401).send({ error: "invalid_credentials", message: "Current password is incorrect" });
       }
 
@@ -313,11 +313,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       if (!parsed.success) {
         return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
       }
-      const { rows } = await pool.query<{ password_hash: string }>(
+      const { rows } = await pool.query<{ password_hash: string | null }>(
         `SELECT password_hash FROM users WHERE id = $1`,
         [request.auth!.userId]
       );
-      if (rows.length === 0 || !(await verifyPassword(parsed.data.password, rows[0].password_hash))) {
+      if (rows.length === 0 || !rows[0].password_hash || !(await verifyPassword(parsed.data.password, rows[0].password_hash))) {
         return reply.code(401).send({ error: "invalid_credentials", message: "Password is incorrect" });
       }
       const recoveryCode = await upsertRecoveryCode(request.auth!.userId);
@@ -387,11 +387,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       if (!parsed.success) {
         return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
       }
-      const { rows } = await pool.query<{ password_hash: string }>(
+      const { rows } = await pool.query<{ password_hash: string | null }>(
         `SELECT password_hash FROM users WHERE id = $1`,
         [request.auth!.userId]
       );
-      if (rows.length === 0 || !(await verifyPassword(parsed.data.password, rows[0].password_hash))) {
+      if (rows.length === 0 || !rows[0].password_hash || !(await verifyPassword(parsed.data.password, rows[0].password_hash))) {
         return reply.code(401).send({ error: "invalid_credentials", message: "Password is incorrect" });
       }
       await pool.query(`DELETE FROM users WHERE id = $1`, [request.auth!.userId]);

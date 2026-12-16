@@ -10,6 +10,7 @@
     <string name="account_field_password">Kata Sandi</string>
     <string name="account_password_hint">Minimal 8 karakter</string>
     <string name="account_action_login">Masuk &amp; Sinkronkan</string>
+    <string name="account_action_google_login">Masuk dengan Google</string>
     <string name="account_action_register">Buat Akun</string>
     <string name="account_action_sync_now">Sinkronkan Sekarang</string>
     <string name="account_action_logout">Keluar</string>

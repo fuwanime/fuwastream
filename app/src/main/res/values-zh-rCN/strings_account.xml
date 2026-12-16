@@ -10,6 +10,7 @@
     <string name="account_field_password">密码</string>
     <string name="account_password_hint">至少 8 个字符</string>
     <string name="account_action_login">登录并同步</string>
+    <string name="account_action_google_login">使用 Google 登录</string>
     <string name="account_action_register">创建账号</string>
     <string name="account_action_sync_now">立即同步</string>
     <string name="account_action_logout">退出登录</string>

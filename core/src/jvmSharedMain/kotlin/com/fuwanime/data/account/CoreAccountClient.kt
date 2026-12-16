@@ -91,6 +91,16 @@ class CoreAccountClient(
         postJson("${serverUrl.trimEnd('/')}/api/v1/auth/login", body, auth = false) { parseAuth(it) }
     }
 
+    suspend fun exchangeGoogleCode(
+        code: String,
+        serverUrl: String = CORE_ACCOUNT_SERVER_URL,
+    ): CoreAccountOutcome<CoreAuthResult> = withContext(Dispatchers.IO) {
+        val body = JSONObject()
+            .put("code", code)
+            .put("deviceName", deviceName)
+        postJson("${serverUrl.trimEnd('/')}/api/v1/auth/google/exchange", body, auth = false) { parseAuth(it) }
+    }
+
     suspend fun logout(): CoreAccountOutcome<Unit> = withContext(Dispatchers.IO) {
         val rt = tokens.refreshToken()
         if (rt != null) {

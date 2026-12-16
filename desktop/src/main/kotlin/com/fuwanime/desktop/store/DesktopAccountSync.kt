@@ -66,6 +66,23 @@ class DesktopAccountSync(
         }
     }
 
+    suspend fun loginWithGoogleCode(code: String): CoreAccountOutcome<Unit> {
+        return when (val res = client.exchangeGoogleCode(code, CORE_ACCOUNT_SERVER_URL)) {
+            is CoreAccountOutcome.Error -> res
+            is CoreAccountOutcome.Ok -> {
+                store.save(
+                    DesktopAuthState(
+                        user = res.data.user,
+                        accessToken = res.data.accessToken,
+                        refreshToken = res.data.refreshToken,
+                    ),
+                )
+                syncNow()
+                CoreAccountOutcome.Ok(Unit)
+            }
+        }
+    }
+
     suspend fun logout() {
         client.logout()
         status = DesktopSyncStatus.Idle

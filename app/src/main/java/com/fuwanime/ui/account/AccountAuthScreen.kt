@@ -113,6 +113,13 @@ fun AccountAuthScreen(
     var showResetDialog by rememberSaveable { mutableStateOf(false) }
     var resetResultCode by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val authState by container.accountAuthStore.state.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(authState, pendingRecoveryCode) {
+        if (authState != null && pendingRecoveryCode == null && !busy) {
+            onAuthenticated()
+        }
+    }
+
     val emptyErr = stringResource(R.string.account_err_empty)
     val shortPwErr = stringResource(R.string.account_err_password_short)
 
@@ -376,6 +383,30 @@ fun AccountAuthScreen(
                                     fontWeight = FontWeight.SemiBold,
                                 )
                             }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val url = container.accountApiClient.googleStartUrl()
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(url),
+                                        ),
+                                    )
+                                }
+                            },
+                            enabled = !busy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.account_action_google_login),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                         if (!isRegister) {
                             TextButton(

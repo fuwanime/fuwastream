@@ -43,6 +43,12 @@ data class LoginRequest(
 )
 
 @JsonClass(generateAdapter = true)
+data class GoogleExchangeRequest(
+    val code: String,
+    val deviceName: String,
+)
+
+@JsonClass(generateAdapter = true)
 data class RefreshRequest(
     val refreshToken: String,
 )

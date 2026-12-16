@@ -112,6 +112,28 @@ class AccountSyncRepository(
         }
     }
 
+    suspend fun loginWithGoogleCode(
+        code: String,
+        serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
+    ): AccountResult<AccountUser> {
+        return when (val res = api.exchangeGoogleCode(code, serverUrl)) {
+            is AccountResult.Error -> res
+            is AccountResult.Ok -> {
+                authStore.save(
+                    AccountAuthState(
+                        user = res.data.user,
+                        accessToken = res.data.accessToken,
+                        refreshToken = res.data.refreshToken,
+                        serverUrl = serverUrl,
+                        lastSyncedAt = 0L,
+                    ),
+                )
+                syncNow()
+                AccountResult.Ok(res.data.user)
+            }
+        }
+    }
+
     suspend fun logout(): AccountResult<Unit> {
         val res = api.logout()
         _syncState.value = SyncState.Idle

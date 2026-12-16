@@ -46,6 +46,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="fuwastream" android:host="anilist" />
             </intent-filter>
+            <!-- FuwaStream Google OAuth callback: fuwastream://auth/google?code=... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="fuwastream" android:host="auth" />
+            </intent-filter>
             <!-- Watch-party invite: fuwastream://nobar/CODE; the code is validated before it is used. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
