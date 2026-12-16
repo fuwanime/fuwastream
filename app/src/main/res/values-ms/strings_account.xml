@@ -24,5 +24,22 @@
     <string name="account_err_password_short">Kata laluan mestilah sekurang-kurangnya 8 aksara.</string>
     <string name="account_benefit_sync">Sejarah &amp; Kegemaran disimpan di awan</string>
     <string name="account_benefit_xp">XP, Misi &amp; Bingkai kekal apabila tukar telefon</string>
+    <string name="account_forgot_password">Lupa kata laluan?</string>
+    <string name="account_reset_title">Tetapkan Semula Kata Laluan</string>
+    <string name="account_field_recovery_code">Kod Pemulihan</string>
+    <string name="account_field_current_password">Kata Laluan Semasa</string>
+    <string name="account_field_new_password">Kata Laluan Baharu</string>
+    <string name="account_action_reset_password">Tetapkan Semula</string>
+    <string name="account_recovery_title">Simpan Kod Pemulihan</string>
+    <string name="account_recovery_body">Kod ini hanya dipaparkan sekali. Simpan di tempat selamat untuk menetapkan semula kata laluan jika terlupa.</string>
+    <string name="account_recovery_copy">Salin Kod</string>
+    <string name="account_recovery_copied">Kod pemulihan disalin</string>
+    <string name="account_recovery_saved">Saya sudah simpan</string>
+    <string name="account_action_change_password">Tukar Kata Laluan</string>
+    <string name="account_action_regen_recovery">Kod Pemulihan</string>
+    <string name="account_action_delete">Padam Akaun</string>
+    <string name="account_delete_warning">Akaun dan semua data awan akan dipadam kekal. Data tempatan di peranti ini kekal selamat.</string>
+    <string name="account_password_changed">Kata laluan dikemas kini. Peranti lain telah dilog keluar.</string>
+    <string name="account_password_reset_done">Kata laluan berjaya ditetapkan semula. Simpan kod pemulihan baharu anda dan log masuk semula.</string>
 </resources>
 
