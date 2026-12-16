@@ -18,6 +18,7 @@ services:
       - fuwa-net
 
   account-api:
+    image: ${ACCOUNT_API_IMAGE:-docker-account-api}
     build:
       context: ../account-api
       dockerfile: Dockerfile

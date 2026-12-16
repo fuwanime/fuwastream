@@ -1,0 +1,33 @@
+# FuwaStream VPS — Grafana Alert Rules Specification
+# Import/create these rules in Grafana Cloud Alerting and route to Email/Discord.
+
+rules:
+  - title: "FuwaStream VPS Disk > 85%"
+    severity: warning
+    for: 10m
+    expr: '(1 - node_filesystem_avail_bytes{job="integrations/node_exporter", mountpoint="/", fstype!="rootfs"} / node_filesystem_size_bytes{job="integrations/node_exporter", mountpoint="/", fstype!="rootfs"}) * 100 > 85'
+
+  - title: "FuwaStream VPS Disk > 92%"
+    severity: critical
+    for: 5m
+    expr: '(1 - node_filesystem_avail_bytes{job="integrations/node_exporter", mountpoint="/", fstype!="rootfs"} / node_filesystem_size_bytes{job="integrations/node_exporter", mountpoint="/", fstype!="rootfs"}) * 100 > 92'
+
+  - title: "FuwaStream VPS RAM > 90%"
+    severity: warning
+    for: 10m
+    expr: '(1 - node_memory_MemAvailable_bytes{job="integrations/node_exporter"} / node_memory_MemTotal_bytes{job="integrations/node_exporter"}) * 100 > 90'
+
+  - title: "FuwaStream VPS CPU > 90%"
+    severity: warning
+    for: 15m
+    expr: '(1 - avg by(instance)(rate(node_cpu_seconds_total{job="integrations/node_exporter", mode="idle"}[5m]))) * 100 > 90'
+
+  - title: "FuwaStream VPS Host Down"
+    severity: critical
+    for: 3m
+    expr: 'absent(up{job="integrations/node_exporter"})'
+
+  - title: "FuwaStream Core Container Missing"
+    severity: critical
+    for: 2m
+    expr: 'count(container_last_seen{job="fuwastream-docker", name=~"fuwa-(account-api|postgres|caddy)"}) < 3'
