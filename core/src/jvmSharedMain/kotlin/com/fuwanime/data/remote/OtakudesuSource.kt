@@ -161,20 +161,53 @@ class OtakudesuSource(
         return VideoHosts.resolve(src, "$server $quality", ::fetchText).map { it.copy(server = server) }
     }
 
-    /** 720p/1080p Pixeldrain download rows: the desustream link answers 302 to the pixeldrain page. */
+    /** 720p/1080p Pixeldrain + Filedon download rows: desustream answers 302 to the host page. */
     private suspend fun downloadSources(html: String): List<StreamSource> = coroutineScope {
-        OtakudesuParse.downloads(html).filter { it.quality == "1080p" || it.quality == "720p" }.map { row ->
-            async(Dispatchers.IO) {
-                runCatching {
-                    val target = noRedirect.newCall(request(row.href).build()).execute().use { it.header("Location") } ?: row.href
-                    if ("pixeldrain.com" in target) StreamSource(VideoHosts.pixeldrainDirect(target), row.quality, "OD Pixeldrain") else null
-                }.getOrNull()
+        val pdrain = OtakudesuParse.downloads(html)
+            .filter { it.quality == "1080p" || it.quality == "720p" }
+            .map { row ->
+                async(Dispatchers.IO) {
+                    runCatching {
+                        val target = followLocation(row.href)
+                        if ("pixeldrain.com" in target) StreamSource(VideoHosts.pixeldrainDirect(target), row.quality, "OD Pixeldrain") else null
+                    }.getOrNull()
+                }
             }
-        }.awaitAll().filterNotNull()
+        val filedon = filedonDownloads(html)
+            .filter { it.quality == "1080p" || it.quality == "720p" }
+            .map { row ->
+                async(Dispatchers.IO) {
+                    runCatching {
+                        val target = followLocation(row.href)
+                        if ("filedon." in target) {
+                            fetchText(target)?.let(VideoHosts::parseFiledon)?.let { direct ->
+                                StreamSource(direct, row.quality, "OD Filedon")
+                            }
+                        } else null
+                    }.getOrNull()
+                }
+            }
+        (pdrain + filedon).awaitAll().filterNotNull()
+    }
+
+    private fun followLocation(href: String): String =
+        noRedirect.newCall(request(href).build()).execute().use { it.header("Location") } ?: href
+
+    /** Mp4 (else MKV) download rows offering Filedon, giving a second 1080p/720p mirror alongside Pixeldrain. */
+    private fun filedonDownloads(html: String): List<OdDownload> {
+        val block = html.substringAfter("""class="download"""", "")
+        val dot = setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
+        val rows = Regex("""<li>(.*?)</li>""", dot).findAll(block).mapNotNull { li ->
+            val row = li.groupValues[1]
+            val m = Regex("""<strong>\s*(Mp4|MKV)\s*(\d{3,4}p)\s*</strong>""", dot).find(row) ?: return@mapNotNull null
+            val href = Regex("""<a href="([^"]+)"[^>]*>\s*Filedon\s*</a>""", dot).find(row)?.groupValues?.get(1) ?: return@mapNotNull null
+            m.groupValues[1].equals("mp4", ignoreCase = true) to OdDownload(m.groupValues[2], href.replace("&amp;", "&"))
+        }.toList()
+        return rows.filter { (mp4, r) -> mp4 || rows.none { it.first && it.second.quality == r.quality } }.map { it.second }
     }
 
     companion object {
-        const val BASE = "https://otakudesu.blog"
+        const val BASE = "https://otakudesu.show"
         const val UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
         private const val CALL_TIMEOUT_S = 10L
         private const val MAX_MIRRORS = 8
