@@ -216,10 +216,27 @@ jobs:
   # Account API (server/account-api): type-check, build and unit tests. Node comes with the runner image.
   server:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: fuwastream
+          POSTGRES_PASSWORD: ci_test_password
+          POSTGRES_DB: fuwastream_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Build and test the account API
         working-directory: server/account-api
+        env:
+          DATABASE_URL: postgresql://fuwastream:ci_test_password@127.0.0.1:5432/fuwastream_test
+          JWT_SECRET: ci-test-jwt-secret-at-least-32-characters-long
         run: |
           npm ci --no-audit --no-fund
           npm run build

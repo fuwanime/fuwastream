@@ -6,9 +6,15 @@ interface Bucket {
 }
 
 /**
- * Simple in-memory fixed-window rate limiter per client IP for auth endpoints.
+ * In-memory fixed-window rate limiter for auth endpoints.
+ * Defaults to keying on client IP; callers can supply a custom keyExtractor
+ * (e.g. login identifier) to throttle distributed brute-force attempts.
  */
-export function createRateLimiter(maxRequests: number, windowMs: number) {
+export function createRateLimiter(
+  maxRequests: number,
+  windowMs: number,
+  keyExtractor?: (request: FastifyRequest) => string | null
+) {
   const buckets = new Map<string, Bucket>();
 
   return async function rateLimit(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | void> {
@@ -16,9 +22,10 @@ export function createRateLimiter(maxRequests: number, windowMs: number) {
     if (buckets.size > 10_000) {
       for (const [k, b] of buckets) if (now >= b.resetAt) buckets.delete(k);
     }
-    const key = request.ip || "unknown";
-    const cur = buckets.get(key);
+    const key = keyExtractor ? keyExtractor(request) : (request.ip || "unknown");
+    if (!key) return;
 
+    const cur = buckets.get(key);
     if (!cur || now >= cur.resetAt) {
       buckets.set(key, { count: 1, resetAt: now + windowMs });
       return;
@@ -34,4 +41,3 @@ export function createRateLimiter(maxRequests: number, windowMs: number) {
     }
   };
 }
-

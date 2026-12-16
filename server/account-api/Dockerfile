@@ -4,7 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json ./
 COPY src ./src
-RUN npm run build && cp src/db/schema.sql dist/db/schema.sql
+RUN npm run build
 
 FROM node:22-alpine AS runner
 WORKDIR /app

@@ -4,6 +4,7 @@ import { SignJWT, jwtVerify } from "jose";
 
 const scryptAsync = promisify(crypto.scrypt);
 const SCRYPT_KEYLEN = 64;
+const RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 function getJwtSecret(): Uint8Array {
   const raw = process.env.JWT_SECRET;
@@ -36,6 +37,25 @@ export function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
 }
 
+export function generateRecoveryCode(): string {
+  const bytes = crypto.randomBytes(20);
+  const chars: string[] = [];
+  for (let i = 0; i < 20; i++) {
+    chars.push(RECOVERY_ALPHABET[bytes[i] % RECOVERY_ALPHABET.length]);
+  }
+  return [
+    chars.slice(0, 4).join(""),
+    chars.slice(4, 8).join(""),
+    chars.slice(8, 12).join(""),
+    chars.slice(12, 16).join(""),
+    chars.slice(16, 20).join(""),
+  ].join("-");
+}
+
+export function normalizeRecoveryCode(input: string): string {
+  return input.replace(/[\s-]+/g, "").toUpperCase();
+}
+
 export interface AccessTokenClaims {
   sub: string;
   sid: string;
@@ -57,4 +77,3 @@ export async function verifyAccessToken(token: string): Promise<AccessTokenClaim
   }
   return { sub: payload.sub, sid: payload.sid };
 }
-

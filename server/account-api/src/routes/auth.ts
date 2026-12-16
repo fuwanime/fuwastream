@@ -1,18 +1,27 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../lib/authMiddleware.js";
 import { createRateLimiter } from "../lib/rateLimit.js";
 import {
+  generateRecoveryCode,
   generateRefreshToken,
   hashPassword,
   hashToken,
+  normalizeRecoveryCode,
   signAccessToken,
   verifyPassword,
 } from "../lib/crypto.js";
 
 const REFRESH_TTL_DAYS = 30;
-const authRateLimit = createRateLimiter(15, 60_000);
+
+function extractIdentifier(request: FastifyRequest): string | null {
+  const body = request.body as { identifier?: unknown } | undefined;
+  if (typeof body?.identifier === "string" && body.identifier.trim().length > 0) {
+    return `id:${body.identifier.trim().toLowerCase()}`;
+  }
+  return null;
+}
 
 const registerSchema = z.object({
   username: z
@@ -36,6 +45,21 @@ const refreshSchema = z.object({
   refreshToken: z.string().min(16),
 });
 
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(8).max(128),
+});
+
+const passwordConfirmSchema = z.object({
+  password: z.string().min(1).max(128),
+});
+
+const resetPasswordSchema = z.object({
+  identifier: z.string().trim().min(1).max(255),
+  recoveryCode: z.string().trim().min(16).max(64),
+  newPassword: z.string().min(8).max(128),
+});
+
 async function createSession(userId: string, deviceName: string) {
   const refreshToken = generateRefreshToken();
   const tokenHash = hashToken(refreshToken);
@@ -53,7 +77,24 @@ async function createSession(userId: string, deviceName: string) {
   return { sessionId, accessToken, refreshToken };
 }
 
+async function upsertRecoveryCode(userId: string): Promise<string> {
+  const code = generateRecoveryCode();
+  const codeHash = await hashPassword(normalizeRecoveryCode(code));
+  await pool.query(
+    `INSERT INTO user_recovery_codes (user_id, code_hash, created_at)
+     VALUES ($1, $2, now())
+     ON CONFLICT (user_id) DO UPDATE SET code_hash = EXCLUDED.code_hash, created_at = now()`,
+    [userId, codeHash]
+  );
+  return code;
+}
+
 export async function authRoutes(app: FastifyInstance): Promise<void> {
+  const authRateLimit = createRateLimiter(15, 60_000);
+  const loginIdentifierLimit = createRateLimiter(10, 60_000, extractIdentifier);
+  const resetIpLimit = createRateLimiter(5, 15 * 60_000);
+  const resetIdentifierLimit = createRateLimiter(5, 15 * 60_000, extractIdentifier);
+
   app.post("/api/v1/auth/register", { preHandler: authRateLimit }, async (request, reply) => {
     const parsed = registerSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -72,7 +113,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         [username, normalizedEmail, passwordHash]
       );
       const user = rows[0];
-      const tokens = await createSession(user.id, deviceName ?? "Android");
+      const [tokens, recoveryCode] = await Promise.all([
+        createSession(user.id, deviceName ?? "Android"),
+        upsertRecoveryCode(user.id),
+      ]);
       return reply.code(201).send({
         user: {
           id: user.id,
@@ -82,6 +126,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         },
         accessToken: tokens.accessToken,
         refreshToken: tokens.refreshToken,
+        recoveryCode,
       });
     } catch (err: unknown) {
       const pgErr = err as { code?: string };
@@ -92,46 +137,50 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     }
   });
 
-  app.post("/api/v1/auth/login", { preHandler: authRateLimit }, async (request, reply) => {
-    const parsed = loginSchema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
+  app.post(
+    "/api/v1/auth/login",
+    { preHandler: [authRateLimit, loginIdentifierLimit] },
+    async (request, reply) => {
+      const parsed = loginSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
+      }
+
+      const { identifier, password, deviceName } = parsed.data;
+      const normalized = identifier.toLowerCase();
+
+      const { rows } = await pool.query<{
+        id: string;
+        username: string;
+        email: string;
+        password_hash: string;
+        created_at: Date;
+      }>(
+        `SELECT id, username, email, password_hash, created_at
+         FROM users
+         WHERE LOWER(email) = $1 OR LOWER(username) = $1
+         LIMIT 1`,
+        [normalized]
+      );
+
+      const user = rows[0];
+      if (!user || !(await verifyPassword(password, user.password_hash))) {
+        return reply.code(401).send({ error: "invalid_credentials", message: "Invalid credentials" });
+      }
+
+      const tokens = await createSession(user.id, deviceName ?? "Android");
+      return {
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          createdAt: user.created_at.getTime(),
+        },
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+      };
     }
-
-    const { identifier, password, deviceName } = parsed.data;
-    const normalized = identifier.toLowerCase();
-
-    const { rows } = await pool.query<{
-      id: string;
-      username: string;
-      email: string;
-      password_hash: string;
-      created_at: Date;
-    }>(
-      `SELECT id, username, email, password_hash, created_at
-       FROM users
-       WHERE LOWER(email) = $1 OR LOWER(username) = $1
-       LIMIT 1`,
-      [normalized]
-    );
-
-    const user = rows[0];
-    if (!user || !(await verifyPassword(password, user.password_hash))) {
-      return reply.code(401).send({ error: "invalid_credentials", message: "Invalid credentials" });
-    }
-
-    const tokens = await createSession(user.id, deviceName ?? "Android");
-    return {
-      user: {
-        id: user.id,
-        username: user.username,
-        email: user.email,
-        createdAt: user.created_at.getTime(),
-      },
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
-    };
-  });
+  );
 
   app.post("/api/v1/auth/refresh", { preHandler: authRateLimit }, async (request, reply) => {
     const parsed = refreshSchema.safeParse(request.body);
@@ -227,9 +276,126 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     return { ok: true };
   });
 
-  app.delete("/api/v1/auth/account", { preHandler: requireAuth }, async (request) => {
-    await pool.query(`DELETE FROM users WHERE id = $1`, [request.auth!.userId]);
-    return { ok: true };
-  });
-}
+  app.post(
+    "/api/v1/auth/change-password",
+    { preHandler: [authRateLimit, requireAuth] },
+    async (request, reply) => {
+      const parsed = changePasswordSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
+      }
+      const { currentPassword, newPassword } = parsed.data;
+      const { rows } = await pool.query<{ password_hash: string }>(
+        `SELECT password_hash FROM users WHERE id = $1`,
+        [request.auth!.userId]
+      );
+      if (rows.length === 0 || !(await verifyPassword(currentPassword, rows[0].password_hash))) {
+        return reply.code(401).send({ error: "invalid_credentials", message: "Current password is incorrect" });
+      }
 
+      const newHash = await hashPassword(newPassword);
+      await pool.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [newHash, request.auth!.userId]);
+      // Revoke all other devices; keep the current session active.
+      await pool.query(
+        `UPDATE user_sessions SET revoked_at = now()
+         WHERE user_id = $1 AND id <> $2 AND revoked_at IS NULL`,
+        [request.auth!.userId, request.auth!.sessionId]
+      );
+      return { ok: true };
+    }
+  );
+
+  app.post(
+    "/api/v1/auth/recovery-code/regenerate",
+    { preHandler: [authRateLimit, requireAuth] },
+    async (request, reply) => {
+      const parsed = passwordConfirmSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
+      }
+      const { rows } = await pool.query<{ password_hash: string }>(
+        `SELECT password_hash FROM users WHERE id = $1`,
+        [request.auth!.userId]
+      );
+      if (rows.length === 0 || !(await verifyPassword(parsed.data.password, rows[0].password_hash))) {
+        return reply.code(401).send({ error: "invalid_credentials", message: "Password is incorrect" });
+      }
+      const recoveryCode = await upsertRecoveryCode(request.auth!.userId);
+      return { recoveryCode };
+    }
+  );
+
+  app.post(
+    "/api/v1/auth/reset-password",
+    { preHandler: [resetIpLimit, resetIdentifierLimit] },
+    async (request, reply) => {
+      const parsed = resetPasswordSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
+      }
+      const { identifier, recoveryCode, newPassword } = parsed.data;
+      const normalizedId = identifier.toLowerCase();
+      const normalizedCode = normalizeRecoveryCode(recoveryCode);
+
+      const { rows } = await pool.query<{ id: string; code_hash: string | null }>(
+        `SELECT u.id, rc.code_hash
+         FROM users u
+         LEFT JOIN user_recovery_codes rc ON rc.user_id = u.id
+         WHERE LOWER(u.email) = $1 OR LOWER(u.username) = $1
+         LIMIT 1`,
+        [normalizedId]
+      );
+
+      const user = rows[0];
+      if (!user || !user.code_hash || !(await verifyPassword(normalizedCode, user.code_hash))) {
+        return reply.code(401).send({ error: "invalid_recovery_code", message: "Invalid identifier or recovery code" });
+      }
+
+      const newPasswordHash = await hashPassword(newPassword);
+      const nextRecoveryCode = generateRecoveryCode();
+      const nextCodeHash = await hashPassword(normalizeRecoveryCode(nextRecoveryCode));
+
+      const client = await pool.connect();
+      try {
+        await client.query("BEGIN");
+        await client.query(`UPDATE users SET password_hash = $1 WHERE id = $2`, [newPasswordHash, user.id]);
+        await client.query(
+          `UPDATE user_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
+          [user.id]
+        );
+        await client.query(
+          `UPDATE user_recovery_codes SET code_hash = $1, created_at = now() WHERE user_id = $2`,
+          [nextCodeHash, user.id]
+        );
+        await client.query("COMMIT");
+      } catch (err) {
+        await client.query("ROLLBACK");
+        throw err;
+      } finally {
+        client.release();
+      }
+
+      return { ok: true, recoveryCode: nextRecoveryCode };
+    }
+  );
+
+  app.delete(
+    "/api/v1/auth/account",
+    { preHandler: [authRateLimit, requireAuth] },
+    async (request, reply) => {
+      const parsed = passwordConfirmSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
+      }
+      const { rows } = await pool.query<{ password_hash: string }>(
+        `SELECT password_hash FROM users WHERE id = $1`,
+        [request.auth!.userId]
+      );
+      if (rows.length === 0 || !(await verifyPassword(parsed.data.password, rows[0].password_hash))) {
+        return reply.code(401).send({ error: "invalid_credentials", message: "Password is incorrect" });
+      }
+      await pool.query(`DELETE FROM users WHERE id = $1`, [request.auth!.userId]);
+      return { ok: true };
+    }
+  );
+}

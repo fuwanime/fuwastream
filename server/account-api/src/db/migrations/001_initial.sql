@@ -36,4 +36,3 @@ CREATE TABLE IF NOT EXISTS sync_records (
 
 CREATE INDEX IF NOT EXISTS idx_sync_records_user_server_updated
   ON sync_records(user_id, server_updated_at);
-
