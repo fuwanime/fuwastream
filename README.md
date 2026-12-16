@@ -55,7 +55,7 @@
     <td align="center"><img src="docs/screenshots/player.webp" width="190" alt="Pemutar video dengan pilihan kualitas dan daftar episode"><br><sub><b>Pemutar</b><br>Kualitas, PiP, gestur</sub></td>
     <td align="center"><img src="docs/screenshots/collection.webp" width="190" alt="Koleksi: tab Riwayat, Favorit, dan Unduhan"><br><sub><b>Koleksi</b><br>Riwayat, favorit, unduhan</sub></td>
     <td align="center"><img src="docs/screenshots/settings.webp" width="190" alt="Pengaturan tema, pemutar, unduhan, dan notifikasi"><br><sub><b>Pengaturan</b><br>Atur sesukamu</sub></td>
-    <td align="center"><img src="docs/screenshots/offline.webp" width="190" alt="Beranda saat offline dengan penanda Offline di atas tab bar"><br><sub><b>Mode offline</b><br>Data terakhir tetap ada</sub></td>
+    <td align="center"><img src="docs/screenshots/manga-explore.webp" width="190" alt="Mode Manga: aksen Sakura Pink, pencarian dan filter Manga, Manhwa, Manhua, Light Novel"><br><sub><b>Mode Manga</b><br>Aksen Sakura Pink &amp; filter</sub></td>
   </tr>
 </table>
 
