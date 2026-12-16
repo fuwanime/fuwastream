@@ -1,7 +1,7 @@
 <!-- skill-routing:start -->
 ## Skill routing
 
-Invoke the matching skill yourself before starting the work. Project: mobile, Android app (Kotlin, Jetpack Compose, Gradle). Pipeline: superpowers.
+Invoke the matching skill yourself before starting the work. Project: multi-platform (Android + Compose Desktop + KMP `:core` + Rust `fuwa-core` + Fastify/Postgres `server/account-api`). Pipeline: superpowers.
 
 | Situation | Invoke |
 |---|---|
@@ -23,213 +23,135 @@ Invoke the matching skill yourself before starting the work. Project: mobile, An
 User-only commands for this pipeline: `/mattpocock-skills:handoff` (move to a new session), `/mattpocock-skills:grill-me` (stress-test an idea), `/mattpocock-skills:improve-codebase-architecture`, `/mattpocock-skills:wait-what` (explanation did not land).
 
 Rules:
-- One pipeline per feature. Its specs and plans live only in `docs/superpowers/`.
+- One pipeline per feature. Repo holds app/server code only; specs, research, and autopilot ledgers stay outside the repo unless explicitly requested.
 - Inside a superpowers plan, superpowers TDD wins over ponytail's "one small test".
 - "Review" alone means `ponytail:ponytail-review`; name another review skill to use it instead.
 - Brainstorming, specs, plans, grilling, and research reports are written in full. If caveman mode is active, ask the user to type `/caveman off` first.
 - `/caveman:caveman-init` pipes a downloaded script into node; leave it unrun.
-- Commits and PRs carry no AI co-author lines.
-
-Full guide: `/home/sakamoto/reports/Panduan pakai skill Claude.md`.
+- Commits and PRs carry no AI co-author lines or AI attribution.
 <!-- skill-routing:end -->
 
 ---
 
 # FuwaStream Agent Guide
 
-FuwaStream (`com.fuwanime.app`) is an ad-free Android anime streaming and manga reading application built with Kotlin, Jetpack Compose (Material 3), Room, and Media3 ExoPlayer.
+FuwaStream (`com.fuwanime.app`) is an ad-free anime streaming, manga, and light-novel reader spanning Android, Desktop (Windows/Linux), a shared KMP core, a Rust parsing library, and an optional cloud-sync account backend.
 
-- **Min SDK**: 24 (Android 7.0+)
-- **Compile / Target SDK**: 37
-- **Java**: 17
-- **Locales**: Indonesian (`id`), Malay (`ms`), English (`en`), Chinese Simplified (`zh`)
+- **Android**: Min SDK 24 (Android 7.0+), Compile / Target SDK 37, Kotlin, Jetpack Compose (Material 3 Expressive), Room v17, Media3 ExoPlayer.
+- **Shared Core (`:core`)**: Kotlin Multiplatform (`commonMain` + `jvmSharedMain`), Java 17 target (built on JDK 21 in CI).
+- **Desktop (`:desktop`)**: Compose Multiplatform Desktop, VLCJ / libVLC, packaged as `.msi` (Windows, bundles libVLC) and `.deb` (Linux).
+- **Native Core (`rust/`)**: `fuwa-core` Rust crate loaded via JNA (`cargo-ndk` for Android ABIs, host lib for JVM tests; skippable via `-PskipRust=true`).
+- **Account Backend (`server/account-api`)**: Node.js 22, TypeScript, Fastify 5, PostgreSQL 16, Zod, `scrypt`, HS256 JWT (`jose`).
+- **Edge & Monitoring (`server/docker`, `server/monitoring`)**: Custom Caddy (`caddy-ratelimit`, scanner aborts), Docker Compose, daily `pg_dump`, Grafana Alloy → Grafana Cloud.
+- **Nobar (`server/nobar`)**: Cloudflare Worker for synchronized watch parties.
+- **Locales**: Indonesian (`id`, default `values/`), Malay (`ms`), English (`en`), Chinese Simplified (`zh-rCN`). All 4 locales must stay key-complete (`StringsCompletenessTest`).
 
 ---
 
 ## 1. Architecture & Core Seams
 
-### Manual DI (`AppContainer`)
-The application does not use Dagger or Hilt. All dependencies live as singletons inside `AppContainer` (`app/src/main/java/com/fuwanime/FuwaApp.kt`).
-- Access in Compose: `LocalAppContainer.current` or via `(LocalContext.current.applicationContext as FuwaApp).container`.
-- Process-wide CoroutineScope: `container.appScope` (`SupervisorJob() + Dispatchers.IO`) for background tasks that outlive screens (e.g. saving watch history, refreshing widget).
-
-### Data Layer
-- **Local Persistence (`FuwaDatabase`)**: Room database with DAOs for history, favorites, downloads, daily watch stats, anime metadata links, manga library, manga chapters, and manga downloads.
-- **Preferences (`SettingsStore`)**: Jetpack DataStore Preferences for user settings (theme, video quality defaults, Wi-Fi constraints, adult content filter, backup rules).
-- **Network Stack**:
-  - `AnimeApiService` (Retrofit + Moshi): Primary anime catalogue, schedule, and streams.
-  - `KuramanimeSource` (OkHttp + regex scraping): Secondary Indonesian anime provider (`v20.kuramanime.ing`).
-  - `MangaDexApi` (Retrofit + Moshi) + `MangaDexDns`: Global manga source, uses custom DNS resolver to bypass Indonesian ISP blocking.
-  - `ShinigamiApi` (Retrofit + Moshi): Indonesian manga provider.
-  - `KomikuSource` (OkHttp + regex scraping): Indonesian manga archive provider.
-  - `WebtoonSource` (OkHttp + HTML/JSON parsing): LINE Webtoon (webtoons.com) Originals and Canvas, Indonesian catalogue. Image CDN needs a Referer header (see `AppContainer.imageHttpClient`).
-  - `AniListApi` & `AniSkipApi`: Anime franchise enrichment and intro/outro timestamp skipping.
-  - `GitHubApi`: In-app update checker against GitHub Releases.
-- **Cache-First Architecture**: `apiCacheClient` provides a 50MB disk cache with `NetworkStatus` observer and `ForceCache` interceptor for seamless offline fallback.
-
----
-
-## 2. Screens & Features (Reference: README Visuals)
-
-### Tonton (Anime Player & Detail) — `docs/readme/watch.webp`
-- **Player (`PlayerScreen`, `PlaybackHolder`, `PlaybackService`)**:
-  - Media3 ExoPlayer with OkHttp video data source.
-  - Multi-quality selection (360p–1080p, Auto) with separate defaults for Wi-Fi vs Cellular.
-  - Playback speed control (0.5×–2×), aspect ratio modes (Fit, Fill, Zoom).
-  - Fullscreen touch gestures: double-tap seek (±10s), left drag (brightness), right drag (volume).
-  - Clean buffering UX: controls hidden while buffering, only central spinner displayed.
-  - Auto skip opening via AniSkip data, plus manual `+85s` skip button.
-  - Picture-in-Picture (`PipController`) and background audio playback via foreground service.
-- **Detail & Schedule (`DetailScreen`, `ScheduleScreen`)**:
-  - Episode list with range pagination (1–50, 51–100) and continue-watching resume button.
-  - Daily broadcast schedule with airing times and notification worker (`EpisodeNotifyWorker`).
-
-### Baca (Manga Reader & Multi-Source) — `docs/readme/read.webp`, `sources.webp`
-- **Multi-Source Aggregator (`MangaRepository`)**:
-  - Merges chapters from MangaDex, Shinigami, Komiku, and WEBTOON into a single deduplicated title.
-  - Chapter provider precedence: Local / Readability > Shinigami > Komiku > MangaDex > WEBTOON.
-  - Language chips: `ID`, `EN`, `Raw`.
-  - Format filters: `Manga`, `Manhwa`, `Manhua` on browse/shelf.
-- **Reader (`MangaReaderScreen`)**:
-  - Vertical continuous webtoon scroll with chapter switcher, progress persistence, and Data Saver mode.
-  - 18+ / NSFW toggle gated behind settings.
-
-### Temukan (Discovery & Browse) — `docs/readme/find.webp`
-- **Home (`HomeScreen`)**:
-  - Featured seasonal hero banner, "Lanjutkan Nonton" row, latest releases, and Top 10 Popular.
-- **Explore (`ExploreScreen`)**:
-  - Search anime by title, studio, or genre.
-  - Type filters (`Series`, `Film`, `ONA`, `OVA`, `Live Action`) and sort orders (`Populer`, `Terbaru`, `A–Z`).
-  - Genre selector bottom sheet (`GenreSheet.kt`).
-  - Additive Kuramanime search/browse results.
-
-### Simpan (Library & Downloads) — `docs/readme/save.webp`
-- **Library (`LibraryScreen`)**:
-  - Tabs: `Riwayat` (History), `Favorit` (Favorites), `Manga` (Followed manga), `Unduhan` (Downloads).
-  - Weekly watch summary pill at top.
-- **Storage & Downloads (`DownloadRepository`, `MangaDownloads`, `MangaDownloadWorker`)**:
-  - Storage options: Internal app storage vs custom directory via Storage Access Framework (SAF / `DocumentFile`).
-  - Download dialog prompts storage destination per task or uses default.
-  - Auto-sanitized directory structure: `<Title>/<Episode|Chapter>.<ext>`.
-  - Batch downloads: entire anime series or manga chapter ranges (e.g. 1–100).
-  - Offline reader and offline video player support for downloaded content.
-- **Backup & Restore (`BackupRepository`, `BackupWorker`, `BackupCodec`)**:
-  - Export and import database records as JSON/zip with conflict resolution.
-
-### Punyamu (Stats & Customization) — `docs/readme/weekly.webp`
-- **Stats (`StatsScreen`, `WatchStats`)**:
-  - Weekly watching metrics: total hours, completed episodes, active weeks streak, top genres, and shareable visual card.
-- **Settings (`SettingsScreen`)**:
-  - Themes: System, Light, Dark, AMOLED Black, Material You dynamic colors.
-  - In-app updater via GitHub Releases (`UpdateRepository`).
-  - One-time 13+ age gate (`AgeGateScreen`) and complete user data deletion.
+### Multi-Module Layout
+- **`:core`** (`core/src/commonMain`, `core/src/jvmSharedMain`):
+  - Anime sources (`AnimeStack`, `AnimeApiService`, `OtakudesuSource`, `KuramanimeSource`, `AnimekompiSource`), `RemoteSourcesStore` (`sources.json` kill switches & validated HTTPS host overrides).
+  - `BackupTree` (`org.json`-based to preserve 64-bit Long IDs/timestamps without Double precision loss).
+  - `CoreAccountClient` (OkHttp + `org.json` HTTP client for `https://api.fuwanime.cyou` with automatic refresh-token rotation).
+  - `GitHubApi` + `isNewerRelease` for in-app update checks on both Android and Desktop.
+  - Nobar sync protocol.
+  - Note: `ThirdPartyHostsTest` scans both `app/src` and `core/src`; any new host must be documented in the host table and privacy policy.
+- **`:app` (Android)**:
+  - **Manual DI (`AppContainer`)**: No Dagger/Hilt. Singletons live in `AppContainer` (`app/src/main/java/com/fuwanime/FuwaApp.kt`), accessed via `LocalAppContainer.current`.
+  - **Local Persistence (`FuwaDatabase`)**: Room v17 (`exportSchema = true`). Every schema bump MUST commit `app/schemas/com.fuwanime.data.local.FuwaDatabase/N.json` (guarded by CI Room schema drift check) and a tested `Migration`.
+  - **Preferences (`SettingsStore`)**: Jetpack DataStore Preferences. Sensitive tokens (`fuwa_account_auth.json`, `anilist_auth.json`, `webdav_auth.json`, `applock.xml`) are excluded from Android Auto Backup and wiped by `DataWipe`.
+  - **Account & Cloud Sync (`data/account/`, `ui/account/`)**:
+    - Strictly optional (entry point in Profile card, no login wall).
+    - `AccountSyncRepository` + `AccountSyncDiff`: bidirectional push/pull with tombstone sync (`deletedAt`) for deletable entities and per-key `settingSnapshots` timestamps (stored inside `fuwa_account_auth.json`).
+    - UI supports Register (with one-time Recovery Code dialog), Login, Forgot Password (reset via Recovery Code), active device list + revoke, Change Password, Regenerate Recovery Code, and Delete Account (password-confirmed).
+  - **Manga Aggregator (`MangaRepository`)**: `MangaSource` registry merging Shinigami, Komiku, WEBTOON, KakaManga, MangaPark, and Rawkuma with Room chapter/link caches and MangaTranslate OCR/translation.
+  - **Privacy & Security**: Incognito mode (`IncognitoGate`), Biometric App Lock (`applock.xml` + `FLAG_SECURE`), F-Droid build switch (`FDROID_BUILD=true` sets `BuildConfig.UPDATER=false`).
+- **`:desktop`**:
+  - Stateless `*Content` composables + thin stateful wrappers in `App.kt` and `AppGraph.kt`.
+  - `StateStore` (`state.json` + `.bak` atomic writes) & `Library` reuse Android backup field names while preserving Android-only sections untouched.
+  - `DesktopAccountStore` (`account.json`, POSIX `0600`) + `DesktopAccountSync` synchronize favorites, watch history, desktop settings (per-key), and tombstones via `:core`'s `CoreAccountClient`, with auto-sync on startup.
+  - `VlcEngine` (VLCJ) for video playback.
+- **Account API (`server/account-api`)**:
+  - `src/app.ts` (`buildApp()` with Fastify logger redacting `req.headers.authorization`), `src/index.ts` (runs migrations, periodic expired/revoked session cleanup, graceful `SIGTERM`/`SIGINT` shutdown).
+  - `src/db/migrations/`: ordered SQL migrations (`001_initial.sql`, `002_recovery_codes.sql`) tracked in `schema_migrations`.
+  - `src/routes/auth.ts`: `/register` (returns one-time `recoveryCode`), `/login` (IP + per-identifier rate limits), `/refresh` (atomic rotation), `/logout`, `/me`, `/sessions` (GET + DELETE), `/change-password`, `/recovery-code/regenerate`, `/reset-password` (rotates code + revokes all sessions), `DELETE /account` (requires `{ password }`). Every authenticated request validates session state against `user_sessions` for immediate revocation.
+  - `src/routes/sync.ts`: `/sync/push` (LWW + `IS DISTINCT FROM` preserving `server_updated_at` on unchanged rows, append-only immunity for `counted_items`/`unlocked_borders`), `/sync/pull` (cursor pagination never splitting one `server_updated_at`).
 
 ---
 
-## 3. Engineering Conventions
+## 2. Engineering Conventions
 
 - **Language Policy**:
-  - Conversational replies: Match user's language (Indonesian or English).
-  - Code, identifiers, comments, tests, and commit messages: **English only**.
-- **Room**: bump `version` and commit the new `app/schemas/com.fuwanime.data.local.FuwaDatabase/N.json` with every migration.
-- **Compose Rules**:
-  - Use Material 3 (`androidx.compose.material3`).
-  - Mark immutable data classes with `@Immutable`.
-  - Hoist state; ViewModels expose `StateFlow<UiState>` updated via `.update { ... }`.
-  - Handle loading, empty, and error states gracefully in every screen.
-- **Strings & Localisation**:
-  - String resources live in `res/values/strings.xml`, `values-ms/`, `values-en/`, and `values-zh/`.
-  - Always use `%d` for plural integers with explicit locale support; never hardcode UI text.
-- **Scraping & Remote Parsers**:
-  - Remote HTML changes break scraping easily. Always provide safe fallbacks (`runCatching`, regex alternatives, or empty collections) rather than throwing uncaught runtime exceptions.
+  - Code, identifiers, comments, tests, commit messages, and PR titles: **English only** (conventional commits with module scope, e.g. `feat(account): ...`, `fix(desktop): ...`).
+  - No AI co-author lines or AI attribution anywhere in commits, PRs, issues, or comments.
+- **Room & Backups**:
+  - Bump `FuwaDatabase` version + export schema JSON + add migration test for any schema change.
+  - Never include auth tokens, app-lock state, or incognito flags in backups.
+- **Compose & Strings**:
+  - Use Material 3 (`androidx.compose.material3`), `@Immutable` on state models, hoist state, handle loading/empty/error states.
+  - Never hardcode UI text; update all 4 locales (`values/`, `values-en/`, `values-ms/`, `values-zh-rCN/`) so `StringsCompletenessTest` passes.
+- **Scrapers**:
+  - Always guard HTML/regex parsing with `runCatching` and safe fallbacks; never crash on upstream site changes.
+- **VPS & Secrets**:
+  - Never commit `.env` files, tokens, passwords, or raw VPS IPs to the repository.
+  - Never touch `fuwastream-web` (port 3000) when working on the shared VPS.
+  - When updating `Caddyfile` on VPS, validate with `fuwa-caddy:edge`, write in-place (`cat new > Caddyfile` to preserve bind-mount inode), then `caddy reload`.
 
 ---
 
-## 4. Verification & Testing
+## 3. Verification & Testing
 
-Always verify before declaring work complete.
+Always verify via CI or local builds before claiming done. Explicitly disclose when on-device Android or real Desktop runtime/playback has not been verified.
 
 ```bash
-# Run unit tests (JUnit4 + Robolectric)
-./gradlew testDebugUnitTest
+# Core + Android unit tests (JUnit4 + Robolectric)
+gradle :core:desktopTest :app:testDebugUnitTest -PskipRust=true
 
-# Run specific test class
-./gradlew testDebugUnitTest --tests "com.fuwanime.MangaRepositoryTest"
+# Desktop JVM + screenshot tests (Linux requires libvlc5 vlc-plugin-base)
+FUWA_VLC=1 gradle :desktop:test -PskipRust=true
 
-# Check Android Lint (fails on fatal API regressions)
-./gradlew lintDebug
+# Rust core tests
+cd rust && cargo test --workspace
 
-# Assemble debug APK
-./gradlew assembleDebug
-
-# Run smoke test on active Android emulator (requires ADB)
-bash .github/scripts/smoke.sh app/build/outputs/apk/debug/app-debug.apk
+# Account API build, unit tests, and Postgres integration suite
+cd server/account-api
+npm ci
+npm run build
+DATABASE_URL="postgresql://..." JWT_SECRET="at-least-32-chars..." npm test
 ```
 
 ---
 
-## 5. Versioning & Release System (SemVer)
+## 4. CI/CD, Versioning & Release System (SemVer)
 
-FuwaStream strictly adheres to Semantic Versioning (`vMAJOR.MINOR.PATCH`).
+FuwaStream follows Semantic Versioning (`vMAJOR.MINOR.PATCH`).
 
-### SemVer Rules
+### Workflows
+- **`.github/workflows/build.yml`** (push to `main` / PR / `workflow_dispatch`):
+  - `build`: Rust tests + host lib + Android unit tests + release APK + F-Droid switch check + Room schema drift guard + signing cert pin.
+  - `desktop`: `:desktop:test` with `libvlc5` + screenshot artifact upload.
+  - `server`: `postgres:16-alpine` service container running `npm ci && npm run build && npm test` (unit + full Postgres integration suite).
+- **`.github/workflows/release.yml`** + **`.github/workflows/desktop-package.yml`**:
+  - Decoupled from regular CI. Triggered via `workflow_dispatch` (recommended, supports `bump_type`, `custom_version`, `notes`, `prerelease`, `dry_run`) or annotated `v*` tag push.
+  - Job `release`: builds & verifies signed universal `FuwaStream-X.Y.Z.apk`, uploads R8 `mapping.txt`, creates tag, publishes GitHub Release with `make_latest: true` and the supplied `notes`.
+  - Job `desktop` (`needs: release`): builds & attaches `FuwaStream-Desktop-X.Y.Z.msi` (Windows) and `fuwastream-desktop_X.Y.Z_amd64.deb` (Linux). Runs after Android release so a desktop packaging error never blocks the APK.
+- **`.github/workflows/deploy-server.yml`** (`workflow_dispatch`):
+  - Builds & pushes `ghcr.io/<owner>/fuwastream-account-api:sha-<sha>` + `:latest` on GitHub Actions runner, then deploys over SSH (`docker compose pull && up -d`, `/health` wait loop, optional `deploy_caddy` validate & reload, `docker image prune -f`). Requires `production` environment secrets (`VPS_HOST`, `VPS_SSH_KEY`).
+- **`.github/workflows/source-health.yml`**: Scheduled live probe of anime/manga sources.
 
-| Bump Type | Version Step | Update Category | When to Use in FuwaStream |
-| :--- | :--- | :--- | :--- |
-| **`major`** | `+1.0.0` (e.g. `2.1.0` ➔ `3.0.0`) | **Update Besar** | Breaking changes, massive UI/UX redesign, complete architecture overhaul, or Room database schema rebuild without forward compatibility. |
-| **`minor`** | `+0.1.0` (e.g. `2.1.0` ➔ `2.2.0`) | **Update Feature** | Adding new providers (e.g. Kuramanime, Komiku), new user features (e.g. Manga Reader, Watch Stats, PiP), or new screens without breaking existing data. |
-| **`patch`** | `+0.0.1` (e.g. `2.1.0` ➔ `2.1.1`) | **Bug Fix** | Repairing broken scrapers/regex, fixing player seeking glitches, resolving crashes/ANRs, minor UI tweaks, or updating translation strings. |
-
-### Release Decision Matrix (Auto-Selection Guide)
-
-When preparing an update or asked to publish a release, select the bump type using this decision tree:
-
-```
-[What kind of changes are being released?]
-  │
-  ├── Has breaking changes, major schema rewrite, or total app redesign?
-  │     └── ➔ Select MAJOR (+1.0.0, e.g. v3.0.0)
-  │
-  ├── Adds a new feature, new anime/manga source, or new navigation screen?
-  │     └── ➔ Select MINOR (+0.1.0, e.g. v2.2.0)
-  │
-  └── Fixes bugs, repairs scrapers, resolves crashes, or updates translations?
-        └── ➔ Select PATCH (+0.0.1, e.g. v2.1.1)
-```
-
-### Triggering Releases
-
-Release publishing is strictly decoupled from regular CI:
-- Push / PR to `main`: Runs tests and generates build verification artifacts (`build.yml`). **Never** publishes to GitHub Releases.
-- Publishing Releases: Handled exclusively by `.github/workflows/release.yml`.
-
-#### Option A: Via GitHub CLI / Actions Dispatch (Recommended)
-Agents and maintainers can trigger the workflow directly without creating manual git tags:
+### Triggering a Release
+Before releasing, bump `versionName`/`versionCode` in `app/build.gradle.kts` and `docs/fdroid/com.fuwanime.app.yml` (checked by `VersionConsistencyTest`), merge to `main`, then dispatch:
 
 ```bash
-# 1. Bug Fix (+0.0.1: e.g. 2.1.0 -> 2.1.1)
-gh workflow run release.yml -R fuwanime/fuwastream -f bump_type=patch
-
-# 2. New Feature (+0.1.0: e.g. 2.1.0 -> 2.2.0)
-gh workflow run release.yml -R fuwanime/fuwastream -f bump_type=minor
-
-# 3. Major Update (+1.0.0: e.g. 2.1.0 -> 3.0.0)
-gh workflow run release.yml -R fuwanime/fuwastream -f bump_type=major
-
-# 4. Custom Specific Version
-gh workflow run release.yml -R fuwanime/fuwastream -f bump_type=custom -f custom_version=3.0.0
-```
-
-#### Option B: Via Git Tag Push
-Pushing an annotated SemVer tag (`v*.*.*`) automatically triggers `release.yml`:
-
-```bash
-# Create and push annotated tag
-git tag -a v3.0.0 -m "FuwaStream 3.0.0: <Release Summary>"
-git push upstream v3.0.0
+gh workflow run release.yml -R fuwanime/fuwastream \
+  -f bump_type=custom \
+  -f custom_version=4.1.0 \
+  -f notes="$(cat ~/Downloads/fuwastream-specs/release-4.1.0.md)"
 ```
 
 ### In-App Update Invariants
-- In-app update checker (`app/src/main/java/com/fuwanime/data/UpdateRepository.kt`) compares versions numerically using `isNewerRelease()`.
-- Valid SemVer tags (`vX.Y.Z`) are always recognized as newer than legacy `build-N` releases.
-- Release titles must follow `FuwaStream X.Y.Z` with tag `vX.Y.Z` and attached artifact `FuwaStream-X.Y.Z.apk` (one universal APK; the app is distributed only as an APK, not on app stores).
+- `GitHubApi.latest()` reads `releases/latest`; `isNewerRelease()` compares SemVer numerically.
+- `selectApk()` filters strictly `.apk` assets (ignoring `.msi`/`.deb`) and verifies the release signing certificate SHA-256.
+- Always pass concise release notes via `-f notes=...` at publish time so the in-app update sheet displays them cleanly without caching auto-generated changelogs.
