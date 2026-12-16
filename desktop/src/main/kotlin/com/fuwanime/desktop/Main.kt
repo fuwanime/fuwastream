@@ -1,5 +1,7 @@
 package com.fuwanime.desktop
 
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
@@ -11,6 +13,7 @@ import com.fuwanime.data.core.CoreConfigHolder
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.desktop.store.appDataDir
 import java.awt.Dimension
+import javax.imageio.ImageIO
 
 fun main() {
     val version = AppVersion.load()
@@ -23,9 +26,12 @@ fun main() {
         updaterEnabled = true,
     )
     val graph = AppGraph(appDataDir())
+    val windowIcon = runCatching {
+        AppGraph::class.java.getResourceAsStream("/fuwastream-icon.png")?.use { BitmapPainter(ImageIO.read(it).toComposeImageBitmap()) }
+    }.getOrNull()
     application {
         val windowState = rememberWindowState(size = DpSize(1280.dp, 800.dp))
-        Window(onCloseRequest = ::exitApplication, title = "FuwaStream", state = windowState) {
+        Window(onCloseRequest = ::exitApplication, title = "FuwaStream", icon = windowIcon, state = windowState) {
             window.minimumSize = Dimension(1024, 640)
             App(
                 graph,
