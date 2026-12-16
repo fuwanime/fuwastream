@@ -40,13 +40,13 @@
 </p>
 
 > [!TIP]
-> **Baru di seri 4.x:** Akun FuwaStream (opsional) dengan sinkronisasi cloud antar HP dan Desktop (Windows `.msi` &amp; Linux `.deb`), lengkap dengan sinkronisasi hapus item (tombstone), pengaturan per-opsi, dan kode pemulihan kata sandi. Tidak mau bikin akun? Aplikasi tetap berjalan penuh tanpa login.
+> **Baru di v4.2.0:** Rombak total UI/UX Android bertema **Obsidian** dengan aksen Lavender (Anime) &amp; Sakura Pink (Manga), Hero sinematik tanpa crop poster, tombol ganti mode aktif di tengah bawah, ikon Akun langsung di sebelah PFP maskot, **Custom PFP &amp; Custom Border dari gambar**, Explore 2 baris yang ringkas, Detail langsung ke tab Episode/Chapter, plus login akun FuwaStream tanpa wajib email. Tidak mau bikin akun? Aplikasi tetap berjalan penuh tanpa login.
 
 ## Tonton
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/screenshots/home.webp" width="190" alt="Beranda: banner anime musim ini dengan poster tajam di atas latar blur"><br><sub><b>Beranda</b><br>Sorotan musim ini</sub></td>
+    <td align="center" width="25%"><img src="docs/screenshots/home.webp" width="190" alt="Beranda v4.2: tema Obsidian, tombol ganti mode aktif di tengah bawah, top bar dengan akun dan maskot"><br><sub><b>Beranda (v4.2)</b><br>Tema Obsidian &amp; hero baru</sub></td>
     <td align="center" width="25%"><img src="docs/screenshots/explore.webp" width="190" alt="Jelajah: kolom pencarian, chip tipe dan genre, grid poster"><br><sub><b>Jelajah</b><br>Cari, filter, urutkan</sub></td>
     <td align="center" width="25%"><img src="docs/screenshots/schedule.webp" width="190" alt="Jadwal tayang per hari dengan jam rilis"><br><sub><b>Jadwal</b><br>Rilis per hari</sub></td>
     <td align="center" width="25%"><img src="docs/screenshots/detail.webp" width="190" alt="Detail anime: poster, statistik, tombol tonton, genre, sinopsis"><br><sub><b>Detail</b><br>Episode &amp; info lengkap</sub></td>
@@ -66,10 +66,10 @@
     <td width="50%" valign="top">
       <h3>Temukan</h3>
       <ul>
-        <li><b>Beranda &amp; saklar Anime | Manga</b> — sorotan musim ini, Lanjutkan Nonton, episode terbaru, Top 10, dan katalog Manga terpisah dengan aksen warna khusus.</li>
-        <li><b>Multi-sumber anime</b> — urutan sumber bisa diatur sendiri (Otakudesu, Kuramanime, Animekompi, Animein) lengkap dengan fallback otomatis dan upgrade 1080p.</li>
-        <li><b>Jadwal tayang</b> — jadwal anime per hari &amp; perkiraan rilis manga dari koleksi, plus pin pengingat tayang.</li>
-        <li><b>Manga &amp; Novel</b> — katalog Inggris (MangaPark, KakaManga), Indonesia (<a href="https://shinigami.asia">Shinigami</a>, <a href="https://komiku.org">Komiku</a>, WEBTOON), raw Jepang (<a href="https://rawkuma.net">Rawkuma</a>), serta progres baca light novel.</li>
+        <li><b>Beranda Obsidian &amp; saklar Anime | Manga</b> — hero latar blur tanpa crop poster, Lanjutkan Nonton/Baca, episode terbaru, grid Populer, dan tombol ganti mode aktif di tengah bawah.</li>
+        <li><b>Explore 2 baris &amp; Filter Sheet</b> — kolom pencarian dengan tombol Acak (Random), strip filter <code>FuwaChip</code> sesuai mode, dan sheet genre dengan pencarian &amp; tampilan top-8 progresif.</li>
+        <li><b>Detail langsung ke Episode/Chapter</b> — ambient backdrop seragam, strip genre maksimal 5 chip, tab Episode/Chapter di posisi default, serta daftar chapter Manga 1 kolom penuh dengan tombol unduh langsung.</li>
+        <li><b>Multi-sumber anime, manga &amp; novel</b> — urutan sumber anime bisa diatur (Otakudesu, Kuramanime, Animekompi, Animein); katalog Manga Inggris, Indonesia (<a href="https://shinigami.asia">Shinigami</a>, <a href="https://komiku.org">Komiku</a>, WEBTOON), RAW (<a href="https://rawkuma.net">Rawkuma</a>), serta Light Novel.</li>
       </ul>
     </td>
     <td width="50%" valign="top">
@@ -94,8 +94,9 @@
     <td width="50%" valign="top">
       <h3>Personal &amp; Privasi</h3>
       <ul>
-        <li><b>Tema &amp; Tampilan</b> — sistem, terang, gelap, hitam AMOLED, Material You, dan opsi kurangi transparansi/gerak.</li>
-        <li><b>Mode Incognito &amp; Kunci Aplikasi</b> — biometrik/PIN dengan <code>FLAG_SECURE</code> saat terkunci.</li>
+        <li><b>Profil, Custom PFP &amp; Custom Border</b> — ganti foto profil kanan atas dari galeri dan pasang gambar bingkai (border) kustom sendiri, lengkap dengan sistem XP, level, dan misi.</li>
+        <li><b>Tema &amp; Tampilan</b> — Obsidian dark, sistem, terang, hitam AMOLED (termasuk di halaman Detail), Material You, dan opsi kurangi transparansi/gerak.</li>
+        <li><b>Mode Incognito, Kunci Aplikasi &amp; Penyimpanan</b> — biometrik/PIN dengan <code>FLAG_SECURE</code>, serta halaman Penyimpanan di Pengaturan untuk cek &amp; bersihkan unduhan/cache.</li>
         <li><b>4 Bahasa &amp; Update in-app</b> — Indonesia, Melayu, Inggris, Mandarin (Sederhana), serta pembaruan satu ketukan dari GitHub Releases.</li>
       </ul>
     </td>
@@ -104,7 +105,7 @@
 
 ## Akun &amp; Sinkronisasi Cloud
 
-- **Sepenuhnya opsional**: aplikasi tidak memaksa login. Pintu masuk ada di kartu **Akun FuwaStream** pada tab **Profil** (Android) dan **Pengaturan** (Desktop).
+- **Sepenuhnya opsional &amp; tanpa wajib email**: aplikasi tidak memaksa login. Pintu masuk cepat ada langsung di ikon **Akun/Cloud** di sebelah PFP maskot pada top bar Android, halaman **Profil**, dan **Pengaturan** Desktop. Email bersifat opsional saat mendaftar.
 - **Sinkronisasi penuh**: riwayat tonton, favorit, progres manga &amp; novel, daftar koleksi, bookmark, XP/quest/border, serta pengaturan per-opsi. Penghapusan item di satu perangkat ikut tersinkronisasi (tombstone) agar item yang sudah dihapus tidak kembali.
 - **Keamanan &amp; kendali akun**: akses hanya lewat HTTPS (`https://api.fuwanime.cyou`), token disimpan di luar cadangan Google Auto Backup, cek sesi di tiap request (logout/putuskan perangkat/hapus akun langsung memutus akses), **Kode Pemulihan** sekali tampil untuk reset kata sandi tanpa butuh email verifikasi, ubah kata sandi, dan hapus akun permanen dengan konfirmasi kata sandi.
 
@@ -121,7 +122,7 @@ FuwaStream Desktop dibangun dengan Compose Multiplatform + libVLC (VLCJ) dan ber
   <tr>
     <td valign="top">
       <p><b>Satu judul, hingga enam sumber.</b> FuwaStream menggabungkan chapter dari Shinigami, Komiku, WEBTOON, KakaManga, MangaPark, dan Rawkuma menjadi satu daftar terurut dengan chip bahasa (ID, EN, RAW).</p>
-      <p><b>Reader nyaman.</b> Gulir vertikal maupun spread dua halaman (landscape/tablet), zona ketuk &amp; tombol volume, filter warna, pengatur kecerahan, mode hemat data, serta terjemahan chapter otomatis via MangaTranslate.</p>
+      <p><b>Reader nyaman.</b> HUD dark obsidian seragam dengan slider adaptif &amp; penghitung halaman, gulir vertikal maupun spread dua halaman (landscape/tablet), zona ketuk &amp; tombol volume, filter warna, pengatur kecerahan, mode hemat data, serta terjemahan chapter otomatis via MangaTranslate. Light Novel juga bisa dibaca dengan perpindahan chapter in-place dan ukuran font tersimpan.</p>
       <p><b>Jadwal &amp; pembaruan manga.</b> Pekerja latar mengecek chapter baru secara berkala dan menampilkan perkiraan jadwal rilis per hari.</p>
     </td>
     <td width="36%" valign="top"><img src="docs/readme/read.webp" width="100%" alt="Detail manga: sampul, judul, pengarang, tombol mulai baca, sinopsis, genre, dan daftar chapter"></td>
