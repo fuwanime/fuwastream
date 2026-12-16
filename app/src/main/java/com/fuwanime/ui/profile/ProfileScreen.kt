@@ -2,8 +2,12 @@ package com.fuwanime.ui.profile
 import com.fuwanime.ui.components.readableWidth
 import com.fuwanime.ui.components.FuwaLinearProgress
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,17 +15,22 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -115,8 +124,29 @@ fun ProfileRoute(onBack: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val res = LocalContext.current.resources
+    val context = LocalContext.current
+    val settingsStore = remember(context) { (context.applicationContext as com.fuwanime.FuwaApp).container.settingsStore }
+    val res = context.resources
     val say: (String) -> Unit = { msg -> scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
+    val pickAvatar = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val path = copyPickedProfileImage(context, uri, "avatar")
+                if (path != null) settingsStore.setCustomAvatarPath(path)
+            }
+        }
+    }
+    val pickBorder = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val path = copyPickedProfileImage(context, uri, "border")
+                if (path != null) {
+                    settingsStore.setCustomBorderPath(path)
+                    vm.equip(ProfileRepository.CUSTOM_BORDER_ID) {}
+                }
+            }
+        }
+    }
     // Level-ups from a claim and from watching share this one message.
     LaunchedEffect(vm) { vm.levelUps.collect { say(res.getString(R.string.profile_level_up, it)) } }
 
@@ -137,7 +167,20 @@ fun ProfileRoute(onBack: () -> Unit) {
             contentPadding = PaddingValues(top = padding.calculateTopPadding() + 8.dp, bottom = 32.dp, start = 16.dp, end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item { Header(p, displayName, onEdit = { editing = true }) }
+            item {
+                Header(
+                    p = p,
+                    displayName = displayName,
+                    onEdit = { editing = true },
+                    onPickAvatar = { pickAvatar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onResetAvatar = {
+                        scope.launch {
+                            deleteProfileImage(p.customAvatarPath)
+                            settingsStore.setCustomAvatarPath(null)
+                        }
+                    },
+                )
+            }
             item { AccountManageCard() }
             item { Text(stringResource(R.string.profile_quests_header), style = MaterialTheme.typography.titleMedium) }
             quests(p.quests) { q ->
@@ -150,6 +193,7 @@ fun ProfileRoute(onBack: () -> Unit) {
             }
             item { Text(stringResource(R.string.profile_borders_header), style = MaterialTheme.typography.titleMedium) }
             item {
+                val isCustomEquipped = p.equippedBorder == ProfileRepository.CUSTOM_BORDER_ID && !p.customBorderPath.isNullOrBlank()
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(
                     Modifier.fillMaxWidth(),
@@ -161,6 +205,41 @@ fun ProfileRoute(onBack: () -> Unit) {
                         onClick = { vm.equip(null) {} },
                         label = { Text(stringResource(R.string.profile_border_none)) },
                     )
+                    if (!p.customBorderPath.isNullOrBlank()) {
+                        FilterChip(
+                            selected = isCustomEquipped,
+                            onClick = { vm.equip(ProfileRepository.CUSTOM_BORDER_ID) {} },
+                            label = { Text(stringResource(R.string.profile_border_custom)) },
+                            leadingIcon = {
+                                AvatarWithBorder(
+                                    border = null,
+                                    size = 24.dp,
+                                    reduceMotion = true,
+                                    avatarPath = p.customAvatarPath,
+                                    customBorderPath = p.customBorderPath,
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    stringResource(R.string.profile_border_clear_custom),
+                                    Modifier.size(16.dp).clickable {
+                                        scope.launch {
+                                            if (isCustomEquipped) vm.equip(null) {}
+                                            deleteProfileImage(p.customBorderPath)
+                                            settingsStore.setCustomBorderPath(null)
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                    }
+                    FilterChip(
+                        selected = false,
+                        onClick = { pickBorder.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        label = { Text(stringResource(R.string.profile_border_pick_image)) },
+                        leadingIcon = { Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(16.dp)) },
+                    )
                     ProfileRules.borders.forEach { b ->
                         val unlocked = b.id in p.unlockedBorders
                         FilterChip(
@@ -171,7 +250,7 @@ fun ProfileRoute(onBack: () -> Unit) {
                             enabled = unlocked,
                             label = { Text(stringResource(borderRes(b.id))) },
                             leadingIcon = {
-                                if (unlocked) AvatarWithBorder(b, 24.dp, reduceMotion = true)
+                                if (unlocked) AvatarWithBorder(b, 24.dp, reduceMotion = true, avatarPath = p.customAvatarPath)
                                 else Icon(Icons.Rounded.Lock, stringResource(R.string.profile_border_locked), Modifier.size(14.dp))
                             },
                         )
@@ -188,10 +267,36 @@ private fun LazyListScope.quests(list: List<QuestUi>, onClaim: (QuestUi) -> Unit
 }
 
 @Composable
-private fun Header(p: ProfileUi, displayName: String, onEdit: () -> Unit) {
+private fun Header(
+    p: ProfileUi,
+    displayName: String,
+    onEdit: () -> Unit,
+    onPickAvatar: () -> Unit,
+    onResetAvatar: () -> Unit,
+) {
     val levelColor = Color(ProfileRules.levels[p.level - 1].color)
+    val isCustomBorder = p.equippedBorder == ProfileRepository.CUSTOM_BORDER_ID && !p.customBorderPath.isNullOrBlank()
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AvatarWithBorder(p.equippedBorder?.let { ProfileRules.border(it) }, 112.dp, LocalReduceMotion.current)
+        AvatarWithBorder(
+            border = if (isCustomBorder) null else p.equippedBorder?.let { ProfileRules.border(it) },
+            size = 112.dp,
+            reduceMotion = LocalReduceMotion.current,
+            avatarPath = p.customAvatarPath,
+            customBorderPath = if (isCustomBorder) p.customBorderPath else null,
+            modifier = Modifier.clip(CircleShape).clickable(onClick = onPickAvatar),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onPickAvatar) {
+                Icon(Icons.Rounded.PhotoCamera, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.profile_avatar_change))
+            }
+            if (!p.customAvatarPath.isNullOrBlank()) {
+                TextButton(onClick = onResetAvatar) {
+                    Text(stringResource(R.string.profile_avatar_reset))
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(displayName, style = MaterialTheme.typography.headlineSmall)
             IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, stringResource(R.string.profile_edit_name)) }

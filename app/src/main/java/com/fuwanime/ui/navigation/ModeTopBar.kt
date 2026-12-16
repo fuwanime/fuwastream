@@ -95,8 +95,15 @@ fun ModeTopBar(
 /** Local profile avatar with its border, top right; opens the profile sheet. */
 @Composable
 private fun TopBarAvatar(profile: ProfileUi, reduceMotion: Boolean, onClick: () -> Unit) {
-    val border = profile.equippedBorder?.let { ProfileRules.border(it) }
-    val borderName = stringResource(border?.let { borderRes(it.id) } ?: R.string.profile_border_none)
+    val isCustomBorder = profile.equippedBorder == com.fuwanime.data.ProfileRepository.CUSTOM_BORDER_ID && !profile.customBorderPath.isNullOrBlank()
+    val border = if (isCustomBorder) null else profile.equippedBorder?.let { ProfileRules.border(it) }
+    val borderName = stringResource(
+        when {
+            isCustomBorder -> R.string.profile_border_custom
+            border != null -> borderRes(border.id)
+            else -> R.string.profile_border_none
+        },
+    )
     val desc = stringResource(R.string.profile_avatar_cd, profile.level, borderName)
     Box(
         Modifier
@@ -106,7 +113,15 @@ private fun TopBarAvatar(profile: ProfileUi, reduceMotion: Boolean, onClick: () 
             .clickable(role = Role.Button, onClickLabel = desc, onClick = onClick)
             .clearAndSetSemantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
-    ) { AvatarWithBorder(border, 38.dp, reduceMotion) }
+    ) {
+        AvatarWithBorder(
+            border = border,
+            size = 38.dp,
+            reduceMotion = reduceMotion,
+            avatarPath = profile.customAvatarPath,
+            customBorderPath = if (isCustomBorder) profile.customBorderPath else null,
+        )
+    }
 }
 
 /** Mode currently active; the centre button always reflects the active mode so it never contradicts the screen. */

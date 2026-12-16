@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 
 @Immutable
 data class QuestUi(val def: QuestDef, val progress: Int, val claimed: Boolean) {
@@ -27,13 +28,20 @@ data class ProfileUi(
     val quests: List<QuestUi>,
     val unlockedBorders: Set<String>,
     val equippedBorder: String?,
+    val customAvatarPath: String? = null,
+    val customBorderPath: String? = null,
 )
 
 /** Outcome of a successful claim. */
 data class Claimed(val xp: Long, val borderId: String)
 
 /** Local profile, XP, quests and borders. Everything is on-device; there is no account. */
-class ProfileRepository(private val db: FuwaDatabase, private val incognito: IncognitoGate = NeverIncognito) {
+class ProfileRepository(
+    private val db: FuwaDatabase,
+    private val incognito: IncognitoGate = NeverIncognito,
+    private val customAvatarPath: Flow<String?> = flowOf(null),
+    private val customBorderPath: Flow<String?> = flowOf(null),
+) {
     private val dao = db.profileDao()
 
     private val _levelUps = MutableSharedFlow<Int>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -41,9 +49,18 @@ class ProfileRepository(private val db: FuwaDatabase, private val incognito: Inc
     /** Emits the new level whenever XP from any source crosses a level boundary. */
     val levelUps: SharedFlow<Int> = _levelUps
 
-    fun observe(): Flow<ProfileUi> = combine(dao.observeProfile(), dao.observeQuests(), dao.observeBorders()) { p, rows, borders ->
+    fun observe(): Flow<ProfileUi> = combine(
+        dao.observeProfile(),
+        dao.observeQuests(),
+        dao.observeBorders(),
+        customAvatarPath,
+        customBorderPath,
+    ) { p, rows, borders, avatarPath, borderPath ->
         val xp = p?.xp ?: 0L
         val level = ProfileRules.levelFor(xp)
+        val equipped = p?.equippedBorder?.takeIf {
+            it in borders || (it == CUSTOM_BORDER_ID && !borderPath.isNullOrBlank())
+        }
         ProfileUi(
             name = p?.name.orEmpty(),
             xp = xp,
@@ -55,7 +72,9 @@ class ProfileRepository(private val db: FuwaDatabase, private val incognito: Inc
                 QuestUi(d, row?.progress ?: 0, (row?.claimed ?: 0) == 1)
             },
             unlockedBorders = borders.toSet(),
-            equippedBorder = p?.equippedBorder?.takeIf { it in borders },
+            equippedBorder = equipped,
+            customAvatarPath = avatarPath,
+            customBorderPath = borderPath,
         )
     }
 
@@ -64,10 +83,10 @@ class ProfileRepository(private val db: FuwaDatabase, private val incognito: Inc
         dao.setName(name.trim().take(MAX_NAME))
     }
 
-    /** Equips an unlocked border, or removes the border when [id] is null. False when the border is still locked. */
+    /** Equips an unlocked border (or [CUSTOM_BORDER_ID]), or removes the border when [id] is null. False when still locked. */
     suspend fun setEquippedBorder(id: String?): Boolean = db.withTransaction {
         dao.ensureProfile()
-        if (id != null && dao.hasBorder(id) == 0) return@withTransaction false
+        if (id != null && id != CUSTOM_BORDER_ID && dao.hasBorder(id) == 0) return@withTransaction false
         dao.setEquippedBorder(id)
         true
     }
@@ -138,5 +157,6 @@ class ProfileRepository(private val db: FuwaDatabase, private val incognito: Inc
 
     companion object {
         const val MAX_NAME = 24
+        const val CUSTOM_BORDER_ID = "custom"
     }
 }

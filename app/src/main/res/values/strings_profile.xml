@@ -39,4 +39,9 @@
     <string name="profile_title_10">Dewa</string>
     <string name="profile_avatar_cd">Profil, level %1$d, %2$s</string>
     <string name="profile_open_full">Lihat profil lengkap</string>
+    <string name="profile_avatar_change">Ganti foto</string>
+    <string name="profile_avatar_reset">Reset foto</string>
+    <string name="profile_border_custom">Kustom</string>
+    <string name="profile_border_pick_image">Tambah dari gambar</string>
+    <string name="profile_border_clear_custom">Hapus border kustom</string>
 </resources>
