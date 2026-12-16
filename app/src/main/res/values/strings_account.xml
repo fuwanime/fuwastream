@@ -24,5 +24,22 @@
     <string name="account_err_password_short">Kata sandi minimal 8 karakter.</string>
     <string name="account_benefit_sync">Riwayat &amp; Favorit tersimpan di cloud</string>
     <string name="account_benefit_xp">XP, Quest &amp; Border tidak hilang saat ganti HP</string>
+    <string name="account_forgot_password">Lupa kata sandi?</string>
+    <string name="account_reset_title">Reset Kata Sandi</string>
+    <string name="account_field_recovery_code">Kode Pemulihan</string>
+    <string name="account_field_current_password">Kata Sandi Saat Ini</string>
+    <string name="account_field_new_password">Kata Sandi Baru</string>
+    <string name="account_action_reset_password">Reset Kata Sandi</string>
+    <string name="account_recovery_title">Simpan Kode Pemulihan</string>
+    <string name="account_recovery_body">Kode ini hanya ditampilkan sekali. Simpan di tempat aman untuk mereset kata sandi jika lupa.</string>
+    <string name="account_recovery_copy">Salin Kode</string>
+    <string name="account_recovery_copied">Kode pemulihan disalin</string>
+    <string name="account_recovery_saved">Saya sudah simpan</string>
+    <string name="account_action_change_password">Ubah Kata Sandi</string>
+    <string name="account_action_regen_recovery">Kode Pemulihan</string>
+    <string name="account_action_delete">Hapus Akun</string>
+    <string name="account_delete_warning">Akun dan seluruh data cloud akan dihapus permanen. Data lokal di HP tetap aman.</string>
+    <string name="account_password_changed">Kata sandi diperbarui. Perangkat lain telah dikeluarkan.</string>
+    <string name="account_password_reset_done">Kata sandi berhasil direset. Simpan kode pemulihan barumu lalu masuk kembali.</string>
 </resources>
 

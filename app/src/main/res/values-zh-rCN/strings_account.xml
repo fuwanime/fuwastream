@@ -24,5 +24,22 @@
     <string name="account_err_password_short">密码至少需要 8 个字符。</string>
     <string name="account_benefit_sync">观看历史与收藏云端备份</string>
     <string name="account_benefit_xp">更换手机不丢失经验值、任务与头像框</string>
+    <string name="account_forgot_password">忘记密码？</string>
+    <string name="account_reset_title">重置密码</string>
+    <string name="account_field_recovery_code">恢复码</string>
+    <string name="account_field_current_password">当前密码</string>
+    <string name="account_field_new_password">新密码</string>
+    <string name="account_action_reset_password">重置密码</string>
+    <string name="account_recovery_title">保存恢复码</string>
+    <string name="account_recovery_body">此恢复码仅显示一次，请妥善保存以便忘记密码时找回账号。</string>
+    <string name="account_recovery_copy">复制恢复码</string>
+    <string name="account_recovery_copied">已复制恢复码</string>
+    <string name="account_recovery_saved">我已保存</string>
+    <string name="account_action_change_password">修改密码</string>
+    <string name="account_action_regen_recovery">恢复码</string>
+    <string name="account_action_delete">删除账号</string>
+    <string name="account_delete_warning">账号和所有云端同步数据将被永久删除，本机数据不受影响。</string>
+    <string name="account_password_changed">密码已更新，其他设备已退出登录。</string>
+    <string name="account_password_reset_done">密码已重置，请保存新的恢复码后重新登录。</string>
 </resources>
 

@@ -52,6 +52,36 @@ data class AuthResponse(
     val user: AccountUser,
     val accessToken: String,
     val refreshToken: String,
+    val recoveryCode: String? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class ChangePasswordRequest(
+    val currentPassword: String,
+    val newPassword: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class PasswordConfirmRequest(
+    val password: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class RecoveryCodeResponse(
+    val recoveryCode: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class ResetPasswordRequest(
+    val identifier: String,
+    val recoveryCode: String,
+    val newPassword: String,
+)
+
+@JsonClass(generateAdapter = true)
+data class ResetPasswordResponse(
+    val ok: Boolean,
+    val recoveryCode: String,
 )
 
 @JsonClass(generateAdapter = true)

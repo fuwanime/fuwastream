@@ -35,6 +35,11 @@ class AccountApiClient(
     private val pushReqAdapter = moshi.adapter(SyncPushRequest::class.java)
     private val pushRespAdapter = moshi.adapter(SyncPushResponse::class.java)
     private val pullRespAdapter = moshi.adapter(SyncPullResponse::class.java)
+    private val changePwAdapter = moshi.adapter(ChangePasswordRequest::class.java)
+    private val pwConfirmAdapter = moshi.adapter(PasswordConfirmRequest::class.java)
+    private val recoveryRespAdapter = moshi.adapter(RecoveryCodeResponse::class.java)
+    private val resetReqAdapter = moshi.adapter(ResetPasswordRequest::class.java)
+    private val resetRespAdapter = moshi.adapter(ResetPasswordResponse::class.java)
     private val errAdapter = moshi.adapter(ApiErrorResponse::class.java)
 
     private val rawClient: OkHttpClient = baseHttpClient.newBuilder().build()
@@ -125,6 +130,75 @@ class AccountApiClient(
             authedClient.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) AccountResult.Ok(Unit)
                 else AccountResult.Error(resp.code, parseError(resp))
+            }
+        }.getOrElse { AccountResult.Error(0, it.message ?: "Network error") }
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): AccountResult<Unit> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val body = changePwAdapter.toJson(ChangePasswordRequest(currentPassword, newPassword)).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/auth/change-password")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .post(body)
+            .build()
+        runCatching {
+            authedClient.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) AccountResult.Ok(Unit)
+                else AccountResult.Error(resp.code, parseError(resp))
+            }
+        }.getOrElse { AccountResult.Error(0, it.message ?: "Network error") }
+    }
+
+    suspend fun regenerateRecoveryCode(password: String): AccountResult<String> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val body = pwConfirmAdapter.toJson(PasswordConfirmRequest(password)).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/auth/recovery-code/regenerate")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .post(body)
+            .build()
+        when (val res = execute(authedClient, req, recoveryRespAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.recoveryCode)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun resetPassword(
+        identifier: String,
+        recoveryCode: String,
+        newPassword: String,
+        serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
+    ): AccountResult<String> = withContext(Dispatchers.IO) {
+        val body = resetReqAdapter.toJson(
+            ResetPasswordRequest(identifier = identifier, recoveryCode = recoveryCode, newPassword = newPassword),
+        ).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(serverUrl)}/api/v1/auth/reset-password")
+            .post(body)
+            .build()
+        when (val res = execute(rawClient, req, resetRespAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.recoveryCode)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun deleteAccount(password: String): AccountResult<Unit> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val body = pwConfirmAdapter.toJson(PasswordConfirmRequest(password)).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/auth/account")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .delete(body)
+            .build()
+        runCatching {
+            authedClient.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    authStore.clear()
+                    AccountResult.Ok(Unit)
+                } else {
+                    AccountResult.Error(resp.code, parseError(resp))
+                }
             }
         }.getOrElse { AccountResult.Error(0, it.message ?: "Network error") }
     }

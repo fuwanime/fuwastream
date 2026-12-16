@@ -1,10 +1,16 @@
 package com.fuwanime.ui.account
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +38,9 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +59,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +109,9 @@ fun AccountAuthScreen(
     var showPassword by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var pendingRecoveryCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var showResetDialog by rememberSaveable { mutableStateOf(false) }
+    var resetResultCode by rememberSaveable { mutableStateOf<String?>(null) }
 
     val emptyErr = stringResource(R.string.account_err_empty)
     val shortPwErr = stringResource(R.string.account_err_password_short)
@@ -125,26 +137,37 @@ fun AccountAuthScreen(
 
         busy = true
         scope.launch {
-            val res = if (isRegister) {
-                container.accountSyncRepository.registerAndSync(
+            if (isRegister) {
+                val res = container.accountSyncRepository.registerAndSync(
                     username = username.trim(),
                     email = email.trim(),
                     password = password,
                 )
+                busy = false
+                when (res) {
+                    is AccountResult.Ok -> {
+                        AccountSyncWorker.schedulePeriodic(context)
+                        val code = res.data.recoveryCode
+                        if (!code.isNullOrBlank()) {
+                            pendingRecoveryCode = code
+                        } else {
+                            onAuthenticated()
+                        }
+                    }
+                    is AccountResult.Error -> errorMsg = res.message
+                }
             } else {
-                container.accountSyncRepository.loginAndSync(
+                val res = container.accountSyncRepository.loginAndSync(
                     identifier = identifier.trim(),
                     password = password,
                 )
-            }
-            busy = false
-            when (res) {
-                is AccountResult.Ok -> {
-                    AccountSyncWorker.schedulePeriodic(context)
-                    onAuthenticated()
-                }
-                is AccountResult.Error -> {
-                    errorMsg = res.message
+                busy = false
+                when (res) {
+                    is AccountResult.Ok -> {
+                        AccountSyncWorker.schedulePeriodic(context)
+                        onAuthenticated()
+                    }
+                    is AccountResult.Error -> errorMsg = res.message
                 }
             }
         }
@@ -354,6 +377,15 @@ fun AccountAuthScreen(
                                 )
                             }
                         }
+                        if (!isRegister) {
+                            TextButton(
+                                onClick = { showResetDialog = true },
+                                enabled = !busy,
+                                modifier = Modifier.align(Alignment.End),
+                            ) {
+                                Text(stringResource(R.string.account_forgot_password))
+                            }
+                        }
                     }
                 }
 
@@ -367,6 +399,36 @@ fun AccountAuthScreen(
                 }
             }
         }
+    }
+
+    pendingRecoveryCode?.let { code ->
+        RecoveryCodeDialog(
+            code = code,
+            bodyText = stringResource(R.string.account_recovery_body),
+            onConfirmSaved = {
+                pendingRecoveryCode = null
+                onAuthenticated()
+            },
+        )
+    }
+
+    if (showResetDialog) {
+        ResetPasswordDialog(
+            initialIdentifier = identifier,
+            onDismiss = { showResetDialog = false },
+            onResetSuccess = { newCode ->
+                showResetDialog = false
+                resetResultCode = newCode
+            },
+        )
+    }
+
+    resetResultCode?.let { code ->
+        RecoveryCodeDialog(
+            code = code,
+            bodyText = stringResource(R.string.account_password_reset_done),
+            onConfirmSaved = { resetResultCode = null },
+        )
     }
 }
 
@@ -433,7 +495,7 @@ private fun SignedOutCard(modifier: Modifier) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AccountManageCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -445,6 +507,10 @@ fun AccountManageCard(modifier: Modifier = Modifier) {
     var showDevices by remember { mutableStateOf(false) }
     var sessions by remember { mutableStateOf<List<SessionInfo>>(emptyList()) }
     var loadingSessions by remember { mutableStateOf(false) }
+    var showChangePassword by rememberSaveable { mutableStateOf(false) }
+    var showRegenRecovery by rememberSaveable { mutableStateOf(false) }
+    var regeneratedCode by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDeleteAccount by rememberSaveable { mutableStateOf(false) }
 
     val currentAuth: AccountAuthState = auth ?: run {
         SignedOutCard(modifier)
@@ -529,6 +595,25 @@ fun AccountManageCard(modifier: Modifier = Modifier) {
                     Text(stringResource(R.string.account_action_logout))
                 }
             }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TextButton(onClick = { showChangePassword = true }) {
+                    Text(stringResource(R.string.account_action_change_password))
+                }
+                TextButton(onClick = { showRegenRecovery = true }) {
+                    Text(stringResource(R.string.account_action_regen_recovery))
+                }
+                TextButton(
+                    onClick = { showDeleteAccount = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(stringResource(R.string.account_action_delete))
+                }
+            }
         }
     }
 
@@ -580,5 +665,363 @@ fun AccountManageCard(modifier: Modifier = Modifier) {
             }
         }
     }
+
+    if (showChangePassword) {
+        ChangePasswordDialog(
+            onDismiss = { showChangePassword = false },
+            onChanged = {
+                showChangePassword = false
+                Toast.makeText(context, context.getString(R.string.account_password_changed), Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+
+    if (showRegenRecovery) {
+        RegenerateRecoveryDialog(
+            onDismiss = { showRegenRecovery = false },
+            onGenerated = { code ->
+                showRegenRecovery = false
+                regeneratedCode = code
+            },
+        )
+    }
+
+    regeneratedCode?.let { code ->
+        RecoveryCodeDialog(
+            code = code,
+            bodyText = stringResource(R.string.account_recovery_body),
+            onConfirmSaved = { regeneratedCode = null },
+        )
+    }
+
+    if (showDeleteAccount) {
+        DeleteAccountDialog(
+            onDismiss = { showDeleteAccount = false },
+            onDeleted = { showDeleteAccount = false },
+        )
+    }
+}
+
+@Composable
+private fun RecoveryCodeDialog(
+    code: String,
+    bodyText: String,
+    onConfirmSaved: () -> Unit,
+) {
+    val context = LocalContext.current
+    val copiedMsg = stringResource(R.string.account_recovery_copied)
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.account_recovery_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(bodyText, style = MaterialTheme.typography.bodySmall)
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = code,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    )
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("FuwaStream Recovery Code", code))
+                    Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
+                },
+            ) {
+                Text(stringResource(R.string.account_recovery_copy))
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirmSaved) {
+                Text(stringResource(R.string.account_recovery_saved))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ResetPasswordDialog(
+    initialIdentifier: String,
+    onDismiss: () -> Unit,
+    onResetSuccess: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val container = (context.applicationContext as FuwaApp).container
+    val scope = rememberCoroutineScope()
+    var identifier by rememberSaveable { mutableStateOf(initialIdentifier) }
+    var recoveryCode by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    val emptyErr = stringResource(R.string.account_err_empty)
+    val shortPwErr = stringResource(R.string.account_err_password_short)
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.account_reset_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (errorMsg != null) {
+                    Text(errorMsg.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedTextField(
+                    value = identifier,
+                    onValueChange = { identifier = it; errorMsg = null },
+                    label = { Text(stringResource(R.string.account_field_identifier)) },
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = recoveryCode,
+                    onValueChange = { recoveryCode = it; errorMsg = null },
+                    label = { Text(stringResource(R.string.account_field_recovery_code)) },
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it; errorMsg = null },
+                    label = { Text(stringResource(R.string.account_field_new_password)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.watch_close)) }
+        },
+        confirmButton = {
+            Button(
+                enabled = !busy,
+                onClick = {
+                    if (identifier.isBlank() || recoveryCode.isBlank() || newPassword.isBlank()) {
+                        errorMsg = emptyErr; return@Button
+                    }
+                    if (newPassword.length < 8) {
+                        errorMsg = shortPwErr; return@Button
+                    }
+                    busy = true
+                    scope.launch {
+                        val res = container.accountApiClient.resetPassword(
+                            identifier = identifier.trim(),
+                            recoveryCode = recoveryCode.trim(),
+                            newPassword = newPassword,
+                        )
+                        busy = false
+                        when (res) {
+                            is AccountResult.Ok -> onResetSuccess(res.data)
+                            is AccountResult.Error -> errorMsg = res.message
+                        }
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.account_action_reset_password))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ChangePasswordDialog(
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val container = (context.applicationContext as FuwaApp).container
+    val scope = rememberCoroutineScope()
+    var currentPassword by rememberSaveable { mutableStateOf("") }
+    var newPassword by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    val emptyErr = stringResource(R.string.account_err_empty)
+    val shortPwErr = stringResource(R.string.account_err_password_short)
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.account_action_change_password)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (errorMsg != null) {
+                    Text(errorMsg.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedTextField(
+                    value = currentPassword,
+                    onValueChange = { currentPassword = it; errorMsg = null },
+                    label = { Text(stringResource(R.string.account_field_current_password)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = newPassword,
+                    onValueChange = { newPassword = it; errorMsg = null },
+                    label = { Text(stringResource(R.string.account_field_new_password)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.watch_close)) }
+        },
+        confirmButton = {
+            Button(
+                enabled = !busy,
+                onClick = {
+                    if (currentPassword.isBlank() || newPassword.isBlank()) {
+                        errorMsg = emptyErr; return@Button
+                    }
+                    if (newPassword.length < 8) {
+                        errorMsg = shortPwErr; return@Button
+                    }
+                    busy = true
+                    scope.launch {
+                        val res = container.accountApiClient.changePassword(currentPassword, newPassword)
+                        busy = false
+                        when (res) {
+                            is AccountResult.Ok -> onChanged()
+                            is AccountResult.Error -> errorMsg = res.message
+                        }
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.account_action_change_password))
+            }
+        },
+    )
+}
+
+@Composable
+private fun RegenerateRecoveryDialog(
+    onDismiss: () -> Unit,
+    onGenerated: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val container = (context.applicationContext as FuwaApp).container
+    val scope = rememberCoroutineScope()
+    var password by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    val emptyErr = stringResource(R.string.account_err_empty)
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.account_action_regen_recovery)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (errorMsg != null) {
+                    Text(errorMsg.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; errorMsg = null },
+                    label = { Text(stringResource(R.string.account_field_password)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.watch_close)) }
+        },
+        confirmButton = {
+            Button(
+                enabled = !busy,
+                onClick = {
+                    if (password.isBlank()) { errorMsg = emptyErr; return@Button }
+                    busy = true
+                    scope.launch {
+                        val res = container.accountApiClient.regenerateRecoveryCode(password)
+                        busy = false
+                        when (res) {
+                            is AccountResult.Ok -> onGenerated(res.data)
+                            is AccountResult.Error -> errorMsg = res.message
+                        }
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.account_action_regen_recovery))
+            }
+        },
+    )
+}
+
+@Composable
+private fun DeleteAccountDialog(
+    onDismiss: () -> Unit,
+    onDeleted: () -> Unit,
+) {
+    val context = LocalContext.current
+    val container = (context.applicationContext as FuwaApp).container
+    val scope = rememberCoroutineScope()
+    var password by rememberSaveable { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    val emptyErr = stringResource(R.string.account_err_empty)
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.account_action_delete)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(stringResource(R.string.account_delete_warning), style = MaterialTheme.typography.bodySmall)
+                if (errorMsg != null) {
+                    Text(errorMsg.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it; errorMsg = null },
+                    label = { Text(stringResource(R.string.account_field_password)) },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.watch_close)) }
+        },
+        confirmButton = {
+            Button(
+                enabled = !busy,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                onClick = {
+                    if (password.isBlank()) { errorMsg = emptyErr; return@Button }
+                    busy = true
+                    scope.launch {
+                        val res = container.accountSyncRepository.deleteAccount(password)
+                        busy = false
+                        when (res) {
+                            is AccountResult.Ok -> onDeleted()
+                            is AccountResult.Error -> errorMsg = res.message
+                        }
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.account_action_delete))
+            }
+        },
+    )
 }
 
