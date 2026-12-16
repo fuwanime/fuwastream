@@ -2,10 +2,13 @@ package com.fuwanime.desktop
 
 import com.fuwanime.data.AnimeRepository
 import com.fuwanime.data.AnimeStack
+import com.fuwanime.data.account.CoreAccountClient
 import com.fuwanime.data.streamHeaders
 import com.fuwanime.desktop.player.PlayerDeps
 import com.fuwanime.desktop.player.SoundMemory
 import com.fuwanime.desktop.screens.ExploreHolder
+import com.fuwanime.desktop.store.DesktopAccountStore
+import com.fuwanime.desktop.store.DesktopAccountSync
 import com.fuwanime.desktop.ui.LoadCache
 import com.fuwanime.desktop.store.Library
 import com.fuwanime.desktop.store.StateStore
@@ -27,6 +30,13 @@ class AppGraph(dataDir: File) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val httpClient: OkHttpClient = AnimeApiService.createHttpClient()
     val library = Library(StateStore(File(dataDir, "state.json")))
+    val accountStore = DesktopAccountStore(File(dataDir, "account.json"))
+    val accountClient = CoreAccountClient(
+        httpClient = httpClient,
+        tokens = accountStore,
+        deviceName = "FuwaStream Desktop (${System.getProperty("os.name").orEmpty().take(32)})",
+    )
+    val accountSync = DesktopAccountSync(accountStore, accountClient, library)
 
     /** The maintainer's sources.json: kill switch and base-URL overrides, the same file Android reads. */
     private val remoteSources = RemoteSourcesStore(File(dataDir, "sources"), httpClient).also { scope.launch { it.refresh() } }
@@ -56,6 +66,9 @@ class AppGraph(dataDir: File) {
         scope.launch {
             val config = CoreConfigHolder.config
             update.value = updateFor(runCatching { GitHubApi.latest() }.getOrNull(), config.versionName, config.updaterEnabled && config.versionCode > 0, config.updateRepo)
+        }
+        if (accountStore.state != null) {
+            scope.launch { accountSync.syncNow() }
         }
     }
     val repository: AnimeRepository = stack.repository

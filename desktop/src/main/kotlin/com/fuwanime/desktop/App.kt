@@ -22,12 +22,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.fuwanime.data.Anime
 import com.fuwanime.data.Episode
+import com.fuwanime.data.account.CoreAccountOutcome
 import com.fuwanime.desktop.player.PlayerScreen
 import com.fuwanime.desktop.res.Res
+import com.fuwanime.desktop.res.account_status_never
+import com.fuwanime.desktop.res.account_status_synced
+import com.fuwanime.desktop.res.account_status_syncing
 import com.fuwanime.desktop.res.desktop_export_done
 import com.fuwanime.desktop.res.desktop_import_done
 import com.fuwanime.desktop.res.desktop_import_invalid
 import com.fuwanime.desktop.res.desktop_import_too_new
+import com.fuwanime.desktop.screens.AccountView
 import com.fuwanime.desktop.screens.DetailScreen
 import com.fuwanime.desktop.screens.ExploreScreen
 import com.fuwanime.desktop.screens.HomeScreen
@@ -39,10 +44,14 @@ import com.fuwanime.desktop.screens.SettingsView
 import com.fuwanime.desktop.shell.Navigator
 import com.fuwanime.desktop.shell.Screen
 import com.fuwanime.desktop.shell.TopBar
+import com.fuwanime.desktop.store.DesktopSyncStatus
 import com.fuwanime.desktop.store.ImportResult
 import com.fuwanime.desktop.theme.Fuwa
 import com.fuwanime.desktop.theme.FuwaTheme
+import java.text.DateFormat
+import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -140,11 +149,36 @@ private fun Shell(graph: AppGraph?, nav: Navigator, fullscreen: Boolean, onFulls
 @Composable
 private fun Settings(graph: AppGraph, listState: androidx.compose.foundation.lazy.LazyListState) {
     val library = graph.library
+    val auth = graph.accountStore.state
+    val syncStatus = graph.accountSync.status
     var notice by remember { mutableStateOf<StringResource?>(null) }
+    var accountError by remember { mutableStateOf<String?>(null) }
+    var recoveryCode by remember { mutableStateOf<String?>(null) }
+    var accountBusy by remember { mutableStateOf(false) }
+
+    val syncText = when (syncStatus) {
+        DesktopSyncStatus.Syncing -> stringResource(Res.string.account_status_syncing)
+        is DesktopSyncStatus.Error -> syncStatus.message
+        is DesktopSyncStatus.Success -> "${stringResource(Res.string.account_status_synced)} · ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(syncStatus.syncedAt))}"
+        DesktopSyncStatus.Idle -> if ((auth?.lastSyncedAt ?: 0L) > 0L) {
+            "${stringResource(Res.string.account_status_synced)} · ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(auth!!.lastSyncedAt))}"
+        } else {
+            stringResource(Res.string.account_status_never)
+        }
+    }
+
     SettingsContent(
         SettingsView(
             quality = library.preferredQuality, order = library.order, autoPlayNext = library.autoPlayNext, hideMature = library.hideMature,
             language = library.language, version = AppVersion.load().name, notice = notice?.let { stringResource(it) },
+            account = AccountView(
+                username = auth?.user?.username,
+                email = auth?.user?.email,
+                syncStatusText = syncText,
+                syncing = accountBusy || syncStatus == DesktopSyncStatus.Syncing,
+                error = accountError,
+                recoveryCode = recoveryCode,
+            ),
         ),
         SettingsActions(
             onQuality = library::setPreferredQuality, onOrder = library::setOrder, onResetOrder = library::resetOrder,
@@ -166,6 +200,38 @@ private fun Settings(graph: AppGraph, listState: androidx.compose.foundation.laz
                 }
             },
             onClearHistory = library::clearHistory,
+            onAccountLogin = { identifier, password ->
+                if (accountBusy || identifier.isBlank() || password.isBlank()) return@SettingsActions
+                accountError = null
+                accountBusy = true
+                graph.scope.launch {
+                    val res = graph.accountSync.loginAndSync(identifier, password)
+                    accountBusy = false
+                    if (res is CoreAccountOutcome.Error) accountError = res.message
+                }
+            },
+            onAccountRegister = { username, email, password ->
+                if (accountBusy || username.isBlank() || email.isBlank() || password.length < 8) return@SettingsActions
+                accountError = null
+                accountBusy = true
+                graph.scope.launch {
+                    val res = graph.accountSync.registerAndSync(username, email, password)
+                    accountBusy = false
+                    when (res) {
+                        is CoreAccountOutcome.Ok -> recoveryCode = res.data
+                        is CoreAccountOutcome.Error -> accountError = res.message
+                    }
+                }
+            },
+            onAccountSync = {
+                graph.scope.launch { graph.accountSync.syncNow() }
+            },
+            onAccountLogout = {
+                recoveryCode = null
+                accountError = null
+                graph.scope.launch { graph.accountSync.logout() }
+            },
+            onDismissRecoveryCode = { recoveryCode = null },
         ),
         listState,
     )

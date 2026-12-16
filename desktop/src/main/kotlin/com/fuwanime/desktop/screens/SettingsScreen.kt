@@ -14,16 +14,36 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fuwanime.desktop.res.Res
+import com.fuwanime.desktop.res.account_action_login
+import com.fuwanime.desktop.res.account_action_logout
+import com.fuwanime.desktop.res.account_action_register
+import com.fuwanime.desktop.res.account_action_sync_now
+import com.fuwanime.desktop.res.account_field_email
+import com.fuwanime.desktop.res.account_field_identifier
+import com.fuwanime.desktop.res.account_field_password
+import com.fuwanime.desktop.res.account_field_username
+import com.fuwanime.desktop.res.account_gate_subtitle
+import com.fuwanime.desktop.res.account_section_title
+import com.fuwanime.desktop.res.account_tab_login
+import com.fuwanime.desktop.res.account_tab_register
 import com.fuwanime.desktop.res.desktop_auto_next
 import com.fuwanime.desktop.res.desktop_backup_desc
 import com.fuwanime.desktop.res.desktop_credits
@@ -60,6 +80,15 @@ import com.fuwanime.desktop.ui.QuietPill
 import com.fuwanime.desktop.ui.sourceName
 import org.jetbrains.compose.resources.stringResource
 
+data class AccountView(
+    val username: String? = null,
+    val email: String? = null,
+    val syncStatusText: String = "",
+    val syncing: Boolean = false,
+    val error: String? = null,
+    val recoveryCode: String? = null,
+)
+
 /** Everything the settings screen shows, as plain values. */
 data class SettingsView(
     val quality: Int = QUALITY_BEST,
@@ -70,6 +99,7 @@ data class SettingsView(
     val version: String = "",
     /** The outcome of the last import or export, shown under the Data buttons. */
     val notice: String? = null,
+    val account: AccountView = AccountView(),
 )
 
 class SettingsActions(
@@ -82,6 +112,11 @@ class SettingsActions(
     val onExport: () -> Unit = {},
     val onImport: () -> Unit = {},
     val onClearHistory: () -> Unit = {},
+    val onAccountLogin: (String, String) -> Unit = { _, _ -> },
+    val onAccountRegister: (String, String, String) -> Unit = { _, _, _ -> },
+    val onAccountSync: () -> Unit = {},
+    val onAccountLogout: () -> Unit = {},
+    val onDismissRecoveryCode: () -> Unit = {},
 )
 
 /** [order] with the item at [index] moved one place up or down; unchanged at the ends. */
@@ -130,6 +165,63 @@ fun SettingsContent(view: SettingsView, actions: SettingsActions = SettingsActio
                             "" to stringResource(Res.string.mine_language_system), "id" to stringResource(Res.string.desktop_lang_id), "en" to stringResource(Res.string.desktop_lang_en),
                             "ms" to stringResource(Res.string.desktop_lang_ms), "zh-CN" to stringResource(Res.string.desktop_lang_zh),
                         ).forEach { (tag, label) -> QuietPill(label, selected = view.language == tag, onPanel = true) { actions.onLanguage(tag) } }
+                    }
+                }
+            }
+        }
+        item {
+            Section(stringResource(Res.string.account_section_title), stringResource(Res.string.account_gate_subtitle)) {
+                val acc = view.account
+                if (acc.username != null) {
+                    Text("${acc.username} (${acc.email.orEmpty()})", color = Fuwa.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    if (acc.syncStatusText.isNotBlank()) {
+                        Text(acc.syncStatusText, color = Fuwa.text2, fontSize = 13.sp)
+                    }
+                    if (acc.recoveryCode != null) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(acc.recoveryCode, color = Fuwa.text, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            QuietPill("OK", onPanel = true, onClick = actions.onDismissRecoveryCode)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuietPill(stringResource(Res.string.account_action_sync_now), selected = acc.syncing, onPanel = true, onClick = actions.onAccountSync)
+                        QuietPill(stringResource(Res.string.account_action_logout), onPanel = true, onClick = actions.onAccountLogout)
+                    }
+                } else {
+                    var registerMode by remember { mutableStateOf(false) }
+                    var identifier by remember { mutableStateOf("") }
+                    var username by remember { mutableStateOf("") }
+                    var email by remember { mutableStateOf("") }
+                    var password by remember { mutableStateOf("") }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuietPill(stringResource(Res.string.account_tab_login), selected = !registerMode, onPanel = true) { registerMode = false }
+                        QuietPill(stringResource(Res.string.account_tab_register), selected = registerMode, onPanel = true) { registerMode = true }
+                    }
+                    if (acc.error != null) {
+                        Text(acc.error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+                    }
+                    if (registerMode) {
+                        OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text(stringResource(Res.string.account_field_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text(stringResource(Res.string.account_field_email)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    } else {
+                        OutlinedTextField(value = identifier, onValueChange = { identifier = it }, label = { Text(stringResource(Res.string.account_field_identifier)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    }
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(Res.string.account_field_password)) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    QuietPill(
+                        label = stringResource(if (registerMode) Res.string.account_action_register else Res.string.account_action_login),
+                        selected = acc.syncing,
+                        onPanel = true,
+                    ) {
+                        if (registerMode) actions.onAccountRegister(username.trim(), email.trim(), password)
+                        else actions.onAccountLogin(identifier.trim(), password)
                     }
                 }
             }
