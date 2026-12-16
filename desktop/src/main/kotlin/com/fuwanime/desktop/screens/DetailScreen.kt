@@ -1,19 +1,27 @@
 package com.fuwanime.desktop.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -38,7 +49,6 @@ import com.fuwanime.desktop.res.desktop_episode_row
 import com.fuwanime.desktop.res.desktop_episodes
 import com.fuwanime.desktop.res.desktop_favorite_add
 import com.fuwanime.desktop.res.desktop_favorite_remove
-import com.fuwanime.desktop.ui.QuietPill
 import com.fuwanime.desktop.res.desktop_show_less
 import com.fuwanime.desktop.res.desktop_show_more
 import com.fuwanime.desktop.res.desktop_watch_episode
@@ -48,6 +58,7 @@ import com.fuwanime.desktop.ui.ErrorState
 import com.fuwanime.desktop.ui.Load
 import com.fuwanime.desktop.ui.LoadCache
 import com.fuwanime.desktop.ui.PrimaryPill
+import com.fuwanime.desktop.ui.QuietPill
 import com.fuwanime.desktop.ui.SectionTitle
 import com.fuwanime.desktop.ui.rememberLoad
 import org.jetbrains.compose.resources.stringResource
@@ -71,7 +82,7 @@ fun DetailScreen(repo: AnimeRepository, loads: LoadCache, animeId: String, watch
     DetailContent(anime, episodes, watchedIds, listState, isFavorite = isFavorite, onFavorite = { known?.let(onFavorite) }, onRetry = { retry++ }, onPlay = { e -> known?.let { onPlay(it, e) } })
 }
 
-/** "Which episode next?": the title's own card with the one primary action, then the episodes as a table. */
+/** Obsidian v4.2 Detail: uncropped poster header with max-5 genre chips + episodes table with next-episode accent. */
 @Composable
 fun DetailContent(
     anime: Load<Anime>,
@@ -85,22 +96,40 @@ fun DetailContent(
 ) {
     val list = (episodes as? Load.Ready)?.value.orEmpty()
     val next = nextEpisodeToWatch(list, watchedIds)
+    val watchedCount = list.count { it.id in watchedIds }
+
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().background(Fuwa.ground),
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(vertical = 32.dp),
+        contentPadding = PaddingValues(vertical = 28.dp),
     ) {
         when (anime) {
-            Load.Loading -> item { Centered { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(264.dp).clip(RoundedCornerShape(16.dp)).background(Fuwa.card)) } }
+            Load.Loading -> item {
+                Centered {
+                    Box(Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(Fuwa.radiusLg)).background(Fuwa.card).border(1.dp, Fuwa.border, RoundedCornerShape(Fuwa.radiusLg)))
+                }
+            }
             is Load.Failed -> item { Centered { ErrorState(anime.error, onRetry) } }
             is Load.Ready -> item { Centered { Header(anime.value, next, isFavorite, onFavorite, onPlay) } }
         }
-        item { Centered { SectionTitle(stringResource(Res.string.desktop_episodes), Modifier.padding(top = 32.dp, bottom = 12.dp)) } }
+        item {
+            Centered {
+                val epMeta = when {
+                    list.isEmpty() -> null
+                    watchedCount > 0 -> "$watchedCount / ${list.size}"
+                    else -> "${list.size}"
+                }
+                SectionTitle(stringResource(Res.string.desktop_episodes), Modifier.padding(top = 32.dp, bottom = 14.dp), meta = epMeta)
+            }
+        }
         when (episodes) {
-            Load.Loading -> items(6) { Centered { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(48.dp).clip(RoundedCornerShape(10.dp)).background(Fuwa.card)) } }
+            Load.Loading -> items(6) {
+                Centered {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(50.dp).clip(RoundedCornerShape(10.dp)).background(Fuwa.card).border(1.dp, Fuwa.border, RoundedCornerShape(10.dp)))
+                }
+            }
             is Load.Failed -> item { Centered { ErrorState(episodes.error, onRetry) } }
-            // Newest first, as the catalogues list them.
             is Load.Ready -> items(list.sortedByDescending { it.sortKey }, key = { it.id }) { e ->
                 Centered { EpisodeRow(e, watched = e.id in watchedIds, isNext = e.id == next?.id) { onPlay(e) } }
             }
@@ -111,46 +140,137 @@ fun DetailContent(
 @Composable
 private fun Header(anime: Anime, next: Episode?, isFavorite: Boolean, onFavorite: () -> Unit, onPlay: (Episode) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(Fuwa.radiusLg)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Fuwa.card).padding(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Fuwa.card)
+            .border(1.dp, Fuwa.border, shape)
+            .padding(24.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        Cover(anime.poster, Modifier.width(150.dp), ground = Fuwa.nested)
-        androidx.compose.foundation.layout.Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(anime.title, color = Fuwa.text, fontWeight = FontWeight.Bold, fontSize = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.headlineSmall)
+        Cover(anime.poster, Modifier.width(176.dp), ground = Fuwa.nested, borderColor = Fuwa.borderStrong)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                anime.title,
+                color = Fuwa.text,
+                fontWeight = FontWeight.ExtraBold,
+                fontSize = 28.sp,
+                lineHeight = 34.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.headlineMedium,
+            )
             val meta = listOf(anime.type, anime.displayYear, anime.status, anime.studio).filter { it.isNotBlank() }.joinToString(" · ")
             if (meta.isNotBlank()) Text(meta, color = Fuwa.text2, fontSize = 14.sp, style = MaterialTheme.typography.bodyMedium)
-            if (anime.genres.isNotEmpty()) Text(anime.genres.joinToString(", "), color = Fuwa.meta, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+
+            if (anime.genres.isNotEmpty()) {
+                val visible = anime.genres.take(5)
+                val overflow = anime.genres.size - visible.size
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    visible.forEach { g -> GenreTag(g) }
+                    if (overflow > 0) GenreTag("+$overflow")
+                }
+            }
+
             if (anime.synopsis.isNotBlank()) {
-                Text(anime.synopsis, color = Fuwa.text2, fontSize = 14.sp, lineHeight = 21.sp, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    anime.synopsis,
+                    color = Fuwa.text2,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
+                    maxLines = if (expanded) Int.MAX_VALUE else 3,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
                 Text(
                     stringResource(if (expanded) Res.string.desktop_show_less else Res.string.desktop_show_more),
-                    color = Fuwa.text, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.clickable { expanded = !expanded },
+                    color = Fuwa.lavender,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { expanded = !expanded },
                 )
             }
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (next != null) PrimaryPill(stringResource(Res.string.desktop_watch_episode, next.number)) { onPlay(next) }
-                QuietPill(stringResource(if (isFavorite) Res.string.desktop_favorite_remove else Res.string.desktop_favorite_add), onPanel = true, onClick = onFavorite)
+                QuietPill(
+                    label = stringResource(if (isFavorite) Res.string.desktop_favorite_remove else Res.string.desktop_favorite_add),
+                    selected = isFavorite,
+                    onPanel = true,
+                    onClick = onFavorite,
+                )
             }
         }
     }
 }
 
-/** One table row. Lavender marks progress only: the watched dot and the episode that is up next. */
+@Composable
+private fun GenreTag(label: String) {
+    val shape = RoundedCornerShape(6.dp)
+    Box(
+        Modifier
+            .clip(shape)
+            .background(Fuwa.nested)
+            .border(1.dp, Fuwa.border, shape)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Text(label, color = Fuwa.text2, fontWeight = FontWeight.Medium, fontSize = 12.sp, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** Episode row: hover feedback, Lavender state on the next episode, and real watched indicator dot. */
 @Composable
 private fun EpisodeRow(episode: Episode, watched: Boolean, isNext: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(10.dp)
+    val bg = when {
+        isNext -> Fuwa.lavenderDim
+        hovered -> Fuwa.card
+        else -> Fuwa.ground
+    }
+    val borderColor = when {
+        isNext -> Fuwa.lavender.copy(alpha = 0.5f)
+        hovered -> Fuwa.borderStrong
+        else -> Fuwa.border.copy(alpha = 0.55f)
+    }
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp).height(48.dp).clip(RoundedCornerShape(10.dp))
-            .background(if (isNext) Fuwa.card else Fuwa.ground).clickable(onClick = onClick).padding(horizontal = 16.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .height(50.dp)
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, borderColor, shape)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // The number is said once: as the row's label, with the episode's own title beside it only when it has one.
-        Text(stringResource(Res.string.desktop_episode_row, episode.number), color = if (isNext) Fuwa.lavender else if (watched) Fuwa.meta else Fuwa.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.width(120.dp), style = MaterialTheme.typography.bodyMedium)
-        Text(episode.title, color = if (watched) Fuwa.meta else Fuwa.text2, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(Res.string.desktop_episode_row, episode.number),
+            color = if (isNext) Fuwa.lavender else if (watched) Fuwa.meta else Fuwa.text,
+            fontWeight = if (isNext) FontWeight.Bold else FontWeight.SemiBold,
+            fontSize = 14.sp,
+            modifier = Modifier.width(120.dp),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            episode.title,
+            color = if (watched) Fuwa.meta else Fuwa.text2,
+            fontSize = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Text(episode.releaseDate, color = Fuwa.meta, fontSize = 13.sp, style = MaterialTheme.typography.bodySmall)
-        androidx.compose.foundation.layout.Box(Modifier.width(8.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(if (watched) Fuwa.lavender else androidx.compose.ui.graphics.Color.Transparent))
+        // Marks real watched state only.
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (watched) Fuwa.lavender else Color.Transparent))
     }
 }

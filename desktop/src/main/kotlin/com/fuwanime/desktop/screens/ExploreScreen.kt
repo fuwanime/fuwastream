@@ -1,5 +1,6 @@
 package com.fuwanime.desktop.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,8 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -81,14 +80,12 @@ fun ExploreScreen(repo: AnimeRepository, holder: ExploreHolder, query: String, l
     var page by holder::page
     var attempt by holder::attempt
 
-    // A new question starts a new list; typing is debounced. Coming back with the same question keeps the rows.
     LaunchedEffect(query, sort) {
         if (holder.asked == query to sort) return@LaunchedEffect
         if (query.isNotBlank()) delay(SEARCH_DEBOUNCE_MS)
         holder.asked = query to sort
         state = ExploreState(); page = 0; attempt++
     }
-    // Returning to rows that are already there must not ask for the same page again.
     val loadedFor = remember { intArrayOf(-1, -1) }
     LaunchedEffect(page, attempt) {
         if (attempt == 0) return@LaunchedEffect
@@ -107,7 +104,7 @@ fun ExploreScreen(repo: AnimeRepository, holder: ExploreHolder, query: String, l
     ExploreContent(state, sort, query, listState, onSort = { sort = it }, onClear = { onClearQuery(); sort = SortOrder.POPULAR }, onRetry = { attempt++ }, onOpen = onOpen)
 }
 
-/** "Find a title": the filters sit above the grid and never take scroll area from it. */
+/** Clean desktop Explore header with title + count on left, clear + sort controls on right, and 6-column cover grid. */
 @Composable
 fun ExploreContent(
     state: ExploreState,
@@ -121,18 +118,21 @@ fun ExploreContent(
 ) {
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().background(Fuwa.ground),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(24.dp),
-        contentPadding = PaddingValues(vertical = 32.dp),
+        contentPadding = PaddingValues(vertical = 28.dp),
     ) {
         item {
             Centered {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionTitle(query.trim().ifBlank { stringResource(Res.string.common_tab_explore) })
+                    SectionTitle(
+                        text = query.trim().ifBlank { stringResource(Res.string.common_tab_explore) },
+                        meta = if (state.items.isNotEmpty()) stringResource(Res.string.desktop_titles_count, state.items.size) else null,
+                    )
                     Spacer(Modifier.weight(1f))
-                    if (state.items.isNotEmpty()) {
-                        Text(stringResource(Res.string.desktop_titles_count, state.items.size), color = Fuwa.meta, style = MaterialTheme.typography.bodySmall)
+                    if (query.isNotBlank()) {
+                        QuietPill(stringResource(Res.string.browse_clear_filters), onClick = onClear)
                     }
                     QuietPill(stringResource(Res.string.common_sort_popular), selected = sort == SortOrder.POPULAR) { onSort(SortOrder.POPULAR) }
                     QuietPill(stringResource(Res.string.common_sort_latest), selected = sort == SortOrder.LATEST) { onSort(SortOrder.LATEST) }
@@ -141,7 +141,12 @@ fun ExploreContent(
             }
         }
         items(state.items.chunked(GRID_COLUMNS)) { row ->
-            Centered { GridRow(row) { a, m -> CoverCard(a, listOf(a.type, a.displayYear).filter { it.isNotBlank() }.joinToString(" · "), m) { onOpen(a) } } }
+            Centered {
+                GridRow(row) { a, m ->
+                    val meta = listOf(a.type, a.displayYear).filter { it.isNotBlank() }.joinToString(" · ")
+                    CoverCard(a, meta, m) { onOpen(a) }
+                }
+            }
         }
         when {
             state.error != null -> item { Centered { ErrorState(state.error, onRetry) } }

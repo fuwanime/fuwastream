@@ -82,8 +82,8 @@ import okhttp3.OkHttpClient
 // Code contributor: Andra
 /** Manual DI: one instance of each dependency for the whole process. */
 class AppContainer(private val app: Application) {
-    // MangaDns only changes blocked Indonesian manga hosts; everything derived from this client inherits it.
-    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(MangaDns(domains = { mangaSources.dohDomains })).build()
+    // MangaDns resolves blocked Indonesian hosts (plus fuwanime.cyou) over HTTPS; everything derived from this client inherits it.
+    val httpClient: OkHttpClient = AnimeApiService.createHttpClient().newBuilder().dns(MangaDns(domains = { mangaSources.dohDomains + "fuwanime.cyou" })).build()
 
     /** Connectivity plus "showing cached data since"; drives the offline indicators. */
     val networkStatus = NetworkStatus().also { it.start(app) }
