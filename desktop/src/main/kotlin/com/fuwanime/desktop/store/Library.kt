@@ -119,6 +119,50 @@ class Library(private val store: StateStore, private val now: () -> Long = Syste
     val language: String get() = tree.obj(DESKTOP)?.optString("language").orEmpty()
     fun setLanguage(tag: String) = commit(tree.replaceObj(DESKTOP, (tree.obj(DESKTOP) ?: JSONObject()).put("language", tag)))
 
+    // ---- cloud sync ----
+    fun rawFavorites(): List<JSONObject> = tree.list("favorites").objects()
+    fun rawHistory(): List<JSONObject> = tree.list("history").objects()
+    fun rawSettings(): List<JSONObject> = tree.list("settings").objects()
+
+    /** Merges cloud records and removes remote tombstones in one atomic save. */
+    fun applyCloudSync(
+        favorites: List<JSONObject>,
+        history: List<JSONObject>,
+        settings: List<JSONObject>,
+        deletedFavorites: Set<String>,
+        deletedHistory: Set<String>,
+    ) {
+        var next = tree
+        if (history.isNotEmpty() || deletedHistory.isNotEmpty()) {
+            var merged = if (history.isNotEmpty()) {
+                mergeBy("episodeId", next.list("history"), JSONArray(history)) { a, b ->
+                    if (b.optLong("updatedAt") > a.optLong("updatedAt")) b else a
+                }
+            } else next.list("history")
+            if (deletedHistory.isNotEmpty()) {
+                merged = JSONArray().also { out ->
+                    for (o in merged.objects()) if (o.optString("episodeId") !in deletedHistory) out.put(o)
+                }
+            }
+            next = next.replaceList("history", merged)
+        }
+        if (favorites.isNotEmpty() || deletedFavorites.isNotEmpty()) {
+            var merged = if (favorites.isNotEmpty()) {
+                mergeBy("animeId", next.list("favorites"), JSONArray(favorites)) { a, _ -> a }
+            } else next.list("favorites")
+            if (deletedFavorites.isNotEmpty()) {
+                merged = JSONArray().also { out ->
+                    for (o in merged.objects()) if (o.optString("animeId") !in deletedFavorites) out.put(o)
+                }
+            }
+            next = next.replaceList("favorites", merged)
+        }
+        if (settings.isNotEmpty()) {
+            next = next.replaceList("settings", mergeBy("key", next.list("settings"), JSONArray(settings)) { _, theirs -> theirs })
+        }
+        commit(next)
+    }
+
     // ---- backup ----
     /** A file Android can restore: everything except desktop's own block. */
     fun exportJson(): String = tree.without(DESKTOP).replaceRaw("createdAt", now()).toJson()
