@@ -6,7 +6,7 @@ import com.squareup.moshi.JsonClass
 data class AccountUser(
     val id: String,
     val username: String,
-    val email: String,
+    val email: String? = null,
     val createdAt: Long,
 )
 
@@ -30,7 +30,7 @@ data class AccountAuthState(
 @JsonClass(generateAdapter = true)
 data class RegisterRequest(
     val username: String,
-    val email: String,
+    val email: String? = null,
     val password: String,
     val deviceName: String,
 )

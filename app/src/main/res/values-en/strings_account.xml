@@ -41,5 +41,7 @@
     <string name="account_delete_warning">Your account and all cloud sync data will be permanently deleted. Local data on this device stays intact.</string>
     <string name="account_password_changed">Password updated. Other devices have been signed out.</string>
     <string name="account_password_reset_done">Password reset. Save your new recovery code and sign in again.</string>
+    <string name="account_field_email_optional">Email (optional)</string>
+    <string name="account_register_privacy_note">By creating an account, you agree to the FuwaStream Privacy Policy. Passwords are stored as one-way hashes and you can delete your account anytime.</string>
 </resources>
 

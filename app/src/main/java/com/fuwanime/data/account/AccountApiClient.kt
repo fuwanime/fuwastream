@@ -65,12 +65,17 @@ class AccountApiClient(
 
     suspend fun register(
         username: String,
-        email: String,
+        email: String?,
         password: String,
         serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
     ): AccountResult<AuthResponse> = withContext(Dispatchers.IO) {
         val body = registerAdapter.toJson(
-            RegisterRequest(username = username, email = email, password = password, deviceName = deviceName()),
+            RegisterRequest(
+                username = username,
+                email = email?.trim()?.takeIf { it.isNotEmpty() },
+                password = password,
+                deviceName = deviceName(),
+            ),
         ).toRequestBody(jsonMediaType)
         val req = Request.Builder()
             .url("${baseUrl(serverUrl)}/api/v1/auth/register")

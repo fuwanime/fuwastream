@@ -41,5 +41,7 @@
     <string name="account_delete_warning">Akaun dan semua data awan akan dipadam kekal. Data tempatan di peranti ini kekal selamat.</string>
     <string name="account_password_changed">Kata laluan dikemas kini. Peranti lain telah dilog keluar.</string>
     <string name="account_password_reset_done">Kata laluan berjaya ditetapkan semula. Simpan kod pemulihan baharu anda dan log masuk semula.</string>
+    <string name="account_field_email_optional">Emel (pilihan)</string>
+    <string name="account_register_privacy_note">Dengan mencipta akaun, anda bersetuju dengan Dasar Privasi FuwaStream. Kata laluan disimpan sebagai hash sehala dan akaun boleh dipadam bila-bila masa.</string>
 </resources>
 

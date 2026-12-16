@@ -49,8 +49,8 @@ class DesktopAccountSync(
         }
     }
 
-    suspend fun registerAndSync(username: String, email: String, password: String): CoreAccountOutcome<String?> {
-        return when (val res = client.register(username, email, password, CORE_ACCOUNT_SERVER_URL)) {
+    suspend fun registerAndSync(username: String, email: String?, password: String): CoreAccountOutcome<String?> {
+        return when (val res = client.register(username, email?.takeIf { it.isNotBlank() }, password, CORE_ACCOUNT_SERVER_URL)) {
             is CoreAccountOutcome.Error -> res
             is CoreAccountOutcome.Ok -> {
                 store.save(

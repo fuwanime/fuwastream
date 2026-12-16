@@ -99,7 +99,7 @@ class DesktopAccountStore(private val file: File) : CoreTokenProvider {
             user = CoreAccountUser(
                 id = u.getString("id"),
                 username = u.getString("username"),
-                email = u.getString("email"),
+                email = if (u.isNull("email")) null else u.optString("email").takeIf { it.isNotBlank() },
                 createdAt = u.optLong("createdAt"),
             ),
             accessToken = j.getString("accessToken"),
@@ -123,7 +123,7 @@ class DesktopAccountStore(private val file: File) : CoreTokenProvider {
                 JSONObject()
                     .put("id", s.user.id)
                     .put("username", s.user.username)
-                    .put("email", s.user.email)
+                    .put("email", s.user.email ?: JSONObject.NULL)
                     .put("createdAt", s.user.createdAt),
             )
             .put("accessToken", s.accessToken)
