@@ -11,12 +11,20 @@ data class AccountUser(
 )
 
 @JsonClass(generateAdapter = true)
+data class SettingSyncSnapshot(
+    val serializedValue: String,
+    val updatedAt: Long,
+)
+
+@JsonClass(generateAdapter = true)
 data class AccountAuthState(
     val user: AccountUser,
     val accessToken: String,
     val refreshToken: String,
     val serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
     val lastSyncedAt: Long = 0L,
+    val knownKeys: Map<String, List<String>> = emptyMap(),
+    val settingSnapshots: Map<String, SettingSyncSnapshot> = emptyMap(),
 )
 
 @JsonClass(generateAdapter = true)

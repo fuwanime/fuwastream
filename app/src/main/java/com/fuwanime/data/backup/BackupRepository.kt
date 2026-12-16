@@ -124,6 +124,11 @@ class BackupRepository(
         if (settings.backup.first().treeUri != null) settings.adoptBackupFolder()
     }
 
+    /** Applies remote tombstone deletions from cloud sync. */
+    suspend fun deleteSyncedEntities(tombstones: List<Pair<String, String>>) {
+        library.deleteSyncedEntities(tombstones)
+    }
+
     private fun create(parent: Uri, name: String): Uri =
         DocumentsContract.createDocument(resolver, parent, "application/json", name)
             ?: throw FileNotFoundException("create $name")

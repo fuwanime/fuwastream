@@ -328,6 +328,53 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
     suspend fun isEmpty(): Boolean = favorites.allFavorites().isEmpty() && history.all().isEmpty() &&
         mangaFavorites.all().isEmpty() && mangaHistory.all().isEmpty()
 
+    /** Applies remote tombstone deletions received from cloud sync. */
+    suspend fun deleteSyncedEntities(tombstones: List<Pair<String, String>>) {
+        if (tombstones.isEmpty()) return
+        db.withTransaction {
+            val listsDao = db.collectionListDao()
+            val filtersDao = db.savedSearchFilterDao()
+            for ((entityType, entityKey) in tombstones) {
+                when (entityType) {
+                    "favorites" -> favorites.delete(entityKey)
+                    "watch_history" -> history.deleteEpisode(entityKey)
+                    "manga_favorite" -> mangaFavorites.delete(entityKey)
+                    "manga_history" -> mangaHistory.deleteChapter(entityKey)
+                    "collection_lists" -> {
+                        listsDao.lists().firstOrNull { it.name == entityKey }?.let { list ->
+                            listsDao.deleteItems(list.id)
+                            listsDao.deleteList(list.id)
+                        }
+                    }
+                    "collection_items" -> {
+                        val parts = entityKey.split(":", limit = 3)
+                        val listId = parts.getOrNull(0)?.toLongOrNull()
+                        val mediaType = parts.getOrNull(1)
+                        val contentId = parts.getOrNull(2)
+                        if (listId != null && !mediaType.isNullOrEmpty() && !contentId.isNullOrEmpty()) {
+                            listsDao.deleteItem(listId, mediaType, contentId)
+                        }
+                    }
+                    "saved_search_filters" -> {
+                        filtersDao.all().filter { it.name == entityKey }.forEach { filtersDao.delete(it.id) }
+                    }
+                    "playback_bookmarks" -> {
+                        val sep = entityKey.lastIndexOf(':')
+                        if (sep > 0) {
+                            val epId = entityKey.substring(0, sep)
+                            val posMs = entityKey.substring(sep + 1).toLongOrNull()
+                            if (posMs != null) {
+                                bookmarks.all()
+                                    .filter { it.episodeId == epId && it.positionMs == posMs }
+                                    .forEach { bookmarks.delete(it.id) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** Merges a backup into the local data; see BackupMerge for which side wins. */
     suspend fun restore(file: BackupFile) = db.withTransaction {
         favorites.upsertAll(newFavorites(favorites.allFavorites(), file.favorites))
