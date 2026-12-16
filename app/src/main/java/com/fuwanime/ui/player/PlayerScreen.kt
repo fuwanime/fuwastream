@@ -958,7 +958,8 @@ private fun VideoSurface(
                         } while (event.changes.any { it.pressed })
                     }
                 }
-                .pointerInput(seekStepMs) {
+                .pointerInput(seekStepMs, locked) {
+                    if (locked) return@pointerInput
                     detectTapGestures(
                         onPress = {
                             val boost = scope.launch {
@@ -998,9 +999,9 @@ private fun VideoSurface(
                         },
                     )
                 }
-                // Off while boosting: a slide's vertical drift would start a level drag, whose consume ends the hold.
-                .pointerInput(fullscreen, boosting) {
-                    if (!fullscreen || boosting) return@pointerInput
+                // Off while boosting or locked: vertical drag must never alter volume/brightness when screen is locked.
+                .pointerInput(fullscreen, boosting, locked) {
+                    if (!fullscreen || boosting || locked) return@pointerInput
                     val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                     val maxVolume = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toFloat()
                     var leftSide = false

@@ -314,6 +314,7 @@
     <string name="mine_donate_title">Dukung FuwaStream</string>
     <string name="mine_donate_desc">Bantu biaya domain, server, dan pengembangan aplikasi lewat Trakteer.</string>
     <string name="nobar_title">Nonton bareng</string>
+    <string name="nobar_home_subtitle">Gabung room pakai kode tanpa buka anime dulu</string>
     <string name="nobar_create">Buat ruangan</string>
     <string name="nobar_join">Gabung</string>
     <string name="nobar_code_label">Kode ruangan</string>

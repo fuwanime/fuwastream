@@ -54,6 +54,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -153,6 +154,8 @@ fun HomeRoute(
     onMangaContinue: (MangaHistoryEntity) -> Unit,
     onSchedule: () -> Unit,
     onExplore: (genre: String?) -> Unit,
+    nobarAvailable: Boolean = false,
+    onJoinNobar: (String) -> Unit = {},
 ) {
     val vm: HomeViewModel = fuwaViewModel { c, _ ->
         HomeViewModel(
@@ -194,6 +197,8 @@ fun HomeRoute(
             onHideContinue = vm::hideFromContinue,
             onSchedule = onSchedule,
             onExplore = onExplore,
+            nobarAvailable = nobarAvailable,
+            onJoinNobar = onJoinNobar,
         )
         FuwaSnackbarHost(
             snackbar,
@@ -221,12 +226,15 @@ private fun HomeScreen(
     onHideContinue: (HomeContinue) -> Unit,
     onSchedule: () -> Unit,
     onExplore: (String?) -> Unit,
+    nobarAvailable: Boolean = false,
+    onJoinNobar: (String) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val feed = state.feed
     val heroPages = remember(state.feed, state.continueItems) { state.heroPages }
     ReportDrawnWhen { feed.popular.isNotEmpty() }
     var showUpdateSheet by remember { mutableStateOf(false) }
+    var showNobarSheet by remember { mutableStateOf(false) }
 
     PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current), modifier = Modifier.fillMaxSize()) {
@@ -326,6 +334,12 @@ private fun HomeScreen(
                 }
             }
 
+            if (nobarAvailable) {
+                item(key = "home-nobar") {
+                    HomeNobarCard(onJoinClick = { showNobarSheet = true })
+                }
+            }
+
             if (feed.loading || feed.today.isNotEmpty()) {
                 item(key = "today") {
                     Section(stringResource(R.string.browse_home_today), subtitle = todayLabel, onSeeAll = onSchedule) {
@@ -381,6 +395,152 @@ private fun HomeScreen(
 
     if (showUpdateSheet && update != null) {
         UpdateSheet(update, install, onInstall = onInstallUpdate, onDismiss = { showUpdateSheet = false })
+    }
+    if (showNobarSheet) {
+        HomeNobarJoinSheet(
+            onDismiss = { showNobarSheet = false },
+            onJoin = { code ->
+                showNobarSheet = false
+                onJoinNobar(code)
+            },
+        )
+    }
+}
+
+/** Watch-party entry card placed directly inside the Home anime feed so users can join by room code without opening a random anime first. */
+@Composable
+private fun HomeNobarCard(onJoinClick: () -> Unit) {
+    Surface(
+        onClick = onJoinClick,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Groups,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.nobar_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = stringResource(R.string.nobar_home_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Button(
+                onClick = onJoinClick,
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.nobar_join),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeNobarJoinSheet(
+    onDismiss: () -> Unit,
+    onJoin: (String) -> Unit,
+) {
+    var rawCode by remember { mutableStateOf("") }
+    var invalid by remember { mutableStateOf(false) }
+
+    androidx.compose.material3.ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.nobar_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(R.string.nobar_home_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            androidx.compose.material3.OutlinedTextField(
+                value = rawCode,
+                onValueChange = {
+                    rawCode = it
+                    invalid = false
+                },
+                label = { Text(stringResource(R.string.nobar_code_label)) },
+                isError = invalid,
+                supportingText = if (invalid) {
+                    { Text(stringResource(R.string.nobar_code_invalid)) }
+                } else null,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+            )
+            Button(
+                onClick = {
+                    val normalized = com.fuwanime.data.nobar.RoomCode.normalize(rawCode)
+                    if (normalized == null) {
+                        invalid = true
+                    } else {
+                        onJoin(normalized)
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.nobar_join),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
     }
 }
 
