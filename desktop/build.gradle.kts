@@ -60,12 +60,14 @@ compose.desktop {
         menu = true
         shortcut = true
         menuGroup = "FuwaStream"
+        iconFile.set(project.file("icons/fuwastream.ico"))
         // Fixed forever: Windows uses it to see a new installer as an upgrade of the old one.
         upgradeUuid = "8f3a6c1e-5b7d-4e2a-9c41-2d6f0b8a7e53"
       }
       linux {
         debMaintainer = "fuwanime@users.noreply.github.com"
         menuGroup = "AudioVideo"
+        iconFile.set(project.file("icons/fuwastream.png"))
       }
     }
   }
