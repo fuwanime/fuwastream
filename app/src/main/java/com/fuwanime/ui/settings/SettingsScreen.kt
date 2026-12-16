@@ -633,6 +633,14 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
 
             item { Group(stringResource(R.string.mine_group_data)) }
             item {
+                ActionRow(
+                    Icons.Rounded.Folder,
+                    stringResource(R.string.storage_title),
+                    stringResource(R.string.storage_desc),
+                    onClick = onOpenStorage,
+                )
+            }
+            item {
                 ActionRow(Icons.Rounded.DeleteSweep, stringResource(R.string.mine_clear_watch_history), stringResource(R.string.mine_clear_watch_history_desc)) {
                     confirm = res.getString(R.string.mine_clear_watch_history_confirm) to {
                         vm.clearHistory()

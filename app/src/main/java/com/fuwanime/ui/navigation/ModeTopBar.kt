@@ -3,6 +3,7 @@ package com.fuwanime.ui.navigation
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,9 +21,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CloudDone
-import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -49,7 +52,7 @@ import com.fuwanime.ui.profile.borderRes
 import com.fuwanime.ui.motion.LocalReduceMotion
 import com.fuwanime.ui.motion.Motion
 
-/** Top bar shared by the four mode tabs: wordmark, Trakteer support, settings. The mode switch lives in the bottom bar. */
+/** Top bar shared by the four mode tabs: wordmark, Trakteer support, settings, account/cloud, and mascot avatar. The mode switch lives in the bottom bar. */
 @Composable
 fun ModeTopBar(
     onSupport: () -> Unit,
@@ -64,14 +67,17 @@ fun ModeTopBar(
     onAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.statusBarsPadding()) {
             Row(
-                Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Wordmark()
                 Spacer(Modifier.weight(1f))
+                if (incognito) {
+                    IncognitoBadge(onTurnOffIncognito, Modifier.padding(end = 2.dp))
+                }
                 IconWithTooltip(stringResource(R.string.mine_donate_title), Icons.Rounded.Favorite, onSupport, tint = MaterialTheme.colorScheme.onSurface)
                 IconWithTooltip(stringResource(R.string.browse_settings), Icons.Rounded.Settings, onSettings, tint = MaterialTheme.colorScheme.onSurface)
                 IconWithTooltip(
@@ -81,11 +87,6 @@ fun ModeTopBar(
                     tint = if (accountSignedIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
                 if (profile != null) TopBarAvatar(profile, reduceMotion, onProfile)
-            }
-            if (incognito) {
-                Box(Modifier.fillMaxWidth().padding(end = 8.dp, bottom = 4.dp), contentAlignment = Alignment.CenterEnd) {
-                    IncognitoBadge(onTurnOffIncognito)
-                }
             }
         }
     }
@@ -108,29 +109,55 @@ private fun TopBarAvatar(profile: ProfileUi, reduceMotion: Boolean, onClick: () 
     ) { AvatarWithBorder(border, 38.dp, reduceMotion) }
 }
 
-/** Mode the centre button switches to; its icon and label always name the target, not the current mode. */
-internal fun modeTarget(reading: Boolean): Int = if (reading) R.string.mode_anime else R.string.mode_manga
+/** Mode currently active; the centre button always reflects the active mode so it never contradicts the screen. */
+internal fun modeActive(reading: Boolean): Int = if (reading) R.string.mode_manga else R.string.mode_anime
 
-/** Centre slot of the bottom bar / rail: one big filled button that flips Anime and Manga. */
+/** Centre slot of the bottom bar / rail: grounded pill/circle button showing the active mode with a swap affordance. */
 @Composable
 fun ModeNavButton(reading: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    val current = stringResource(if (reading) R.string.mode_manga else R.string.mode_anime)
+    val current = stringResource(modeActive(reading))
     val desc = stringResource(R.string.mode_switch_desc)
     Column(
         modifier
             .clip(MaterialTheme.shapes.large)
             .toggleable(value = reading, role = Role.Switch, onValueChange = { onToggle() })
             .semantics { contentDescription = desc; stateDescription = current }
-            .padding(horizontal = 4.dp, vertical = 2.dp),
+            .padding(start = 4.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(48.dp).clip(CircleShape).background(colors.primary), contentAlignment = Alignment.Center) {
-            Icon(if (reading) Icons.Rounded.PlayCircle else Icons.AutoMirrored.Rounded.MenuBook, null, tint = colors.onPrimary)
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary)
+                    .border(2.dp, colors.surfaceContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (reading) Icons.AutoMirrored.Rounded.MenuBook else Icons.Rounded.PlayCircle,
+                    null,
+                    tint = colors.onPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 2.dp, y = 2.dp)
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceContainerHighest)
+                    .border(1.dp, colors.surfaceContainer, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.SwapHoriz, null, tint = colors.primary, modifier = Modifier.size(11.dp))
+            }
         }
         Text(
-            stringResource(modeTarget(reading)),
+            current,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = colors.primary,

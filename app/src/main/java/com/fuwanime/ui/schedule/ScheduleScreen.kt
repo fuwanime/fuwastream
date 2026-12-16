@@ -61,6 +61,7 @@ import com.fuwanime.ui.components.MessageState
 import com.fuwanime.ui.components.NetImage
 import com.fuwanime.ui.components.Pill
 import com.fuwanime.ui.components.SkeletonBox
+import com.fuwanime.ui.components.FuwaChip
 import com.fuwanime.ui.components.TagChip
 import com.fuwanime.util.Day
 import com.fuwanime.util.airTime
@@ -149,24 +150,27 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
         Day.entries.getOrNull(pager.currentPage)?.let(vm::ensureLoaded) ?: Day.entries.forEach { vm.ensureLoaded(it) }
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text(
-            stringResource(R.string.browse_schedule_title),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 20.dp, top = 12.dp),
-        )
-        Text(
-            stringResource(R.string.browse_schedule_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
-        )
-        TagChip(
-            stringResource(R.string.ux_schedule_mine),
-            onClick = { mineOnly = !mineOnly },
-            selected = mineOnly,
-            modifier = Modifier.padding(start = 20.dp, bottom = 8.dp),
-        )
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.browse_schedule_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.browse_schedule_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            FuwaChip(
+                label = stringResource(R.string.ux_schedule_mine),
+                selected = mineOnly,
+                onClick = { mineOnly = !mineOnly },
+            )
+        }
         PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 12.dp) {
             Day.entries.forEachIndexed { i, day ->
                 Tab(

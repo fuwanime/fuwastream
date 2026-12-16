@@ -8,7 +8,13 @@ import com.fuwanime.data.manga.Manga
 import com.fuwanime.data.manga.MangaStatus
 
 /** PosterCard/PosterRow take [Anime]; a manga is shown through the same card by mapping the fields it uses. */
-internal fun Manga.toPoster() = Anime(id = id, title = title, poster = coverUrl.orEmpty(), year = year?.toString().orEmpty())
+internal fun Manga.toPoster() = Anime(
+    id = id,
+    title = title,
+    poster = coverUrl.orEmpty(),
+    type = type?.lowercase().orEmpty(),
+    year = year?.toString().orEmpty(),
+)
 
 /** Localised status for the card caption; null (unknown) lets the card fall back to the year. */
 @Composable

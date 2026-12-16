@@ -1,5 +1,23 @@
 package com.fuwanime.ui.manga
 import com.fuwanime.ui.components.FuwaLoading
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import com.fuwanime.ui.explore.headerOffsetAfterScroll
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.KeyboardActions
@@ -71,6 +89,7 @@ import com.fuwanime.data.manga.dedupeByTitle
 import com.fuwanime.data.manga.MangaType
 import com.fuwanime.data.manga.sameTitle
 import com.fuwanime.ui.components.ErrorState
+import com.fuwanime.ui.components.FuwaChip
 import com.fuwanime.ui.components.LocalNavBarPadding
 import com.fuwanime.ui.components.MessageState
 import com.fuwanime.ui.components.PosterCard
@@ -329,23 +348,62 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
     }
 }
 
-/** One filter row under the search field: the genre picker (a sheet) and the publication status. */
+/** One compact filter row: unified Genre+Status sheet, active genre pills, Manga/Manhwa/Manhua format chips, and Light Novel shortcut. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MangaFilterBar(state: MangaExploreState, vm: MangaExploreViewModel) {
+fun MangaFilterBar(state: MangaExploreState, vm: MangaExploreViewModel, onNovelClick: () -> Unit = {}) {
     var genresOpen by remember { mutableStateOf(false) }
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.tags.isNotEmpty()) item { GenreChip(state.tagIds.size) { genresOpen = true } }
-        item { TagChip(stringResource(R.string.manga_filter_all), onClick = { vm.setStatus(null) }, selected = state.status == null) }
-        item { TagChip(stringResource(R.string.manga_status_ongoing), onClick = { vm.setStatus(MangaStatus.ONGOING) }, selected = state.status == MangaStatus.ONGOING) }
-        item { TagChip(stringResource(R.string.manga_status_completed), onClick = { vm.setStatus(MangaStatus.COMPLETED) }, selected = state.status == MangaStatus.COMPLETED) }
+    val filterCount = state.tagIds.size + (if (state.status != null) 1 else 0)
+    val tagNames = remember(state.tags) { state.tags.associate { it.id to it.name } }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (state.tags.isNotEmpty() || state.status != null) {
+            item(key = "mGenre") { GenreChip(filterCount) { genresOpen = true } }
+        }
+        items(state.tagIds.toList(), key = { "active-$it" }) { id ->
+            FuwaChip(
+                label = tagNames[id] ?: id,
+                selected = true,
+                onClick = { vm.toggleTag(id) },
+                trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.browse_clear), Modifier.size(14.dp)) },
+            )
+        }
+        item(key = "typeAll") {
+            FuwaChip(stringResource(R.string.manga_filter_all), selected = state.type == null, onClick = { vm.setType(null) })
+        }
+        items(MangaType.entries, key = { it.name }) { t ->
+            FuwaChip(t.label, selected = state.type == t, onClick = { vm.setType(if (state.type == t) null else t) })
+        }
+        item(key = "lightNovel") {
+            FuwaChip(
+                label = stringResource(R.string.reading_tab_light_novel),
+                selected = false,
+                onClick = onNovelClick,
+                leadingIcon = { Icon(Icons.Rounded.MenuBook, null, Modifier.size(16.dp)) },
+            )
+        }
     }
     if (genresOpen) {
         GenreSheet(
             genres = state.tags.map { it.id to it.name },
             selected = state.tagIds,
             onToggle = vm::toggleTag,
-            onClear = { state.tagIds.forEach(vm::toggleTag) },
+            onClear = {
+                state.tagIds.forEach(vm::toggleTag)
+                vm.setStatus(null)
+            },
             onDismiss = { genresOpen = false },
+            extraSections = {
+                Text(stringResource(R.string.browse_status_menu), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FuwaChip(stringResource(R.string.manga_filter_all), selected = state.status == null, onClick = { vm.setStatus(null) })
+                    FuwaChip(stringResource(R.string.manga_status_ongoing), selected = state.status == MangaStatus.ONGOING, onClick = { vm.setStatus(MangaStatus.ONGOING) })
+                    FuwaChip(stringResource(R.string.manga_status_completed), selected = state.status == MangaStatus.COMPLETED, onClick = { vm.setStatus(MangaStatus.COMPLETED) })
+                }
+            },
         )
     }
 }
@@ -369,7 +427,7 @@ private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewM
             columns = GridCells.Adaptive(108.dp),
             contentPadding = PaddingValues(start = 16.dp, top = topPad + 16.dp, end = 16.dp, bottom = bottom),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             userScrollEnabled = false,
         ) { items(12) { PosterSkeleton() } }
 
@@ -436,43 +494,54 @@ fun MangaCatalogueScreen(focusSearch: Boolean, genre: String, onMangaClick: Open
         if (genre.isNotBlank() && !genreApplied) { genreApplied = true; vm.applyGenre(genre) }
     }
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text(
-            stringResource(R.string.common_tab_explore),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 12.dp),
-        )
-        TextField(
-            value = state.query,
-            onValueChange = vm::onQueryChange,
-            placeholder = { Text(stringResource(R.string.browse_search_reading)) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            trailingIcon = {
-                if (state.query.isNotEmpty()) {
-                    IconButton(onClick = { vm.onQueryChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.browse_clear)) }
-                }
-            },
-            singleLine = true,
-            textStyle = MaterialTheme.typography.bodyLarge,
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = colors.surfaceContainerHigh,
-                unfocusedContainerColor = colors.surfaceContainerHigh,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                cursorColor = colors.primary,
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focusRequester),
-        )
-        AssistChip(
-            onClick = onNovelClick,
-            label = { Text(stringResource(R.string.reading_tab_light_novel)) },
-            leadingIcon = { Icon(Icons.Rounded.MenuBook, null) },
-            modifier = Modifier.padding(start = 16.dp, top = 8.dp).defaultMinSize(minHeight = 48.dp),
-        )
-        MangaFilterBar(state, vm)
-        MangaResultsGrid(state, vm, onMangaClick, topPad = 0.dp)
+    var headerPx by remember { mutableIntStateOf(0) }
+    var headerOffset by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(state.query, state.status, state.tagIds, state.type) { headerOffset = 0f }
+    val collapse = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                headerOffset = headerOffsetAfterScroll(headerOffset, consumed.y, headerPx.toFloat())
+                return Offset.Zero
+            }
+        }
+    }
+    val headerDp = with(LocalDensity.current) { headerPx.toDp() }
+
+    Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(collapse)) {
+        MangaResultsGrid(state, vm, onMangaClick, topPad = headerDp)
+        Column(
+            Modifier
+                .offset { IntOffset(0, headerOffset.roundToInt()) }
+                .background(colors.background)
+                .onSizeChanged { headerPx = it.height }
+                .padding(top = 8.dp, bottom = 6.dp),
+        ) {
+            TextField(
+                value = state.query,
+                onValueChange = vm::onQueryChange,
+                placeholder = { Text(stringResource(R.string.browse_search_reading)) },
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                trailingIcon = {
+                    if (state.query.isNotEmpty()) {
+                        IconButton(onClick = { vm.onQueryChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.browse_clear)) }
+                    }
+                },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyLarge,
+                shape = MaterialTheme.shapes.extraLarge,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = colors.surfaceContainerHigh,
+                    unfocusedContainerColor = colors.surfaceContainerHigh,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                    cursorColor = colors.primary,
+                ),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focusRequester),
+            )
+            Spacer(Modifier.height(8.dp))
+            MangaFilterBar(state, vm, onNovelClick = onNovelClick)
+        }
     }
 }

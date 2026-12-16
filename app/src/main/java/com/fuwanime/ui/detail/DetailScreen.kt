@@ -175,6 +175,7 @@ import com.fuwanime.data.notify.notificationAccess
 import com.fuwanime.data.notify.openNotificationSettings
 import com.fuwanime.ui.components.ErrorState
 import com.fuwanime.ui.components.AddToListDialog
+import com.fuwanime.ui.components.FuwaChip
 import com.fuwanime.ui.components.PersonalRatingNoteCard
 import com.fuwanime.ui.components.NetImage
 import com.fuwanime.ui.components.PosterRow
@@ -489,15 +490,29 @@ private fun DetailScreen(
             if (anime != null) {
                 if (anime.genres.isNotEmpty()) {
                     item(key = "genres") {
-                        FlowRow(
-                            Modifier.navEnter(160).padding(horizontal = 20.dp),
+                        var genresExpanded by rememberSaveable(anime.id) { mutableStateOf(false) }
+                        val shownGenres = if (genresExpanded || anime.genres.size <= 5) anime.genres else anime.genres.take(5)
+                        val extraCount = anime.genres.size - shownGenres.size
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.navEnter(160),
                         ) {
-                            anime.genres.forEach { g -> TagChip(g, onClick = { onGenre(g) }) }
+                            items(shownGenres, key = { it }) { g ->
+                                FuwaChip(label = g, selected = false, onClick = { onGenre(g) })
+                            }
+                            if (extraCount > 0) {
+                                item(key = "genres-more") {
+                                    FuwaChip(label = "+$extraCount", selected = false, onClick = { genresExpanded = true })
+                                }
+                            }
                         }
                     }
                 }
+            }
+        }
+        val aboutItems: LazyListScope.() -> Unit = {
+            if (anime != null) {
                 state.meta?.let { meta ->
                     item(key = "meta") {
                         val pinned by vm.pinned.collectAsStateWithLifecycle()
@@ -524,14 +539,14 @@ private fun DetailScreen(
                     item(key = "trailer") {
                         TrailerCard(
                             thumbnail = meta.trailerThumbnail,
-                            fallbackThumbnail = anime?.let { a -> a.cover.ifBlank { a.poster } }.orEmpty(),
+                            fallbackThumbnail = anime.let { a -> a.cover.ifBlank { a.poster } },
                             onClick = {
                                 // The trailer plays on its own stream page (Media3, like episodes),
                                 // not in a WebView and not in an external app.
                                 onPlayTrailer(
                                     meta.trailerUrl,
-                                    anime?.title.orEmpty(),
-                                    meta.trailerThumbnail.ifBlank { anime?.cover.orEmpty() },
+                                    anime.title,
+                                    meta.trailerThumbnail.ifBlank { anime.cover },
                                 )
                             },
                             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
@@ -610,11 +625,10 @@ private fun DetailScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(state.ranges, key = { it.page }) { r ->
-                            FilterChip(
+                            FuwaChip(
+                                label = r.label.text(),
                                 selected = r.page == state.selectedPage,
                                 onClick = { vm.selectPage(r.page) },
-                                label = { Text(r.label.text(), maxLines = 1) },
-                                modifier = Modifier.heightIn(min = 48.dp),
                             )
                         }
                     }
@@ -668,8 +682,10 @@ private fun DetailScreen(
                     state = listState,
                     contentPadding = PaddingValues(bottom = 32.dp),
                     modifier = Modifier.width(DETAIL_INFO_PANE_WIDTH).fillMaxHeight().hazeSource(hazeState),
-                    content = infoItems,
-                )
+                ) {
+                    infoItems()
+                    aboutItems()
+                }
                 if (!infoFailed) {
                     LazyColumn(
                         state = episodeListState,
@@ -679,18 +695,40 @@ private fun DetailScreen(
                 }
             }
         } else {
+            var detailTab by rememberSaveable(entryKey) { mutableStateOf(0) }
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(bottom = 32.dp),
                 modifier = Modifier.fillMaxHeight().readableWidth().hazeSource(hazeState),
             ) {
                 infoItems()
-                if (!infoFailed) episodeItems()
+                if (!infoFailed) {
+                    item(key = "detailTabs") {
+                        androidx.compose.material3.PrimaryTabRow(
+                            selectedTabIndex = detailTab,
+                            containerColor = MaterialTheme.colorScheme.background,
+                            modifier = Modifier.padding(top = 12.dp),
+                        ) {
+                            androidx.compose.material3.Tab(
+                                selected = detailTab == 0,
+                                onClick = { detailTab = 0 },
+                                text = { Text(stringResource(R.string.watch_episodes_title), fontWeight = if (detailTab == 0) FontWeight.Bold else FontWeight.Medium) },
+                            )
+                            androidx.compose.material3.Tab(
+                                selected = detailTab == 1,
+                                onClick = { detailTab = 1 },
+                                text = { Text(stringResource(R.string.mine_group_about), fontWeight = if (detailTab == 1) FontWeight.Bold else FontWeight.Medium) },
+                            )
+                        }
+                    }
+                    if (detailTab == 0) episodeItems() else aboutItems()
+                }
             }
         }
 
-        val solid by remember {
-            derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 520 }
+        val solidThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { 180.dp.roundToPx() }
+        val solid by remember(solidThresholdPx) {
+            derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > solidThresholdPx }
         }
         DetailTopBar(solid, anime?.title.orEmpty(), onBack, hazeState)
     }

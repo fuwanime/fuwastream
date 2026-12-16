@@ -16,7 +16,7 @@ import com.fuwanime.ui.manga.MangaLibraryTab
 /** Koleksi in Reading mode: reading progress and favourite manga/manhwa/manhua, no anime rows. */
 @Composable
 fun ReadingLibraryRoute(onMangaClick: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(Modifier.fillMaxSize()) {
         Text(
             stringResource(R.string.reading_library_title),
             style = MaterialTheme.typography.headlineMedium,

@@ -103,6 +103,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fuwanime.data.label
 import com.fuwanime.data.SortOrder
 import com.fuwanime.ui.components.ErrorState
+import com.fuwanime.ui.components.FuwaChip
 import com.fuwanime.ui.components.LocalNavBarPadding
 import com.fuwanime.ui.components.MessageState
 import com.fuwanime.ui.components.PosterCard
@@ -119,6 +120,11 @@ import com.fuwanime.ui.motion.staggerIn
 import com.fuwanime.ui.manga.MangaCatalogueScreen
 import com.fuwanime.util.fuwaViewModel
 import kotlin.math.roundToInt
+
+private val AnimeOnlyTypes = listOf(
+    TypeFilter.ALL, TypeFilter.SERIES, TypeFilter.MOVIE,
+    TypeFilter.ONA, TypeFilter.OVA, TypeFilter.SPECIAL, TypeFilter.DONGHUA,
+)
 
 private val GeneralAnimeGenres = listOf(
     "Action", "Adventure", "Comedy", "Drama", "Fantasy", "Isekai", "Romance", "School",
@@ -174,7 +180,7 @@ private fun ExploreScreen(
     }
     val headerDp = with(LocalDensity.current) { headerPx.toDp() }
 
-    Box(Modifier.fillMaxSize().statusBarsPadding().clipToBounds().nestedScroll(collapse)) {
+    Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(collapse)) {
         if (showRecent) {
             RecentSearches(
                 recent,
@@ -193,22 +199,24 @@ private fun ExploreScreen(
         Modifier
             .offset { IntOffset(0, headerOffset.roundToInt()) }
             .background(MaterialTheme.colorScheme.background)
-            .onSizeChanged { headerPx = it.height },
+            .onSizeChanged { headerPx = it.height }
+            .padding(top = 8.dp, bottom = 6.dp),
     ) {
-        Text(
-            stringResource(R.string.common_tab_explore),
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 12.dp),
-        )
-        // M3 search bar: a fully rounded tonal field (surfaceContainerHigh), no outline — depth comes from tone.
+        val randomAction: (() -> Unit)? = state.results.takeIf { it.isNotEmpty() }?.let { r -> { pickRandom(r)?.let { onAnimeClick(it, "explore") }; Unit } }
+        val randomCd = stringResource(R.string.browse_random_cd)
+        // Row 1: M3 tonal search pill with inline Random dice (when empty) or Clear button.
         TextField(
             value = state.filters.query,
             onValueChange = vm::onQueryChange,
-            placeholder = { Text(stringResource(if (state.filters.kind == SearchKind.MANGA) R.string.browse_search_manga else R.string.ux_search_all)) },
+            placeholder = { Text(stringResource(R.string.ux_search_all)) },
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             trailingIcon = {
                 if (state.filters.query.isNotEmpty()) {
                     IconButton(onClick = { vm.onQueryChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.browse_clear)) }
+                } else if (randomAction != null) {
+                    IconButton(onClick = randomAction, modifier = Modifier.semantics { contentDescription = randomCd }) {
+                        Icon(Icons.Rounded.Casino, randomCd, tint = MaterialTheme.colorScheme.primary)
+                    }
                 }
             },
             singleLine = true,
@@ -243,25 +251,9 @@ private fun ExploreScreen(
                 .onFocusChanged { searchFocused = it.isFocused },
         )
 
-        // Manga and anime searches are separate runs.
-        run {
-            SingleChoiceSegmentedButtonRow(
-                Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp),
-            ) {
-                SearchKind.entries.forEachIndexed { i, kind ->
-                    SegmentedButton(
-                        selected = state.filters.kind == kind,
-                        onClick = { vm.setKind(kind) },
-                        shape = SegmentedButtonDefaults.itemShape(i, SearchKind.entries.size),
-                    ) { Text(stringResource(kind.label)) }
-                }
-            }
-        }
-
         if (!showRecent) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             FilterBar(state.filters, vm)
-            ResultsHeader(state.filters, vm, onRandom = state.results.takeIf { it.isNotEmpty() }?.let { r -> { pickRandom(r)?.let { onAnimeClick(it, "explore") } } })
         }
     }
     }
@@ -310,16 +302,74 @@ private fun RecentSearches(items: List<String>, topPad: Dp, onPick: (String) -> 
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterBar(filters: ExploreFilters, vm: ExploreViewModel) {
-    // One row: the genre picker (a sheet) and content types — instead of endless genre chips.
+    // Row 2: unified filter sheet chip, quick sort/status menu, mode-scoped Anime formats, and active genre chips.
     var genresOpen by remember { mutableStateOf(false) }
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (filters.kind.includesAnime) item(key = "genre") { GenreChip(filters.genres.size) { genresOpen = true } }
-        if (filters.kind.includesAnime) {
-            items(TypeFilter.entries, key = { it.name }) { t ->
-                TagChip(stringResource(t.label), onClick = { vm.setType(t) }, selected = t == filters.type)
+    var sortOpen by remember { mutableStateOf(false) }
+    val filterCount = filters.genres.size + (if (filters.status != StatusFilter.ALL) 1 else 0)
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        item(key = "genre") { GenreChip(filterCount) { genresOpen = true } }
+        item(key = "sort") {
+            Box {
+                val sortLabel = if (filters.status == StatusFilter.ALL) stringResource(filters.sort.label)
+                else "${stringResource(filters.sort.label)} · ${stringResource(filters.status.label)}"
+                FuwaChip(
+                    label = sortLabel,
+                    selected = filters.sort != SortOrder.POPULAR || filters.status != StatusFilter.ALL,
+                    onClick = { sortOpen = true },
+                    leadingIcon = { Icon(Icons.Rounded.Sort, null, Modifier.size(16.dp)) },
+                    trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(18.dp)) },
+                )
+                DropdownMenu(
+                    sortOpen,
+                    onDismissRequest = { sortOpen = false },
+                    shape = MaterialTheme.shapes.medium,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    MenuLabel(stringResource(R.string.browse_sort_menu))
+                    SortOrder.entries.forEach { s ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(s.label)) },
+                            onClick = { vm.setSort(s); sortOpen = false },
+                            trailingIcon = { if (s == filters.sort) Icon(Icons.Rounded.Check, null) },
+                            colors = MenuDefaults.itemColors(
+                                textColor = MaterialTheme.colorScheme.onSurface,
+                                trailingIconColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    MenuLabel(stringResource(R.string.browse_status_menu))
+                    StatusFilter.entries.forEach { st ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(st.label)) },
+                            onClick = { vm.setStatus(st); sortOpen = false },
+                            trailingIcon = { if (st == filters.status) Icon(Icons.Rounded.Check, null) },
+                            colors = MenuDefaults.itemColors(
+                                textColor = MaterialTheme.colorScheme.onSurface,
+                                trailingIconColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
+                }
             }
+        }
+        items(filters.genres.toList(), key = { "active-$it" }) { g ->
+            FuwaChip(
+                label = g,
+                selected = true,
+                onClick = { vm.toggleGenre(g) },
+                trailingIcon = { Icon(Icons.Rounded.Close, stringResource(R.string.browse_clear), Modifier.size(14.dp)) },
+            )
+        }
+        items(AnimeOnlyTypes, key = { it.name }) { t ->
+            FuwaChip(label = stringResource(t.label), selected = t == filters.type, onClick = { vm.setType(t) })
         }
     }
     if (genresOpen) {
@@ -327,8 +377,19 @@ private fun FilterBar(filters: ExploreFilters, vm: ExploreViewModel) {
             genres = GeneralAnimeGenres.map { it to it },
             selected = filters.genres,
             onToggle = vm::toggleGenre,
-            onClear = { filters.genres.forEach(vm::toggleGenre) },
+            onClear = {
+                filters.genres.forEach(vm::toggleGenre)
+                vm.setStatus(StatusFilter.ALL)
+            },
             onDismiss = { genresOpen = false },
+            extraSections = {
+                Text(stringResource(R.string.browse_status_menu), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusFilter.entries.forEach { st ->
+                        FuwaChip(label = stringResource(st.label), selected = st == filters.status, onClick = { vm.setStatus(st) })
+                    }
+                }
+            },
         )
     }
 }
