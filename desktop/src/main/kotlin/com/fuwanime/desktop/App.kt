@@ -211,11 +211,11 @@ private fun Settings(graph: AppGraph, listState: androidx.compose.foundation.laz
                 }
             },
             onAccountRegister = { username, email, password ->
-                if (accountBusy || username.isBlank() || email.isBlank() || password.length < 8) return@SettingsActions
+                if (accountBusy || username.isBlank() || password.length < 8) return@SettingsActions
                 accountError = null
                 accountBusy = true
                 graph.scope.launch {
-                    val res = graph.accountSync.registerAndSync(username, email, password)
+                    val res = graph.accountSync.registerAndSync(username, email.takeIf { it.isNotBlank() }, password)
                     accountBusy = false
                     when (res) {
                         is CoreAccountOutcome.Ok -> recoveryCode = res.data

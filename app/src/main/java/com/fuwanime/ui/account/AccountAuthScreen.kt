@@ -120,7 +120,7 @@ fun AccountAuthScreen(
         if (busy) return
         errorMsg = null
         if (isRegister) {
-            if (username.isBlank() || email.isBlank() || password.isBlank()) {
+            if (username.isBlank() || password.isBlank()) {
                 errorMsg = emptyErr
                 return
             }
@@ -140,7 +140,7 @@ fun AccountAuthScreen(
             if (isRegister) {
                 val res = container.accountSyncRepository.registerAndSync(
                     username = username.trim(),
-                    email = email.trim(),
+                    email = email.trim().takeIf { it.isNotEmpty() },
                     password = password,
                 )
                 busy = false
@@ -298,7 +298,7 @@ fun AccountAuthScreen(
                             OutlinedTextField(
                                 value = email,
                                 onValueChange = { email = it; errorMsg = null },
-                                label = { Text(stringResource(R.string.account_field_email)) },
+                                label = { Text(stringResource(R.string.account_field_email_optional)) },
                                 leadingIcon = { Icon(Icons.Rounded.Email, contentDescription = null) },
                                 singleLine = true,
                                 enabled = !busy,
@@ -385,6 +385,14 @@ fun AccountAuthScreen(
                             ) {
                                 Text(stringResource(R.string.account_forgot_password))
                             }
+                        } else {
+                            Text(
+                                text = stringResource(R.string.account_register_privacy_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
@@ -539,11 +547,13 @@ fun AccountManageCard(modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text(
-                        text = currentAuth.user.email,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (!currentAuth.user.email.isNullOrBlank()) {
+                        Text(
+                            text = currentAuth.user.email,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 IconButton(
                     onClick = {

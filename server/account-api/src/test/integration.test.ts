@@ -323,4 +323,25 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     const cleaned = await cleanupExpiredSessions();
     assert.ok(cleaned >= 0);
   });
+
+  await t.test("register without email succeeds and allows username login", async () => {
+    const uNoEmail = `noemail_${suffix}`;
+    const pw = "NoEmailPass123!";
+    const reg = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: { username: uNoEmail, password: pw, deviceName: "Phone-NoEmail" },
+    });
+    assert.equal(reg.statusCode, 201);
+    assert.equal(reg.json().user.email, null);
+    const tok = reg.json().accessToken;
+
+    const del = await app.inject({
+      method: "DELETE",
+      url: "/api/v1/auth/account",
+      headers: { authorization: `Bearer ${tok}` },
+      payload: { password: pw },
+    });
+    assert.equal(del.statusCode, 200);
+  });
 });

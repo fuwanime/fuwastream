@@ -90,7 +90,7 @@ class AccountSyncRepository(
 
     suspend fun registerAndSync(
         username: String,
-        email: String,
+        email: String?,
         password: String,
         serverUrl: String = DEFAULT_ACCOUNT_SERVER_URL,
     ): AccountResult<AuthResponse> {

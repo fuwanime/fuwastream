@@ -36,7 +36,7 @@ import com.fuwanime.desktop.res.account_action_login
 import com.fuwanime.desktop.res.account_action_logout
 import com.fuwanime.desktop.res.account_action_register
 import com.fuwanime.desktop.res.account_action_sync_now
-import com.fuwanime.desktop.res.account_field_email
+import com.fuwanime.desktop.res.account_field_email_optional
 import com.fuwanime.desktop.res.account_field_identifier
 import com.fuwanime.desktop.res.account_field_password
 import com.fuwanime.desktop.res.account_field_username
@@ -173,7 +173,8 @@ fun SettingsContent(view: SettingsView, actions: SettingsActions = SettingsActio
             Section(stringResource(Res.string.account_section_title), stringResource(Res.string.account_gate_subtitle)) {
                 val acc = view.account
                 if (acc.username != null) {
-                    Text("${acc.username} (${acc.email.orEmpty()})", color = Fuwa.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    val header = if (!acc.email.isNullOrBlank()) "${acc.username} (${acc.email})" else acc.username
+                    Text(header, color = Fuwa.text, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     if (acc.syncStatusText.isNotBlank()) {
                         Text(acc.syncStatusText, color = Fuwa.text2, fontSize = 13.sp)
                     }
@@ -203,7 +204,7 @@ fun SettingsContent(view: SettingsView, actions: SettingsActions = SettingsActio
                     }
                     if (registerMode) {
                         OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text(stringResource(Res.string.account_field_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text(stringResource(Res.string.account_field_email)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text(stringResource(Res.string.account_field_email_optional)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     } else {
                         OutlinedTextField(value = identifier, onValueChange = { identifier = it }, label = { Text(stringResource(Res.string.account_field_identifier)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     }

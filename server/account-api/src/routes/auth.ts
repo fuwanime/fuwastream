@@ -30,7 +30,7 @@ const registerSchema = z.object({
     .min(3)
     .max(32)
     .regex(/^[a-zA-Z0-9_.-]+$/),
-  email: z.string().trim().email().max(255),
+  email: z.union([z.string().trim().email().max(255), z.literal("")]).optional().nullable(),
   password: z.string().min(8).max(128),
   deviceName: z.string().trim().min(1).max(80).optional(),
 });
@@ -102,11 +102,11 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const { username, email, password, deviceName } = parsed.data;
-    const normalizedEmail = email.toLowerCase();
+    const normalizedEmail = email && email.length > 0 ? email.toLowerCase() : null;
     const passwordHash = await hashPassword(password);
 
     try {
-      const { rows } = await pool.query<{ id: string; username: string; email: string; created_at: Date }>(
+      const { rows } = await pool.query<{ id: string; username: string; email: string | null; created_at: Date }>(
         `INSERT INTO users (username, email, password_hash)
          VALUES ($1, $2, $3)
          RETURNING id, username, email, created_at`,
@@ -152,13 +152,13 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       const { rows } = await pool.query<{
         id: string;
         username: string;
-        email: string;
+        email: string | null;
         password_hash: string;
         created_at: Date;
       }>(
         `SELECT id, username, email, password_hash, created_at
          FROM users
-         WHERE LOWER(email) = $1 OR LOWER(username) = $1
+         WHERE (email IS NOT NULL AND LOWER(email) = $1) OR LOWER(username) = $1
          LIMIT 1`,
         [normalized]
       );
@@ -224,7 +224,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get("/api/v1/auth/me", { preHandler: requireAuth }, async (request, reply) => {
-    const { rows } = await pool.query<{ id: string; username: string; email: string; created_at: Date }>(
+    const { rows } = await pool.query<{ id: string; username: string; email: string | null; created_at: Date }>(
       `SELECT id, username, email, created_at FROM users WHERE id = $1`,
       [request.auth!.userId]
     );
@@ -341,7 +341,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         `SELECT u.id, rc.code_hash
          FROM users u
          LEFT JOIN user_recovery_codes rc ON rc.user_id = u.id
-         WHERE LOWER(u.email) = $1 OR LOWER(u.username) = $1
+         WHERE (u.email IS NOT NULL AND LOWER(u.email) = $1) OR LOWER(u.username) = $1
          LIMIT 1`,
         [normalizedId]
       );

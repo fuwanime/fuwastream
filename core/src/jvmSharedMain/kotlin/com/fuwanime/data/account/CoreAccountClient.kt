@@ -15,7 +15,7 @@ const val CORE_ACCOUNT_SERVER_URL = "https://api.fuwanime.cyou"
 data class CoreAccountUser(
     val id: String,
     val username: String,
-    val email: String,
+    val email: String? = null,
     val createdAt: Long,
 )
 
@@ -67,15 +67,15 @@ class CoreAccountClient(
 
     suspend fun register(
         username: String,
-        email: String,
+        email: String?,
         password: String,
         serverUrl: String = CORE_ACCOUNT_SERVER_URL,
     ): CoreAccountOutcome<CoreAuthResult> = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("username", username)
-            .put("email", email)
             .put("password", password)
             .put("deviceName", deviceName)
+        if (!email.isNullOrBlank()) body.put("email", email.trim())
         postJson("${serverUrl.trimEnd('/')}/api/v1/auth/register", body, auth = false) { parseAuth(it) }
     }
 
@@ -237,7 +237,7 @@ class CoreAccountClient(
             user = CoreAccountUser(
                 id = u.getString("id"),
                 username = u.getString("username"),
-                email = u.getString("email"),
+                email = if (u.isNull("email")) null else u.optString("email").takeIf { it.isNotBlank() },
                 createdAt = u.optLong("createdAt"),
             ),
             accessToken = j.getString("accessToken"),
