@@ -314,6 +314,7 @@
     <string name="mine_donate_title">支持 FuwaStream</string>
     <string name="mine_donate_desc">通过 Trakteer 帮助支付域名、服务器和开发费用。</string>
     <string name="nobar_title">一起看</string>
+    <string name="nobar_home_subtitle">直接输入房间码加入，无需先打开番剧</string>
     <string name="nobar_create">创建房间</string>
     <string name="nobar_join">加入</string>
     <string name="nobar_code_label">房间代码</string>

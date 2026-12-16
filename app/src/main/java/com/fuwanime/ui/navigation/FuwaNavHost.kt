@@ -353,6 +353,19 @@ private fun FuwaNavHostBody(
         }
     }
 
+    val nobarHost by container.nobarHostFlow.collectAsStateWithLifecycle(initialValue = null)
+    val navScope = rememberCoroutineScope()
+
+    suspend fun joinNobarRoom(code: String) {
+        val room = container.nobarSession
+        val started = container.nobarHostFlow.first() != null && room.join(code) &&
+            withTimeoutOrNull(10_000) { room.remoteState.filterNotNull().first() }?.also { nav.navigate(Routes.player(it.animeId, it.episodeId, "")) } != null
+        if (!started) {
+            room.leave()
+            Toast.makeText(nobarContext, R.string.nobar_err_notfound, Toast.LENGTH_LONG).show()
+        }
+    }
+
     // Deep links from a notification, shortcut or widget.
     LaunchedEffect(initialTarget) {
         when (val target = initialTarget ?: return@LaunchedEffect) {
@@ -364,16 +377,7 @@ private fun FuwaNavHostBody(
             is LaunchTarget.Resume -> resumeRoute(container.libraryRepository.historyEntry(target.episodeId))?.let { nav.navigate(it) }
             is LaunchTarget.Episode -> nav.navigate(Routes.player(target.animeId, target.episodeId, target.number))
             is LaunchTarget.MangaChapter -> nav.navigate(Routes.mangaReader(target.mangaId, target.chapterId))
-            is LaunchTarget.Nobar -> {
-                // Join, then open the host's episode once the room reports it; give up quietly after 10 s.
-                val room = container.nobarSession
-                val started = container.nobarHostFlow.first() != null && room.join(target.code) &&
-                    withTimeoutOrNull(10_000) { room.remoteState.filterNotNull().first() }?.also { nav.navigate(Routes.player(it.animeId, it.episodeId, "")) } != null
-                if (!started) {
-                    room.leave()
-                    Toast.makeText(nobarContext, R.string.nobar_err_notfound, Toast.LENGTH_LONG).show()
-                }
-            }
+            is LaunchTarget.Nobar -> joinNobarRoom(target.code)
         }
         onInitialTargetConsumed()
     }
@@ -482,6 +486,8 @@ private fun FuwaNavHostBody(
                                     onMangaContinue = { h -> nav.navigate(Routes.mangaReader(h.mangaId, h.chapterId)) },
                                     onSchedule = { nav.navigateTab(Routes.SCHEDULE) },
                                     onExplore = { g -> openExplore(g, false) },
+                                    nobarAvailable = nobarHost != null,
+                                    onJoinNobar = { code -> navScope.launch { joinNobarRoom(code) } },
                                 )
                                 }
                             } }

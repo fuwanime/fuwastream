@@ -320,6 +320,7 @@
     <string name="mine_donate_title">Support FuwaStream</string>
     <string name="mine_donate_desc">Help cover domain, server and development costs via Trakteer.</string>
     <string name="nobar_title">Watch party</string>
+    <string name="nobar_home_subtitle">Join a room by code straight from Home</string>
     <string name="nobar_create">Create room</string>
     <string name="nobar_join">Join</string>
     <string name="nobar_code_label">Room code</string>
