@@ -401,12 +401,10 @@ class MangaRepository(
         if (forceRefresh) loadPages(chapterId) else pagesFlight.get(chapterId) { loadPages(chapterId) }
 
     private suspend fun loadPages(chapterId: String): List<String> {
-        val pages = sources.forId(chapterId)
+        return sources.forId(chapterId)
             ?.let { liveSource(chapterId).let { s -> tracked(s.id) { s.pages(chapterId) } } }
             .orEmpty()
             .filter { it.isNotBlank() }
-        if (pages.isEmpty()) throw java.io.IOException("No readable pages for $chapterId")
-        return pages
     }
 
     /**
