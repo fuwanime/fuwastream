@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/brand/banner-v42-clean.webp" alt="FuwaStream: teman nonton anime dan baca manga di Android dan Desktop" width="100%">
+<img src="docs/brand/banner-v42-final.webp" alt="FuwaStream: teman nonton anime dan baca manga di Android dan Desktop" width="100%">
 
 <br>
 
