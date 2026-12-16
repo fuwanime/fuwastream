@@ -335,7 +335,7 @@ class MangaReaderViewModel(
                         )
                     }
                 },
-                loadPages = { perfSpan("reader.pages") { downloads.localPages(chapterId) ?: freshPrefetched(chapterId) ?: repo.pages(chapterId) } },
+                loadPages = { perfSpan("reader.pages") { downloads.localPages(chapterId) ?: freshPrefetched(chapterId) ?: repo.pagesWithFallback(mangaId, chapterId, start.chapters) } },
                 loadDetails = {
                     val manga = start.manga ?: repo.detail(mangaId)
                     manga to start.chapters.ifEmpty {
@@ -624,6 +624,9 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                         shape = RoundedCornerShape(8.dp),
                     )
                 }
+            }
+            originalPages.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                ErrorState(UiText(R.string.manga_detail_no_chapters), onRetry = { vm.open(state.requestedId.ifEmpty { chapterId }) })
             }
             else -> key(chapter.id) {
                 val label = chapterLabel(chapter)
@@ -1038,7 +1041,7 @@ fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
                 )
             }
         }
-        if (state.error != null || state.chapter == null || state.pages == null) {
+        if (state.error != null || state.chapter == null || state.pages.isNullOrEmpty()) {
             IconButton(onClick = onBack, modifier = Modifier.statusBarsPadding().padding(4.dp)) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mine_back), tint = Color.White)
             }

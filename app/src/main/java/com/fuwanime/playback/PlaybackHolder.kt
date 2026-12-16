@@ -12,8 +12,10 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.fuwanime.data.remote.AnimeApiService
@@ -67,8 +69,11 @@ class PlaybackHolder(private val app: Application, private val videoHttpClient: 
         val http = OkHttpDataSource.Factory(videoHttpClient).setUserAgent(AnimeApiService.USER_AGENT)
         // DefaultDataSource routes file:// (offline downloads) locally and everything else through OkHttp.
         val dataSource = DefaultDataSource.Factory(app, http)
-        return ExoPlayer.Builder(app)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource))
+        // Enable software decoder fallback for 1080p MKV streams (e.g. Hi10P / High-profile H.264) that hardware codecs reject.
+        val renderers = DefaultRenderersFactory(app).setEnableDecoderFallback(true)
+        val extractors = DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true)
+        return ExoPlayer.Builder(app, renderers)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSource, extractors))
             // The 50 s default runs dry on a slow host; read up to 2 minutes ahead and wait longer before resuming after a stall.
             .setLoadControl(
                 DefaultLoadControl.Builder()

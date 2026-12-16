@@ -401,7 +401,54 @@ class MangaRepository(
         if (forceRefresh) loadPages(chapterId) else pagesFlight.get(chapterId) { loadPages(chapterId) }
 
     private suspend fun loadPages(chapterId: String): List<String> {
-        return sources.forId(chapterId)?.let { liveSource(chapterId).let { s -> tracked(s.id) { s.pages(chapterId) } } }.orEmpty()
+        val pages = sources.forId(chapterId)
+            ?.let { liveSource(chapterId).let { s -> tracked(s.id) { s.pages(chapterId) } } }
+            .orEmpty()
+            .filter { it.isNotBlank() }
+        if (pages.isEmpty()) throw java.io.IOException("No readable pages for $chapterId")
+        return pages
+    }
+
+    /**
+     * Loads pages for [chapterId]; if the primary source fails or returns empty (e.g. 502/timeout),
+     * automatically tries alternate sources in [knownChapters] that carry the same chapter number.
+     */
+    suspend fun pagesWithFallback(
+        mangaId: String,
+        chapterId: String,
+        knownChapters: List<MangaChapter> = emptyList(),
+    ): List<String> {
+        val primaryErr = try {
+            val direct = pages(chapterId)
+            if (direct.isNotEmpty()) return direct
+            java.io.IOException("No readable pages for $chapterId")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e
+        }
+        val pool = (knownChapters + mergedCache[mangaId].orEmpty() + ownChapterCache[mangaId].orEmpty()).distinctBy { it.id }
+        val target = pool.firstOrNull { it.id == chapterId }
+        val targetNum = target?.let(::numberKey) ?: throw primaryErr
+        val primaryPrefix = chapterId.substringBefore(':', "")
+        val alts = pool.filter { c ->
+            c.id != chapterId &&
+                c.externalUrl == null &&
+                c.pages > 0 &&
+                c.id.substringBefore(':', "") != primaryPrefix &&
+                numberKey(c) == targetNum
+        }
+        for (alt in alts) {
+            val loaded = try {
+                pages(alt.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (loaded.isNotEmpty()) return loaded
+        }
+        throw primaryErr
     }
 
     /** Aggregated genre list from all anime/manga sources used by FuwaStream (deduped, cleaned). */
