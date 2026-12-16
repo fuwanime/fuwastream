@@ -17,6 +17,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Settings
@@ -58,6 +60,8 @@ fun ModeTopBar(
     /** Passed in: this bar sits outside the LocalReduceMotion provider. */
     reduceMotion: Boolean,
     onProfile: () -> Unit,
+    accountSignedIn: Boolean = false,
+    onAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -70,6 +74,12 @@ fun ModeTopBar(
                 Spacer(Modifier.weight(1f))
                 IconWithTooltip(stringResource(R.string.mine_donate_title), Icons.Rounded.Favorite, onSupport, tint = MaterialTheme.colorScheme.onSurface)
                 IconWithTooltip(stringResource(R.string.browse_settings), Icons.Rounded.Settings, onSettings, tint = MaterialTheme.colorScheme.onSurface)
+                IconWithTooltip(
+                    stringResource(if (accountSignedIn) R.string.account_section_title else R.string.account_tab_login),
+                    if (accountSignedIn) Icons.Rounded.CloudDone else Icons.Rounded.AccountCircle,
+                    onAccount,
+                    tint = if (accountSignedIn) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
                 if (profile != null) TopBarAvatar(profile, reduceMotion, onProfile)
             }
             if (incognito) {
