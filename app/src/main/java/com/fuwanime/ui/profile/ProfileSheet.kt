@@ -44,7 +44,14 @@ fun ProfileSheet(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AvatarWithBorder(p.equippedBorder?.let { ProfileRules.border(it) }, 112.dp, reduceMotion)
+            val isCustomBorder = p.equippedBorder == com.fuwanime.data.ProfileRepository.CUSTOM_BORDER_ID && !p.customBorderPath.isNullOrBlank()
+            AvatarWithBorder(
+                border = if (isCustomBorder) null else p.equippedBorder?.let { ProfileRules.border(it) },
+                size = 112.dp,
+                reduceMotion = reduceMotion,
+                avatarPath = p.customAvatarPath,
+                customBorderPath = if (isCustomBorder) p.customBorderPath else null,
+            )
             Text(p.name.ifBlank { stringResource(R.string.profile_default_name) }, style = MaterialTheme.typography.headlineSmall)
             val levelColor = Color(ProfileRules.levels[p.level - 1].color)
             Text(
@@ -66,6 +73,22 @@ fun ProfileSheet(
                     onClick = { onEquip(null) },
                     label = { Text(stringResource(R.string.profile_border_none)) },
                 )
+                if (!p.customBorderPath.isNullOrBlank()) {
+                    FilterChip(
+                        selected = isCustomBorder,
+                        onClick = { onEquip(com.fuwanime.data.ProfileRepository.CUSTOM_BORDER_ID) },
+                        label = { Text(stringResource(R.string.profile_border_custom)) },
+                        leadingIcon = {
+                            AvatarWithBorder(
+                                border = null,
+                                size = 24.dp,
+                                reduceMotion = true,
+                                avatarPath = p.customAvatarPath,
+                                customBorderPath = p.customBorderPath,
+                            )
+                        },
+                    )
+                }
                 ProfileRules.borders.forEach { b ->
                     val unlocked = b.id in p.unlockedBorders
                     FilterChip(
@@ -74,7 +97,7 @@ fun ProfileSheet(
                         enabled = unlocked,
                         label = { Text(stringResource(borderRes(b.id))) },
                         leadingIcon = {
-                            if (unlocked) AvatarWithBorder(b, 24.dp, reduceMotion = true)
+                            if (unlocked) AvatarWithBorder(b, 24.dp, reduceMotion = true, avatarPath = p.customAvatarPath)
                             else Icon(Icons.Rounded.Lock, stringResource(R.string.profile_border_locked), Modifier.size(14.dp))
                         },
                     )

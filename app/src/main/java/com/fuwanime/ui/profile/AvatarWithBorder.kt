@@ -32,47 +32,90 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.times
+import coil3.compose.AsyncImage
 import com.fuwanime.R
 import com.fuwanime.data.BorderDef
 import com.fuwanime.data.ProfileRules
+import java.io.File
 
-/** Default avatar; the profile has no photo because nothing is uploaded anywhere. */
+/** Default avatar; kept as a legacy constant for tests. */
 internal const val AVATAR = "😺"
 
 /**
  * The local avatar with its equipped border, at any size (top bar, sheet, profile).
- * The ring is drawn, not an image: flat for common, a two-tone sweep for rare, a slowly turning sweep for epic.
+ * Supports both a user-picked [avatarPath] (falls back to the FuwaStream mascot) and a user-picked
+ * [customBorderPath] rendered as an outer circular frame ring around the avatar.
  */
 @Composable
-fun AvatarWithBorder(border: BorderDef?, size: Dp, reduceMotion: Boolean, modifier: Modifier = Modifier) {
-    val ringWidth = max(3.dp, 0.09f * size)
+fun AvatarWithBorder(
+    border: BorderDef?,
+    size: Dp,
+    reduceMotion: Boolean,
+    modifier: Modifier = Modifier,
+    avatarPath: String? = null,
+    customBorderPath: String? = null,
+) {
+    val customBorderFile = remember(customBorderPath) {
+        customBorderPath?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.exists() }
+    }
+    val customAvatarFile = remember(avatarPath) {
+        avatarPath?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.exists() }
+    }
+    val ringWidth = max(3.dp, (if (customBorderFile != null) 0.11f else 0.09f) * size)
     val gap = 1.dp
     val surface = MaterialTheme.colorScheme.surface
     val fallback = MaterialTheme.colorScheme.outlineVariant
     val colors = border?.let { b -> ProfileRules.ringColors(b).map { Color(it) } } ?: listOf(fallback, fallback)
-    val angle = ringAngle(ProfileRules.ringAnimates(border, reduceMotion))
+    val angle = ringAngle(customBorderFile == null && ProfileRules.ringAnimates(border, reduceMotion))
     Box(
-        modifier.size(size).drawBehind {
-            val w = ringWidth.toPx()
-            // Read the angle here, in the draw phase, so a turning ring never recomposes.
-            rotate(angle.value) {
-                drawCircle(Brush.sweepGradient(colors, center), radius = (this.size.minDimension - w) / 2f, style = Stroke(w))
-            }
-            val g = gap.toPx()
-            drawCircle(surface, radius = this.size.minDimension / 2f - w - g / 2f, style = Stroke(g))
-        },
+        modifier.size(size).then(
+            if (customBorderFile != null) Modifier
+            else Modifier.drawBehind {
+                val w = ringWidth.toPx()
+                // Read the angle here, in the draw phase, so a turning ring never recomposes.
+                rotate(angle.value) {
+                    drawCircle(Brush.sweepGradient(colors, center), radius = (this.size.minDimension - w) / 2f, style = Stroke(w))
+                }
+                val g = gap.toPx()
+                drawCircle(surface, radius = this.size.minDimension / 2f - w - g / 2f, style = Stroke(g))
+            },
+        ),
         contentAlignment = Alignment.Center,
     ) {
+        if (customBorderFile != null) {
+            AsyncImage(
+                model = customBorderFile,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().clip(CircleShape),
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(ringWidth)
+                    .clip(CircleShape)
+                    .background(surface),
+            )
+        }
         Box(
             Modifier.fillMaxSize().padding(ringWidth + gap).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                painter = painterResource(R.drawable.fuwa_avatar_mascot),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            if (customAvatarFile != null) {
+                AsyncImage(
+                    model = customAvatarFile,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Image(
+                    painter = painterResource(R.drawable.fuwa_avatar_mascot),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
     }
 }

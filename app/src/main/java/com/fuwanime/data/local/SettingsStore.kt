@@ -142,6 +142,9 @@ internal object Keys {
     val bookmarkHintShown = booleanPreferencesKey("bookmark_hint_shown")
     /** The pinned airing countdown (see PinnedAiring); device state, kept out of backups. */
     val pinAiring = stringPreferencesKey("pin_airing")
+    /** Local file paths for user-picked custom avatar photo and custom border image; device-only. */
+    val customAvatarPath = stringPreferencesKey("profile_custom_avatar_path")
+    val customBorderPath = stringPreferencesKey("profile_custom_border_path")
 }
 
 /** Where and how the backup file is written; all keys start with "backup_" so the backup itself skips them. */
@@ -179,6 +182,18 @@ class SettingsStore(private val context: Context) {
     val pinnedAiring: Flow<PinnedAiring?> = pinnedAiringRaw.map { decodePin(it) }
     suspend fun setPinnedAiring(pin: PinnedAiring?) = context.dataStore.edit {
         if (pin == null) it.remove(Keys.pinAiring) else it[Keys.pinAiring] = encodePin(pin)
+    }
+
+    /** Local file path of the user-picked custom profile photo, or null to use the mascot default. */
+    val customAvatarPath: Flow<String?> = context.dataStore.data.map { it[Keys.customAvatarPath] }
+    suspend fun setCustomAvatarPath(path: String?) = context.dataStore.edit {
+        if (path.isNullOrBlank()) it.remove(Keys.customAvatarPath) else it[Keys.customAvatarPath] = path
+    }
+
+    /** Local file path of the user-picked custom border image, or null when unset. */
+    val customBorderPath: Flow<String?> = context.dataStore.data.map { it[Keys.customBorderPath] }
+    suspend fun setCustomBorderPath(path: String?) = context.dataStore.edit {
+        if (path.isNullOrBlank()) it.remove(Keys.customBorderPath) else it[Keys.customBorderPath] = path
     }
 
     /** False until the player's one-line bookmark hint has been shown (or tapped away) once. */

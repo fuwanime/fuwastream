@@ -39,4 +39,9 @@
     <string name="profile_title_10">God</string>
     <string name="profile_avatar_cd">Profile, level %1$d, %2$s</string>
     <string name="profile_open_full">View full profile</string>
+    <string name="profile_avatar_change">Change photo</string>
+    <string name="profile_avatar_reset">Reset photo</string>
+    <string name="profile_border_custom">Custom</string>
+    <string name="profile_border_pick_image">Add from image</string>
+    <string name="profile_border_clear_custom">Remove custom border</string>
 </resources>

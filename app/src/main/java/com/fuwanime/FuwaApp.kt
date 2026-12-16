@@ -118,7 +118,7 @@ class AppContainer(private val app: Application) {
         }
     }
     val collectionListRepository = CollectionListRepository(database)
-    val profileRepository = ProfileRepository(database, incognito)
+    val profileRepository = ProfileRepository(database, incognito, settingsStore.customAvatarPath, settingsStore.customBorderPath)
     val mangaLibrary = MangaLibrary(database, incognito)
     private val animeStack = com.fuwanime.data.AnimeStack(
         httpClient = httpClient,
