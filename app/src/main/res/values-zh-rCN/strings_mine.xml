@@ -340,6 +340,16 @@
     <string name="nobar_chat_slow">消息发送太快</string>
     <string name="nobar_close_chat">关闭聊天</string>
     <string name="nobar_waiting_host">已加入，等待房主开始播放</string>
+    <string name="nobar_guide_title">一起看的使用方法</string>
+    <string name="nobar_guide_step1_title">创建房间</string>
+    <string name="nobar_guide_step1_desc">打开任意番剧并播放一集，然后打开播放器设置，选择“一起看”→“创建房间”。</string>
+    <string name="nobar_guide_step2_title">分享房间码</string>
+    <string name="nobar_guide_step2_desc">点按“分享房间码”，把房间码或链接发给朋友。</string>
+    <string name="nobar_guide_step3_title">朋友加入</string>
+    <string name="nobar_guide_step3_desc">朋友在首页点击“加入”并输入房间码，或直接打开链接。</string>
+    <string name="nobar_guide_step4_title">一起观看</string>
+    <string name="nobar_guide_step4_desc">房主控制播放、暂停和切换剧集。开启“所有人可控制”后，所有成员都可以操作。</string>
+    <string name="nobar_guide_continue">知道了，输入房间码</string>
     <string name="nobar_room_code_cd">房间代码 %1$s</string>
     <string name="whats_new_body_3_7_2">• 对只提供 MKV 版本的 Otakudesu 剧集，现在也能找到 1080p</string>
     <string name="mine_source_order">视频来源顺序</string>
