@@ -36,6 +36,9 @@ enum class MangaOrder { POPULAR, LATEST, RELEVANCE }
 
 data class MangaPage(val items: List<Manga>, val total: Int, val offset: Int)
 
+/** One page of a single source for the Explore source chips; [hasMore] says another page may follow. */
+data class SourcePage(val items: List<Manga>, val hasMore: Boolean)
+
 /** Rawkuma is searched by title, or browsed only under the explicit Manga chip. */
 internal fun shouldUseRawkuma(query: String, type: MangaType?, hasGenreFilter: Boolean): Boolean =
     type != MangaType.MANHWA && type != MangaType.MANHUA &&
@@ -221,6 +224,71 @@ class MangaRepository(
             ?: MangaPage(emptyList(), 0, 0)
 
     fun language(): String = appLanguage()
+
+    /** Ids of the enabled sources, in rank order; Explore shows one chip for each. */
+    fun exploreSourceIds(): List<String> = sources.list.map { it.id }
+
+    /**
+     * One page (1-based) of exactly one source, for the Explore source chips. A blank [query] browses the source's
+     * popular/latest listing, otherwise it searches it. Never throws: a source that fails or times out gives an empty page.
+     * WEBTOON has no listing, so it answers searches only.
+     */
+    suspend fun browseSource(
+        sourceId: String,
+        page: Int,
+        query: String = "",
+        type: MangaType? = null,
+        genre: String? = null,
+        order: MangaOrder = MangaOrder.POPULAR,
+    ): SourcePage {
+        val q = query.trim()
+        val pageNum = page.coerceAtLeast(1)
+        suspend fun <T> guarded(timeoutMs: Long, fallback: T, block: suspend () -> T): T =
+            runSuspendCatching { withTimeoutOrNull(timeoutMs) { block() } }.getOrNull() ?: fallback
+        val none = SourcePage(emptyList(), false)
+        // Searches have no paging on most sources: page 1 carries everything, later pages are empty.
+        suspend fun searchPage(items: List<Manga>) = if (pageNum == 1) SourcePage(visible(items), false) else none
+        return when (sourceId) {
+            "sh" -> {
+                val s = shinigami ?: return none
+                val p = guarded(ID_TIMEOUT_MS, null) {
+                    if (q.isBlank()) s.browse("popularity", null, pageNum, type?.slug) else s.browse(null, q, pageNum)
+                } ?: return none
+                SourcePage(visible(p.items), p.items.isNotEmpty() && p.offset + p.items.size < p.total)
+            }
+            "km" -> {
+                val s = komiku ?: return none
+                if (q.isNotBlank()) return searchPage(guarded(ID_TIMEOUT_MS, emptyList()) { s.search(q) })
+                val p = guarded(ID_TIMEOUT_MS, null) { s.browse("meta_value_num", pageNum, type?.slug, genre) } ?: return none
+                SourcePage(visible(p.items), p.items.isNotEmpty())
+            }
+            "wt" -> {
+                val s = webtoon ?: return none
+                if (q.isBlank()) none else searchPage(guarded(ID_TIMEOUT_MS, emptyList()) { s.search(q) })
+            }
+            "kk" -> {
+                val s = kakaManga ?: return none
+                if (q.isNotBlank()) return searchPage(guarded(EN_TIMEOUT_MS, emptyList()) { s.search(q) })
+                val p = guarded(EN_TIMEOUT_MS, null) { s.browse(pageNum, order) } ?: return none
+                SourcePage(visible(p.items), p.items.isNotEmpty())
+            }
+            "mp" -> {
+                val s = mangaPark ?: return none
+                if (q.isNotBlank()) return searchPage(guarded(EN_TIMEOUT_MS, emptyList()) { s.search(q) })
+                val p = guarded(EN_TIMEOUT_MS, null) { s.browse(pageNum) } ?: return none
+                SourcePage(visible(p.items), p.items.isNotEmpty())
+            }
+            "rk" -> {
+                val s = rawkuma ?: return none
+                // Rawkuma is raw Japanese manga: it never fills Manhwa/Manhua.
+                if (type == MangaType.MANHWA || type == MangaType.MANHUA) return none
+                if (q.isNotBlank()) return searchPage(guarded(RAWKUMA_TIMEOUT_MS, emptyList()) { s.search(q) })
+                val p = guarded(RAWKUMA_TIMEOUT_MS, null) { s.browse(pageNum) } ?: return none
+                SourcePage(visible(p.items), p.items.isNotEmpty())
+            }
+            else -> none
+        }
+    }
 
     /** A MangaPark/MangaKakalot entry for a title (tries each name), or null. */
     suspend fun findOnComix(names: List<String>): Manga? = findEnglish(names)
@@ -415,6 +483,8 @@ class MangaRepository(
         mangaId: String,
         chapterId: String,
         knownChapters: List<MangaChapter> = emptyList(),
+        /** True when the title was opened from one Explore source chip: never read the chapter from another source. */
+        sameSourceOnly: Boolean = false,
     ): List<String> {
         val primaryErr = try {
             val direct = pages(chapterId)
@@ -425,6 +495,7 @@ class MangaRepository(
         } catch (e: Exception) {
             e
         }
+        if (sameSourceOnly) throw primaryErr
         val pool = (knownChapters + mergedCache[mangaId].orEmpty() + ownChapterCache[mangaId].orEmpty()).distinctBy { it.id }
         val target = pool.firstOrNull { it.id == chapterId }
         val targetNum = target?.let(::numberKey) ?: throw primaryErr
