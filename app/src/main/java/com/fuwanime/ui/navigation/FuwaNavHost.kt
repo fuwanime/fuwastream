@@ -173,12 +173,17 @@ internal object Routes {
     const val LEGAL = "legal/{type}"
     const val SOURCE_STATUS = "source_status"
     const val STORAGE = "storage"
-    const val MANGA_DETAIL = "manga/{mangaId}?from={from}"
+    const val MANGA_DETAIL = "manga/{mangaId}?from={from}&src={src}"
 
-    /** [from] names the row the cover was tapped in; it keys the shared poster transition. */
-    fun mangaDetail(id: String, from: String? = null) = "manga/${Uri.encode(id)}?from=${Uri.encode(from.orEmpty())}"
-    const val MANGA_READER = "manga/{mangaId}/read/{chapterId}"
-    fun mangaReader(mangaId: String, chapterId: String) = "manga/${Uri.encode(mangaId)}/read/${Uri.encode(chapterId)}"
+    /**
+     * [from] names the row the cover was tapped in; it keys the shared poster transition. [src] is the Explore source chip the
+     * title was opened under ("sh", "km", ...); blank means every source's chapters are merged.
+     */
+    fun mangaDetail(id: String, from: String? = null, src: String? = null) =
+        "manga/${Uri.encode(id)}?from=${Uri.encode(from.orEmpty())}&src=${Uri.encode(src.orEmpty())}"
+    const val MANGA_READER = "manga/{mangaId}/read/{chapterId}?src={src}"
+    fun mangaReader(mangaId: String, chapterId: String, src: String? = null) =
+        "manga/${Uri.encode(mangaId)}/read/${Uri.encode(chapterId)}?src=${Uri.encode(src.orEmpty())}"
 
     const val NOVEL = "novel"
     const val NOVEL_DETAIL = "novel/{slug}"
@@ -344,6 +349,7 @@ private fun FuwaNavHostBody(
     var accountSheet by rememberSaveable { mutableStateOf(false) }
     val accountAuth by container.accountAuthStore.state.collectAsStateWithLifecycle()
     val openMangaFrom: OpenManga = { id, from -> nav.navigate(Routes.mangaDetail(id, from)) }
+    val openMangaInSource: (String, String, String) -> Unit = { id, from, src -> nav.navigate(Routes.mangaDetail(id, from, src)) }
     val openManga: (String) -> Unit = { openMangaFrom(it, "") }
     // Fresh Explore entry (no restoreState) so the new genre/focus arguments take effect.
     val openExplore: (String?, Boolean) -> Unit = { genre, focus ->
@@ -504,7 +510,8 @@ private fun FuwaNavHostBody(
                                     focusSearch = entry.arguments?.getBoolean("focus") == true,
                                     onAnimeClick = openAnime,
                                     onMangaClick = openMangaFrom,
-                                    onNovelClick = { nav.navigate(Routes.NOVEL) },
+                                    onMangaSourceClick = openMangaInSource,
+                                    onNovelOpen = { nav.navigate(Routes.novelDetail(it)) },
                                     mangaMode = reading,
                                     genre = entry.arguments?.getString("genre").orEmpty(),
                                 )
@@ -515,15 +522,18 @@ private fun FuwaNavHostBody(
                             arguments = listOf(
                                 navArgument("mangaId") { type = NavType.StringType },
                                 navArgument("from") { type = NavType.StringType; defaultValue = "" },
+                                navArgument("src") { type = NavType.StringType; defaultValue = "" },
                             ),
                         ) { entry ->
                             val id = entry.arguments?.getString("mangaId").orEmpty()
+                            val src = entry.arguments?.getString("src").orEmpty()
                             Scoped {
                                 MangaDetailRoute(
                                     id,
                                     origin = entry.from(),
+                                    source = src,
                                     onBack = { nav.popBackStack() },
-                                    onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c)) },
+                                    onRead = { m, c -> nav.navigate(Routes.mangaReader(m, c, src)) },
                                     onGenre = { g ->
                                         // A manga genre only makes sense in the reading-mode Explore.
                                         modeScope.launch {
@@ -539,12 +549,14 @@ private fun FuwaNavHostBody(
                             arguments = listOf(
                                 navArgument("mangaId") { type = NavType.StringType },
                                 navArgument("chapterId") { type = NavType.StringType },
+                                navArgument("src") { type = NavType.StringType; defaultValue = "" },
                             ),
                         ) { entry ->
                             Scoped {
                                 MangaReaderRoute(
                                     entry.arguments?.getString("mangaId").orEmpty(),
                                     entry.arguments?.getString("chapterId").orEmpty(),
+                                    source = entry.arguments?.getString("src").orEmpty(),
                                     onBack = { nav.popBackStack() },
                                 )
                             }

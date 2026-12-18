@@ -1,6 +1,18 @@
 package com.fuwanime.ui.manga
 import com.fuwanime.ui.components.FuwaLoading
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.fuwanime.ui.novel.NovelCatalogue
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +35,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AssistChip
@@ -139,6 +152,10 @@ data class MangaExploreState(
     val tagIds: Set<String> = emptySet(),
     val tags: List<MangaTag> = emptyList(),
     val type: MangaType? = null,
+    /** Registry id of the chosen source chip ("sh", "km", ...); null = Semua (all sources merged). */
+    val source: String? = null,
+    /** Registry ids of the sources that get a chip, in rank order. */
+    val sources: List<String> = emptyList(),
     val results: List<Manga> = emptyList(),
     val total: Int = 0,
     val loading: Boolean = true,
@@ -161,7 +178,13 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
     private var moreJob: Job? = null
     private var started = false
 
-    private data class Applied(val q: String = "", val status: MangaStatus? = null, val tags: Set<String> = emptySet(), val type: MangaType? = null)
+    private data class Applied(
+        val q: String = "",
+        val status: MangaStatus? = null,
+        val tags: Set<String> = emptySet(),
+        val type: MangaType? = null,
+        val source: String? = null,
+    )
 
     // What the shown results were fetched with (the query is debounced, so it can lag behind state.query).
     private var applied = Applied()
@@ -172,16 +195,19 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
     private var englishHasMore = true
     private var indoHasMore = true
     private var englishError: UiText? = null
+    private var sourcePage = 0
+    private var sourceHasMore = true
 
     /** Starts the search pipeline when manga mode is first shown. */
     fun start() {
         if (started) return
         started = true
+        _state.update { it.copy(sources = repo.exploreSourceIds()) }
         viewModelScope.launch {
             // Empty query (initial load, or cleared) applies at once; typing waits 400 ms.
             val query = _state.map { it.query }.debounce { if (it.isEmpty()) 0L else 400L }.distinctUntilChanged()
-            val filters = _state.map { Triple(it.status, it.tagIds, it.type) }.distinctUntilChanged()
-            combine(query, filters, retry) { q, f, _ -> Applied(q, f.first, f.second, f.third) }
+            val filters = _state.map { Applied("", it.status, it.tagIds, it.type, it.source) }.distinctUntilChanged()
+            combine(query, filters, retry) { q, f, _ -> f.copy(q = q) }
                 .collectLatest { applied = it; loadFirst(it) }
         }
         viewModelScope.launch {
@@ -196,6 +222,9 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
     fun toggleTag(id: String) = _state.update { it.copy(tagIds = if (id in it.tagIds) it.tagIds - id else it.tagIds + id) }
     fun clearFilters() = _state.update { it.copy(query = "", status = null, tagIds = emptySet(), type = null) }
     fun setType(t: MangaType?) = _state.update { it.copy(type = t) }
+
+    /** Picks the source chip: one source id lists only that source, null (Semua) merges every source as before. */
+    fun setSource(id: String?) = _state.update { if (it.source == id) it else it.copy(source = id) }
     fun reload() { repo.clearHttpCache(); retry.update { it + 1 } }
 
     /** Shows one genre: try tag filter if known, else as a text search. */
@@ -222,6 +251,8 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
         englishHasMore = true
         indoHasMore = true
         englishError = null
+        sourcePage = 0
+        sourceHasMore = true
     }
 
     private suspend fun loadFirst(a: Applied) {
@@ -245,6 +276,10 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
 
     private suspend fun fetchNextBatch(a: Applied, initial: Boolean, generation: Int) {
         if (_state.value.generation != generation) return
+        if (a.source != null) {
+            fetchSourceBatch(a, a.source, initial, generation)
+            return
+        }
         val searching = a.q.isNotBlank()
         val nextEnglishPage = if (englishHasMore) englishPage + 1 else -1
         val nextIndoPage = if (indoHasMore) indoPage + 1 else -1
@@ -339,19 +374,53 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
 
     private fun stateSnapshotGeneration(): Int = _state.value.generation
 
+    private fun anyMore(): Boolean = if (applied.source != null) sourceHasMore else englishHasMore || indoHasMore
+
+    /** Source chip mode: pages of one source only, filled to a screenful the same way as the merged list. */
+    private suspend fun fetchSourceBatch(a: Applied, source: String, initial: Boolean, generation: Int) {
+        val next = sourcePage + 1
+        // Komiku can filter by one genre itself; hits are marked with it, as in the merged list.
+        val genre = if (source == "km" && a.q.isBlank() && a.tags.size == 1) a.tags.first() else null
+        val page = repo.browseSource(source, next, a.q, a.type, genre, orderFor(a.q))
+        if (_state.value.generation != generation) return
+        sourcePage = next
+        var fresh = 0
+        page.items.forEach { m ->
+            if (seenIds.add(m.id)) { fresh++; raw += if (genre != null) m.copy(tags = listOf(genre)) else m }
+        }
+        // A page with nothing new means the source ignores the page number (or ran out): stop instead of looping.
+        sourceHasMore = page.hasMore && fresh > 0
+        refilter()
+        val filtered = _state.value.results
+        if (filtered.size < PAGE_BATCH && sourceHasMore && _state.value.generation == generation) {
+            // Client-side filters (status/genre/type) can drop many items; keep fetching to fill the screen.
+            fetchSourceBatch(a, source, initial = false, generation = generation)
+            return
+        }
+        _state.update {
+            it.copy(
+                loading = false,
+                loadingMore = false,
+                total = if (sourceHasMore) filtered.size + 1 else filtered.size,
+                error = null,
+                catalogDown = false,
+            )
+        }
+    }
+
     private fun refilter(): Int {
         val a = applied
         val filtered = filterManga(dedupeByTitle(raw.toList()), a.status, a.type, a.tags)
-        val hasMore = englishHasMore || indoHasMore
+        val hasMore = anyMore()
         _state.update { it.copy(results = filtered, total = if (hasMore) filtered.size + 1 else filtered.size) }
         return filtered.size
     }
 }
 
-/** One compact filter row: unified Genre+Status sheet, active genre pills, Manga/Manhwa/Manhua format chips, and Light Novel shortcut. */
+/** One compact filter row: unified Genre+Status sheet, active genre pills and Manga/Manhwa/Manhua format chips. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MangaFilterBar(state: MangaExploreState, vm: MangaExploreViewModel, onNovelClick: () -> Unit = {}) {
+fun MangaFilterBar(state: MangaExploreState, vm: MangaExploreViewModel) {
     var genresOpen by remember { mutableStateOf(false) }
     val filterCount = state.tagIds.size + (if (state.status != null) 1 else 0)
     val tagNames = remember(state.tags) { state.tags.associate { it.id to it.name } }
@@ -377,14 +446,6 @@ fun MangaFilterBar(state: MangaExploreState, vm: MangaExploreViewModel, onNovelC
         items(MangaType.entries, key = { it.name }) { t ->
             FuwaChip(t.label, selected = state.type == t, onClick = { vm.setType(if (state.type == t) null else t) })
         }
-        item(key = "lightNovel") {
-            FuwaChip(
-                label = stringResource(R.string.reading_tab_light_novel),
-                selected = false,
-                onClick = onNovelClick,
-                leadingIcon = { Icon(Icons.Rounded.MenuBook, null, Modifier.size(16.dp)) },
-            )
-        }
     }
     if (genresOpen) {
         GenreSheet(
@@ -408,6 +469,85 @@ fun MangaFilterBar(state: MangaExploreState, vm: MangaExploreViewModel, onNovelC
     }
 }
 
+/** Source chips: "Semua" merges every source, any other chip lists (and later opens chapters of) that one source only. */
+@Composable
+fun MangaSourceBar(state: MangaExploreState, vm: MangaExploreViewModel) {
+    val colors = MaterialTheme.colorScheme
+    val dot: @Composable () -> Unit = { Box(Modifier.size(8.dp).background(colors.primary, CircleShape)) }
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        item(key = "srcAll") {
+            FuwaChip(
+                label = stringResource(R.string.manga_filter_all),
+                selected = state.source == null,
+                onClick = { vm.setSource(null) },
+                leadingIcon = if (state.source == null) dot else null,
+            )
+        }
+        items(state.sources, key = { "src-$it" }) { id ->
+            FuwaChip(
+                label = sourceLabel("$id:"),
+                selected = state.source == id,
+                onClick = { vm.setSource(id) },
+                leadingIcon = if (state.source == id) dot else null,
+            )
+        }
+    }
+}
+
+/** What Explore lists: comics from the sources, or light novels. */
+enum class ReadingKind { COMIC, NOVEL }
+
+/** Floating Komik | Novel switch above the bottom bar; colours come from the app theme. */
+@Composable
+fun ReadingKindToggle(kind: ReadingKind, onChange: (ReadingKind) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
+        Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            KindSegment(stringResource(R.string.explore_kind_comic), Icons.Rounded.MenuBook, kind == ReadingKind.COMIC) { onChange(ReadingKind.COMIC) }
+            KindSegment(stringResource(R.string.explore_kind_novel), Icons.Rounded.AutoStories, kind == ReadingKind.NOVEL) { onChange(ReadingKind.NOVEL) }
+        }
+    }
+}
+
+@Composable
+private fun KindSegment(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(if (selected) colors.primaryContainer else Color.Transparent)
+            .then(if (selected) Modifier.border(1.dp, colors.primary.copy(alpha = 0.6f), shape) else Modifier)
+            .clickable(onClick = onClick)
+            .defaultMinSize(minWidth = 112.dp, minHeight = 44.dp)
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            label.uppercase(),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 @Composable
 fun MangaResultsGrid(state: MangaExploreState, vm: MangaExploreViewModel, onMangaClick: OpenManga, topPad: Dp) {
     // A new first page starts with a fresh grid state, so it opens at the top.
@@ -421,7 +561,8 @@ private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewM
     LaunchedEffect(last, state.results.size, state.total) {
         if (state.results.isNotEmpty() && shouldLoadMore(last, state.results.size, state.total)) vm.loadMore(state.generation)
     }
-    val bottom = 24.dp + LocalNavBarPadding.current
+    // Extra room so the last row is not hidden by the floating Komik | Novel switch.
+    val bottom = 24.dp + LocalNavBarPadding.current + 64.dp
     when {
         state.loading && state.results.isEmpty() -> LazyVerticalGrid(
             columns = GridCells.Adaptive(108.dp),
@@ -432,6 +573,17 @@ private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewM
         ) { items(12) { PosterSkeleton() } }
 
         state.error != null && state.results.isEmpty() -> Box(Modifier.padding(top = topPad)) { ErrorState(state.error, vm::reload) }
+
+        state.source == "wt" && state.query.isBlank() -> Box(Modifier.padding(top = topPad)) {
+            // WEBTOON has no public listing to browse; it can only be searched.
+            MessageState(
+                icon = Icons.Rounded.Search,
+                title = stringResource(R.string.manga_source_search_only_title),
+                message = stringResource(R.string.manga_source_search_only_hint),
+                actionLabel = null,
+                onAction = null,
+            )
+        }
 
         state.results.isEmpty() -> Box(Modifier.padding(top = topPad)) {
             MessageState(
@@ -479,24 +631,35 @@ private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewM
     }
 }
 
-/** Reading-mode Explore: a catalogue that lists popular titles at once, narrowed by search and filters. */
+/**
+ * Reading-mode Explore: a catalogue that lists popular titles at once, narrowed by search, source chips and filters.
+ * [onMangaClick] opens a title from "Semua"; [onMangaSourceClick] opens one picked under a source chip, with that source's id,
+ * so its chapter list only shows that source's chapters. A floating switch flips the page between comics and light novels.
+ */
 @Composable
-fun MangaCatalogueScreen(focusSearch: Boolean, genre: String, onMangaClick: OpenManga, onNovelClick: () -> Unit) {
+fun MangaCatalogueScreen(
+    focusSearch: Boolean,
+    genre: String,
+    onMangaClick: OpenManga,
+    onMangaSourceClick: (mangaId: String, from: String, source: String) -> Unit,
+    onNovelOpen: (slug: String) -> Unit,
+) {
     val vm: MangaExploreViewModel = fuwaViewModel { c, _ -> MangaExploreViewModel(c.mangaRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    var kind by rememberSaveable { mutableStateOf(ReadingKind.COMIC) }
     LaunchedEffect(Unit) { vm.start() }
-    LaunchedEffect(focusSearch) { if (focusSearch) focusRequester.requestFocus() }
+    LaunchedEffect(focusSearch) { if (focusSearch) { kind = ReadingKind.COMIC; focusRequester.requestFocus() } }
     // Saved with the nav entry, so coming back from a detail page does not re-apply (and wipe the user's filters).
     var genreApplied by rememberSaveable(genre) { mutableStateOf(false) }
     LaunchedEffect(genre) {
-        if (genre.isNotBlank() && !genreApplied) { genreApplied = true; vm.applyGenre(genre) }
+        if (genre.isNotBlank() && !genreApplied) { genreApplied = true; kind = ReadingKind.COMIC; vm.applyGenre(genre) }
     }
     val colors = MaterialTheme.colorScheme
     var headerPx by remember { mutableIntStateOf(0) }
     var headerOffset by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(state.query, state.status, state.tagIds, state.type) { headerOffset = 0f }
+    LaunchedEffect(state.query, state.status, state.tagIds, state.type, state.source) { headerOffset = 0f }
     val collapse = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -506,42 +669,65 @@ fun MangaCatalogueScreen(focusSearch: Boolean, genre: String, onMangaClick: Open
         }
     }
     val headerDp = with(LocalDensity.current) { headerPx.toDp() }
+    // A title picked under a source chip remembers that source; under "Semua" it keeps the merged chapter list.
+    val open: OpenManga = { id, from ->
+        val src = state.source
+        if (src == null) onMangaClick(id, from) else onMangaSourceClick(id, from, src)
+    }
 
-    Box(Modifier.fillMaxSize().clipToBounds().nestedScroll(collapse)) {
-        MangaResultsGrid(state, vm, onMangaClick, topPad = headerDp)
-        Column(
-            Modifier
-                .offset { IntOffset(0, headerOffset.roundToInt()) }
-                .background(colors.background)
-                .onSizeChanged { headerPx = it.height }
-                .padding(top = 8.dp, bottom = 6.dp),
-        ) {
-            TextField(
-                value = state.query,
-                onValueChange = vm::onQueryChange,
-                placeholder = { Text(stringResource(R.string.browse_search_reading)) },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                trailingIcon = {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = { vm.onQueryChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.browse_clear)) }
-                    }
-                },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyLarge,
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = colors.surfaceContainerHigh,
-                    unfocusedContainerColor = colors.surfaceContainerHigh,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    cursorColor = colors.primary,
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focusRequester),
-            )
-            Spacer(Modifier.height(8.dp))
-            MangaFilterBar(state, vm, onNovelClick = onNovelClick)
+    Box(Modifier.fillMaxSize().clipToBounds()) {
+        if (kind == ReadingKind.COMIC) {
+            Box(Modifier.fillMaxSize().nestedScroll(collapse)) {
+                MangaResultsGrid(state, vm, open, topPad = headerDp)
+                Column(
+                    Modifier
+                        .offset { IntOffset(0, headerOffset.roundToInt()) }
+                        .background(colors.background)
+                        .onSizeChanged { headerPx = it.height }
+                        .padding(top = 8.dp, bottom = 6.dp),
+                ) {
+                    TextField(
+                        value = state.query,
+                        onValueChange = vm::onQueryChange,
+                        placeholder = {
+                            Text(
+                                state.source?.let { stringResource(R.string.browse_search_in_source, sourceLabel("$it:")) }
+                                    ?: stringResource(R.string.browse_search_all_sources),
+                            )
+                        },
+                        leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                        trailingIcon = {
+                            if (state.query.isNotEmpty()) {
+                                IconButton(onClick = { vm.onQueryChange("") }) { Icon(Icons.Rounded.Close, stringResource(R.string.browse_clear)) }
+                            }
+                        },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyLarge,
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = colors.surfaceContainerHigh,
+                            unfocusedContainerColor = colors.surfaceContainerHigh,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            cursorColor = colors.primary,
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focusRequester),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    MangaSourceBar(state, vm)
+                    Spacer(Modifier.height(4.dp))
+                    MangaFilterBar(state, vm)
+                }
+            }
+        } else {
+            NovelCatalogue(onNovel = onNovelOpen, onBack = null, embedded = true, bottomPad = LocalNavBarPadding.current + 72.dp)
         }
+        ReadingKindToggle(
+            kind = kind,
+            onChange = { kind = it },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = LocalNavBarPadding.current + 12.dp),
+        )
     }
 }

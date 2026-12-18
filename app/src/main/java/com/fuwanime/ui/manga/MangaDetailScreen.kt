@@ -185,7 +185,12 @@ class MangaDetailViewModel(
     private val library: MangaLibrary,
     private val downloadRepo: MangaDownloadRepository,
     private val collections: CollectionListRepository,
+    /** Explore source chip the title was opened under ("sh", ...); only that source's chapters are listed. Blank = all sources merged. */
+    private val source: String = "",
 ) : ViewModel() {
+    /** Scoped to one source, and the opened title really belongs to it. */
+    private val sourceOnly: Boolean get() = source.isNotBlank() && id.startsWith("$source:")
+
     val downloads: StateFlow<Map<String, MangaDownloadEntity>> =
         downloadRepo.forManga(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
@@ -229,6 +234,20 @@ class MangaDetailViewModel(
                 else {
                     val error = when (e) { is UiTextException -> e.text; else -> e.friendlyText() }
                     Remote(error = error)
+                }
+                return@launch
+            }
+            if (sourceOnly) {
+                // Opened under a source chip: this source's own chapters, nothing merged in from the others.
+                remote.value = Remote(manga = manga)
+                try {
+                    val own = repo.chapters(id, fresh = fresh)
+                    remote.value = remote.value.copy(chapters = own)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val offline = downloadRepo.offline(id)
+                    remote.value = if (offline.isNotEmpty()) remote.value.copy(chapters = offline) else remote.value.copy(chaptersError = e.friendlyText())
                 }
                 return@launch
             }
@@ -317,8 +336,9 @@ class MangaDetailViewModel(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MangaDetailRoute(mangaId: String, origin: String?, onBack: () -> Unit, onRead: (mangaId: String, chapterId: String) -> Unit, onGenre: (String) -> Unit) {
-    val vm: MangaDetailViewModel = fuwaViewModel(key = "manga-$mangaId") { c, _ -> MangaDetailViewModel(mangaId, c.mangaRepository, c.mangaLibrary, c.mangaDownloads, c.collectionListRepository) }
+fun MangaDetailRoute(mangaId: String, origin: String?, source: String = "", onBack: () -> Unit, onRead: (mangaId: String, chapterId: String) -> Unit, onGenre: (String) -> Unit) {
+    // The source is part of the key: the same title opened under a chip and under "Semua" lists different chapters.
+    val vm: MangaDetailViewModel = fuwaViewModel(key = "manga-$mangaId-$source") { c, _ -> MangaDetailViewModel(mangaId, c.mangaRepository, c.mangaLibrary, c.mangaDownloads, c.collectionListRepository, source) }
     val state by vm.state.collectAsStateWithLifecycle()
     ReportDrawnWhen { state.chapters != null }
     val downloads by vm.downloads.collectAsStateWithLifecycle()

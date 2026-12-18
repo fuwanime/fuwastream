@@ -36,4 +36,10 @@
     <string name="reading_schedule_estimated_daily">Sekitar tiap hari</string>
     <string name="reading_schedule_estimated_note">Perkiraan dari tanggal chapter sebelumnya; bisa meleset.</string>
     <string name="reading_schedule_unknown">Belum cukup data atau hiatus</string>
+    <string name="explore_kind_comic">Komik</string>
+    <string name="explore_kind_novel">Novel</string>
+    <string name="browse_search_all_sources">Cari dari semua sumber...</string>
+    <string name="browse_search_in_source">Cari di %1$s...</string>
+    <string name="manga_source_search_only_title">WEBTOON hanya bisa dicari</string>
+    <string name="manga_source_search_only_hint">Ketik judul di kolom cari untuk mencari di WEBTOON.</string>
 </resources>

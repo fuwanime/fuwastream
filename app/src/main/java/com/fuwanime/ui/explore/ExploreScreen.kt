@@ -134,8 +134,16 @@ private val GeneralAnimeGenres = listOf(
 )
 
 @Composable
-fun ExploreRoute(focusSearch: Boolean, onAnimeClick: OpenAnime, onMangaClick: OpenManga, onNovelClick: () -> Unit, mangaMode: Boolean = false, genre: String = "") {
-    if (mangaMode) MangaCatalogueScreen(focusSearch, genre, onMangaClick, onNovelClick) else AnimeExploreRoute(focusSearch, onAnimeClick, onMangaClick)
+fun ExploreRoute(
+    focusSearch: Boolean,
+    onAnimeClick: OpenAnime,
+    onMangaClick: OpenManga,
+    onMangaSourceClick: (mangaId: String, from: String, source: String) -> Unit,
+    onNovelOpen: (slug: String) -> Unit,
+    mangaMode: Boolean = false,
+    genre: String = "",
+) {
+    if (mangaMode) MangaCatalogueScreen(focusSearch, genre, onMangaClick, onMangaSourceClick, onNovelOpen) else AnimeExploreRoute(focusSearch, onAnimeClick, onMangaClick)
 }
 
 @Composable
