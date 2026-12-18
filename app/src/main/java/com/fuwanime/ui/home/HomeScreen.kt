@@ -483,11 +483,20 @@ private fun HomeNobarJoinSheet(
 ) {
     var rawCode by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
+    // The how-to comes first; "continue" reveals the join-by-code form. Survives rotation.
+    var guideDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
+        if (!guideDone) {
+            com.fuwanime.ui.components.NobarGuide(
+                onContinue = { guideDone = true },
+                modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            )
+            return@ModalBottomSheet
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
