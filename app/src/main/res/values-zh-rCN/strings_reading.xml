@@ -36,4 +36,10 @@
     <string name="reading_schedule_estimated_daily">大约每天</string>
     <string name="reading_schedule_estimated_note">根据以往章节日期预估，可能有出入。</string>
     <string name="reading_schedule_unknown">数据不足或休刊中</string>
+    <string name="explore_kind_comic">漫画</string>
+    <string name="explore_kind_novel">小说</string>
+    <string name="browse_search_all_sources">搜索所有来源…</string>
+    <string name="browse_search_in_source">在 %1$s 中搜索…</string>
+    <string name="manga_source_search_only_title">WEBTOON 仅支持搜索</string>
+    <string name="manga_source_search_only_hint">请在搜索框输入标题以搜索 WEBTOON。</string>
 </resources>
