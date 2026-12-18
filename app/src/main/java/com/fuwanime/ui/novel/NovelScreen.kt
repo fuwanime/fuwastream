@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.fuwanime.FuwaApp
@@ -29,7 +30,19 @@ import java.io.IOException
 
 /** Browse + search light novels. Tap opens the detail; "Lanjut baca" jumps back into a chapter. */
 @Composable
-fun NovelRoute(onNovel: (String) -> Unit, onBack: () -> Unit) {
+fun NovelRoute(onNovel: (String) -> Unit, onBack: () -> Unit) = NovelCatalogue(onNovel, onBack)
+
+/**
+ * The novel list with its search field. [onBack] null hides the back arrow; [embedded] drops the status-bar and window insets
+ * because the page already sits inside Explore, and [bottomPad] keeps the last card clear of the bottom bar and the Komik | Novel switch.
+ */
+@Composable
+fun NovelCatalogue(
+    onNovel: (String) -> Unit,
+    onBack: (() -> Unit)?,
+    embedded: Boolean = false,
+    bottomPad: Dp = 0.dp,
+) {
     val context = LocalContext.current
     val repo = (context.applicationContext as FuwaApp).container.novelRepository
     val scope = rememberCoroutineScope()
@@ -57,12 +70,14 @@ fun NovelRoute(onNovel: (String) -> Unit, onBack: () -> Unit) {
     }
 
     Scaffold(
+        contentWindowInsets = if (embedded) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 12.dp, top = 8.dp),
+                Modifier.fillMaxWidth().then(if (embedded) Modifier else Modifier.statusBarsPadding())
+                    .padding(start = if (onBack != null) 4.dp else 16.dp, end = 12.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, stringResource(R.string.novel_back)) }
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.Rounded.ArrowBack, stringResource(R.string.novel_back)) }
                 OutlinedTextField(
                     query,
                     { query = it },
@@ -88,7 +103,7 @@ fun NovelRoute(onNovel: (String) -> Unit, onBack: () -> Unit) {
             }
             else -> LazyColumn(
                 Modifier.fillMaxSize().padding(pad),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomPad),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(novels, key = { it.slug }) { novel ->
