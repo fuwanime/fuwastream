@@ -543,7 +543,7 @@ fun MangaDetailRoute(mangaId: String, origin: String?, source: String = "", onBa
                                         }
                                     }
                                 }
-                                val shown = ranges.getOrNull(rangeIndex)?.let { chapters.slice(it) } ?: chapters
+                                val shown = (ranges.getOrNull(rangeIndex)?.let { chapters.slice(it) } ?: chapters).distinctBy { it.id }
                                 item(key = "chDownload") {
                                     Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp), contentAlignment = Alignment.CenterEnd) {
                                         TextButton(onClick = { queue(shown) }) {
