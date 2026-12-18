@@ -340,6 +340,16 @@
     <string name="nobar_chat_slow">Pesan terlalu cepat</string>
     <string name="nobar_close_chat">Tutup chat</string>
     <string name="nobar_waiting_host">Bergabung. Menunggu host memulai episode</string>
+    <string name="nobar_guide_title">Cara nonton bareng</string>
+    <string name="nobar_guide_step1_title">Buat ruangan</string>
+    <string name="nobar_guide_step1_desc">Buka anime apa saja, putar episodenya, lalu buka menu pengaturan pemutar dan pilih Nonton bareng → Buat ruangan.</string>
+    <string name="nobar_guide_step2_title">Bagikan kode</string>
+    <string name="nobar_guide_step2_desc">Ketuk Bagikan kode, lalu kirim kode atau tautan ruangan ke temanmu.</string>
+    <string name="nobar_guide_step3_title">Teman bergabung</string>
+    <string name="nobar_guide_step3_desc">Temanmu memasukkan kode di Beranda lewat tombol Gabung, atau langsung membuka tautannya.</string>
+    <string name="nobar_guide_step4_title">Tonton bersama</string>
+    <string name="nobar_guide_step4_desc">Host mengatur putar, jeda, dan episode. Aktifkan Semua boleh kontrol kalau semua anggota boleh mengatur.</string>
+    <string name="nobar_guide_continue">Sudah paham, masukkan kode</string>
     <string name="nobar_room_code_cd">Kode ruangan %1$s</string>
     <string name="whats_new_body_3_7_2">• 1080p dari Otakudesu sekarang ketemu juga buat episode yang cuma punya versi MKV</string>
     <string name="mine_source_order">Urutan sumber video</string>
