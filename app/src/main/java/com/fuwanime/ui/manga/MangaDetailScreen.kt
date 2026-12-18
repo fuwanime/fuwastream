@@ -557,7 +557,7 @@ fun MangaDetailRoute(mangaId: String, origin: String?, source: String = "", onBa
                                     }
                                 }
                                 // Full-width single-column chapter rows so chapter titles, dates, and download icons never crush on 360dp phones.
-                                items(shown, key = { it.id }) { c ->
+                                items(shown.distinctBy { it.id }, key = { it.id }) { c ->
                                     ChapterRow(
                                         c = c,
                                         read = isRead(c),
