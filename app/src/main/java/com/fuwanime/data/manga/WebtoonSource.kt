@@ -262,7 +262,8 @@ class WebtoonSource(private val client: OkHttpClient) : MangaSource {
         // Canvas translations can carry a global episodeNo offset (e.g. an Indonesian dub of a
         // canvas title starting at 41), so chapter numbers would show "41" with no 1–40 anywhere.
         // Renumber by reading order instead: titles that already start at 1 keep identical numbers.
-        val numbered = all.mapIndexed { i, c -> c.copy(number = (i + 1).toString()) }
+        // Cursor pages can overlap, so one episode may arrive twice; the id is the list key in the UI and must be unique.
+        val numbered = all.distinctBy { it.id }.mapIndexed { i, c -> c.copy(number = (i + 1).toString()) }
         return pickChapters(numbered, language)
     }
 
