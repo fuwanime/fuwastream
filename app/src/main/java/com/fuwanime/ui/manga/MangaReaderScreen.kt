@@ -230,7 +230,10 @@ class MangaReaderViewModel(
     /** Updates the launcher widget and shortcut after progress is stored (saves are debounced to about one a second). */
     private val refreshHomeSurfaces: () -> Unit = {},
     private val appContext: Context,
+    /** Explore source chip the title was opened under; chapters and page fallbacks stay in that source. Blank = all sources. */
+    private val source: String = "",
 ) : ViewModel() {
+    private val sourceOnly: Boolean get() = source.isNotBlank() && mangaId.startsWith("$source:")
     private val _state = MutableStateFlow(ReaderState())
     val state: StateFlow<ReaderState> = _state.asStateFlow()
 
@@ -335,11 +338,11 @@ class MangaReaderViewModel(
                         )
                     }
                 },
-                loadPages = { perfSpan("reader.pages") { downloads.localPages(chapterId) ?: freshPrefetched(chapterId) ?: repo.pagesWithFallback(mangaId, chapterId, start.chapters) } },
+                loadPages = { perfSpan("reader.pages") { downloads.localPages(chapterId) ?: freshPrefetched(chapterId) ?: repo.pagesWithFallback(mangaId, chapterId, start.chapters, sourceOnly) } },
                 loadDetails = {
                     val manga = start.manga ?: repo.detail(mangaId)
                     manga to start.chapters.ifEmpty {
-                        val all = repo.mergedChapters(manga)
+                        val all = if (sourceOnly) repo.chapters(mangaId) else repo.mergedChapters(manga)
                         val merged = traceSection("reader.mergeChapters") { readerLanguage(all, chapterId, repo.language())?.let { mergeChapters(all, it) } ?: all }
                         all.firstOrNull { it.id == chapterId }?.let { withChapter(merged, it) } ?: merged
                     }
@@ -546,10 +549,10 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 
 @OptIn(FlowPreview::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun MangaReaderRoute(mangaId: String, chapterId: String, onBack: () -> Unit) {
+fun MangaReaderRoute(mangaId: String, chapterId: String, source: String = "", onBack: () -> Unit) {
     val ctx = LocalContext.current
-    val vm: MangaReaderViewModel = fuwaViewModel(key = "reader-$mangaId-$chapterId") { c, _ ->
-        MangaReaderViewModel(mangaId, chapterId, c.mangaRepository, c.mangaLibrary, c.settingsStore, c.mangaDownloads, c.mangaTranslator, c.appScope, ctx.cacheDir, c.profileRepository, c::refreshHomeSurfaces, ctx.applicationContext)
+    val vm: MangaReaderViewModel = fuwaViewModel(key = "reader-$mangaId-$chapterId-$source") { c, _ ->
+        MangaReaderViewModel(mangaId, chapterId, c.mangaRepository, c.mangaLibrary, c.settingsStore, c.mangaDownloads, c.mangaTranslator, c.appScope, ctx.cacheDir, c.profileRepository, c::refreshHomeSurfaces, ctx.applicationContext, source)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val storedMode by vm.readerMode.collectAsStateWithLifecycle()
