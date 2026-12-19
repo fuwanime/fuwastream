@@ -73,8 +73,8 @@ fun pickChapters(all: List<MangaChapter>, preferred: String): List<MangaChapter>
         pool.filter { it.externalUrl == null && it.pages > 0 }.ifEmpty { pool }.maxBy { it.publishAt }
     }
     val (parsable, odd) = picked.partition { it.number?.toBigDecimalOrNull() != null }
-    return parsable.sortedBy { it.number!!.toBigDecimal() } +
-        (odd + oneshots).sortedBy { it.publishAt }
+    return (parsable.sortedBy { it.number!!.toBigDecimal() } +
+        (odd + oneshots).sortedBy { it.publishAt }).distinctBy { it.id }
 }
 
 /** One entry per title: a later entry whose title matches an earlier one (either side's alt titles) is dropped. */
@@ -211,8 +211,9 @@ fun mergeChapters(all: List<MangaChapter>, lang: ChapterLang): List<MangaChapter
     // Oneshots have no number to match on; take them from one source only so they don't show twice.
     val bestOneshotRank = oneshots.filter { it.readable() }.ifEmpty { oneshots }.minOfOrNull { sourceRank(it.id) }
     val (parsable, odd) = picked.partition { it.number?.toBigDecimalOrNull() != null }
-    return parsable.sortedBy { it.number!!.toBigDecimal() } +
-        (odd + oneshots.filter { sourceRank(it.id) == bestOneshotRank }).sortedBy { it.publishAt }
+    // distinctBy: two numbers (or a oneshot) may still share one id; list keys downstream must be unique.
+    return (parsable.sortedBy { it.number!!.toBigDecimal() } +
+        (odd + oneshots.filter { sourceRank(it.id) == bestOneshotRank }).sortedBy { it.publishAt }).distinctBy { it.id }
 }
 
 /** A comic's origin; each source filters by it server-side. */

@@ -346,6 +346,16 @@
     <string name="nobar_chat_slow">Messages too fast</string>
     <string name="nobar_close_chat">Close chat</string>
     <string name="nobar_waiting_host">Joined. Waiting for the host to start an episode</string>
+    <string name="nobar_guide_title">How watch party works</string>
+    <string name="nobar_guide_step1_title">Create a room</string>
+    <string name="nobar_guide_step1_desc">Open any anime, play an episode, then open the player settings and choose Watch party → Create room.</string>
+    <string name="nobar_guide_step2_title">Share the code</string>
+    <string name="nobar_guide_step2_desc">Tap Share code and send the room code or link to your friends.</string>
+    <string name="nobar_guide_step3_title">Friends join</string>
+    <string name="nobar_guide_step3_desc">Your friends enter the code on Home with the Join button, or open the link directly.</string>
+    <string name="nobar_guide_step4_title">Watch together</string>
+    <string name="nobar_guide_step4_desc">The host controls play, pause and episodes. Turn on Everyone can control to let all members do it.</string>
+    <string name="nobar_guide_continue">Got it, enter code</string>
     <string name="nobar_room_code_cd">Room code %1$s</string>
     <string name="whats_new_body_3_7_2">• Otakudesu 1080p now also found for episodes that only offer it as MKV</string>
     <string name="mine_source_order">Video source order</string>

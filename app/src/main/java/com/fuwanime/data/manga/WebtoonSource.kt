@@ -123,28 +123,34 @@ fun parseWebtoonEpisodes(json: String, language: String): List<MangaChapter> {
     val chapters = ArrayList<MangaChapter>()
     var i = json.indexOf("\"episodeList\"")
     if (i < 0) return chapters
-    var end = json.indexOf(']', i)
-    while (i < end) {
-        val no = webtoonJsonString(json, "episodeNo", i)?.toLongOrNull() ?: break
-        val title = webtoonJsonString(json, "episodeTitle", i)
-        val viewerLink = webtoonJsonString(json, "viewerLink", i)
-        val at = webtoonJsonString(json, "exposureDateMillis", i)?.toLongOrNull()
-        if (viewerLink == null) break
-        // Cover-art/notice rows carry no readable panels and are dropped; pages=1 marks the rest readable.
-        chapters += MangaChapter(
-            id = WT_PREFIX + "/" + viewerLink.removePrefix("/") + "/",
-            number = no.toString(),
-            title = title?.takeUnless { it.isBlank() },
-            language = language,
-            group = "WEBTOON",
-            pages = 1,
-            externalUrl = null,
-            publishAt = parseYmdt(at),
-        )
-        i = json.indexOf("\"episodeNo\"", i + 12)
-        if (i < 0 || i > end) break
+    val end = json.indexOf(']', i).let { if (it < 0) json.length else it }
+    // Start at the first episode object; every field below is read from that object only.
+    i = json.indexOf("\"episodeNo\"", i).takeIf { it in 0 until end } ?: return chapters
+    while (i in 0 until end) {
+        val next = json.indexOf("\"episodeNo\"", i + 12).takeIf { it in 0 until end } ?: end
+        val seg = json.substring(i, next)
+        val no = webtoonJsonString(seg, "episodeNo")?.toLongOrNull()
+        val viewerLink = webtoonJsonString(seg, "viewerLink")
+        // An object without a number or viewer link is skipped, never given the next object's link (that made duplicate ids).
+        if (no != null && viewerLink != null) {
+            val title = webtoonJsonString(seg, "episodeTitle")
+            val at = webtoonJsonString(seg, "exposureDateMillis")?.toLongOrNull()
+            // Cover-art/notice rows carry no readable panels and are dropped; pages=1 marks the rest readable.
+            chapters += MangaChapter(
+                id = WT_PREFIX + "/" + viewerLink.removePrefix("/") + "/",
+                number = no.toString(),
+                title = title?.takeUnless { it.isBlank() },
+                language = language,
+                group = "WEBTOON",
+                pages = 1,
+                externalUrl = null,
+                publishAt = parseYmdt(at),
+            )
+        }
+        i = next
     }
-    return chapters
+    // The same viewer path twice would crash LazyColumn (duplicate key); keep the first.
+    return chapters.distinctBy { it.id }
 }
 
 // ---------------------------------------------------------------------------

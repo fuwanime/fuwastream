@@ -1060,7 +1060,7 @@ private fun ChapterPicker(chapters: List<MangaChapter>, currentId: String, onPic
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Text(stringResource(R.string.manga_reader_pick), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         LazyColumn(state = listState, modifier = Modifier.navigationBarsPadding()) {
-            items(chapters, key = { it.id }) { c ->
+            items(chapters.distinctBy { it.id }, key = { it.id }) { c ->
                 val current = c.id == currentId
                 Row(Modifier.fillMaxWidth().clickable { onPick(c.id) }.padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(

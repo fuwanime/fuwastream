@@ -340,6 +340,16 @@
     <string name="nobar_chat_slow">Mesej terlalu pantas</string>
     <string name="nobar_close_chat">Tutup sembang</string>
     <string name="nobar_waiting_host">Telah menyertai. Menunggu hos memulakan episod</string>
+    <string name="nobar_guide_title">Cara tonton bersama</string>
+    <string name="nobar_guide_step1_title">Buat bilik</string>
+    <string name="nobar_guide_step1_desc">Buka mana-mana anime, mainkan episod, kemudian buka tetapan pemain dan pilih Tonton bersama → Buat bilik.</string>
+    <string name="nobar_guide_step2_title">Kongsi kod</string>
+    <string name="nobar_guide_step2_desc">Ketik Kongsi kod, kemudian hantar kod atau pautan bilik kepada rakan.</string>
+    <string name="nobar_guide_step3_title">Rakan menyertai</string>
+    <string name="nobar_guide_step3_desc">Rakan memasukkan kod di Utama melalui butang Sertai, atau terus membuka pautan.</string>
+    <string name="nobar_guide_step4_title">Tonton bersama</string>
+    <string name="nobar_guide_step4_desc">Hos mengawal main, jeda dan episod. Hidupkan Semua boleh kawal jika semua ahli boleh mengawal.</string>
+    <string name="nobar_guide_continue">Faham, masukkan kod</string>
     <string name="nobar_room_code_cd">Kod bilik %1$s</string>
     <string name="whats_new_body_3_7_2">• 1080p Otakudesu kini ditemui juga untuk episod yang hanya ada versi MKV</string>
     <string name="mine_source_order">Susunan sumber video</string>
