@@ -131,15 +131,15 @@ class MetaLogicTest {
 
     @Test fun sourceTitlesPickMangaSource() {
         val m = withRelations(
-            AniListRelationEdge("SEQUEL", AniListRelationNode("ANIME", "TV", AniListTitle("Sousou no Frieren 2nd Season", null, null))),
-            AniListRelationEdge("SOURCE", AniListRelationNode("MANGA", "MANGA", AniListTitle("Sousou no Frieren", "Frieren: Beyond Journey's End", "葬送のフリーレン"), listOf("Sousou no Frieren", " "))),
+            AniListRelationEdge("SEQUEL", AniListRelationNode(type = "ANIME", format = "TV", title = AniListTitle("Sousou no Frieren 2nd Season", null, null))),
+            AniListRelationEdge("SOURCE", AniListRelationNode(type = "MANGA", format = "MANGA", title = AniListTitle("Sousou no Frieren", "Frieren: Beyond Journey's End", "葬送のフリーレン"), synonyms = listOf("Sousou no Frieren", " "))),
         )
         assertEquals(listOf("Sousou no Frieren", "Frieren: Beyond Journey's End"), sourceMangaTitles(m))
         assertEquals(listOf("Sousou no Frieren", "Frieren: Beyond Journey's End"), metaOf(m).sourceTitles)
     }
 
     @Test fun sourceTitlesIgnoreNovels() {
-        val m = withRelations(AniListRelationEdge("SOURCE", AniListRelationNode("MANGA", "NOVEL", AniListTitle("Re:Zero kara Hajimeru Isekai Seikatsu", null, null))))
+        val m = withRelations(AniListRelationEdge("SOURCE", AniListRelationNode(type = "MANGA", format = "NOVEL", title = AniListTitle("Re:Zero kara Hajimeru Isekai Seikatsu", null, null))))
         assertEquals(emptyList<String>(), sourceMangaTitles(m))
         assertEquals(emptyList<String>(), sourceMangaTitles(media(1, "X", 2023)))
     }
