@@ -67,8 +67,9 @@ jobs:
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT }}
-          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN }}
-          GHCR_PULL_USER: ${{ secrets.GHCR_PULL_USER }}
+          # Fall back to the workflow token (packages: write on this job) when no dedicated GHCR pull token is set.
+          GHCR_PULL_TOKEN: ${{ secrets.GHCR_PULL_TOKEN || github.token }}
+          GHCR_PULL_USER: ${{ secrets.GHCR_PULL_USER || github.actor }}
           IMAGE_TAG: ${{ steps.meta.outputs.image }}:sha-${{ github.sha }}
           DEPLOY_CADDY: ${{ inputs.deploy_caddy }}
         run: |
