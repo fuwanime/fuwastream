@@ -4,6 +4,7 @@ import android.app.Application
 import com.fuwanime.data.nobar.ChatLimiter
 import com.fuwanime.data.nobar.Connection
 import com.fuwanime.data.nobar.NobarSession
+import com.fuwanime.data.nobar.PublicRoom
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -147,5 +148,38 @@ class NobarSessionTest {
     @Test fun chatRejectsTooLongBlankAndBurst() {
         assertFalse(session.chat("x".repeat(151)))
         assertFalse(session.chat("   "))
+    }
+
+    @Test fun createPublicSendsPublicHelloAndHostCanToggle() {
+        val room = Room(); enqueueCreate(); server.enqueue(MockResponse().withWebSocketUpgrade(room))
+        assertEquals("ABC234", wait { session.create(public = true) })
+        val hello = room.received.poll(5, TimeUnit.SECONDS)!!
+        assertEquals(true, hello.getBoolean("host")); assertEquals(true, hello.getBoolean("public"))
+        wait { session.isHost.first { it } }
+        session.setPublic(false)
+        val frame = generateSequence { room.received.poll(2, TimeUnit.SECONDS) }.first { it.getString("t") == "public" }
+        assertEquals(false, frame.getBoolean("on"))
+    }
+
+    @Test fun privateCreateOmitsPublicAndGuestCannotToggle() {
+        val room = Room(hostId = "d9"); server.enqueue(MockResponse().withWebSocketUpgrade(room))
+        wait { session.join("ABC234") }
+        wait { session.me.first { it != null } }
+        assertEquals(false, room.received.poll(5, TimeUnit.SECONDS)!!.has("public"))
+        assertFalse(session.isHost.value)
+        session.setPublic(true) // ignored: not the host
+        room.socket!!.send("""{"t":"public","on":true}""")
+        wait { session.isPublic.first { it } }
+        val frames = generateSequence { room.received.poll(500, TimeUnit.MILLISECONDS) }.toList().filter { it.getString("t") != "ping" }
+        assertTrue(frames.none { it.getString("t") == "public" })
+    }
+
+    @Test fun publicRoomsParsesListAndToleratesFailure() {
+        server.enqueue(MockResponse().setBody("""{"rooms":[{"code":"ABC234","host":"Andra","members":2,"anime":"a1","episode":"e1","title":"One Piece","at":99}]}"""))
+        val rooms = wait { session.publicRooms() }
+        assertEquals(listOf(PublicRoom("ABC234", "Andra", 2, "a1", "e1", "One Piece", 99)), rooms)
+        assertEquals("/rooms", server.takeRequest().path)
+        server.enqueue(MockResponse().setResponseCode(500))
+        assertEquals(emptyList<PublicRoom>(), wait { session.publicRooms() })
     }
 }

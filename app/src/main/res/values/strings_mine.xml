@@ -351,6 +351,13 @@
     <string name="nobar_guide_step4_desc">Host mengatur putar, jeda, dan episode. Aktifkan Semua boleh kontrol kalau semua anggota boleh mengatur.</string>
     <string name="nobar_guide_continue">Sudah paham, masukkan kode</string>
     <string name="nobar_room_code_cd">Kode ruangan %1$s</string>
+    <string name="nobar_create_public">Buka room publik</string>
+    <string name="nobar_public_switch">Room publik</string>
+    <string name="nobar_public_title">Room publik</string>
+    <string name="nobar_public_empty">Belum ada room publik</string>
+    <string name="nobar_public_refresh">Muat ulang</string>
+    <string name="nobar_public_host">Host %1$s</string>
+    <string name="nobar_public_members">%1$d anggota</string>
     <string name="whats_new_body_3_7_2">• 1080p dari Otakudesu sekarang ketemu juga buat episode yang cuma punya versi MKV</string>
     <string name="mine_source_order">Urutan sumber video</string>
     <string name="mine_source_order_desc">Sumber teratas dicoba duluan saat cari cadangan dan kualitas 1080p. Default: resolusi terbaik dulu.</string>

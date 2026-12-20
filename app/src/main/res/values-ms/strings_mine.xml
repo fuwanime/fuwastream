@@ -351,6 +351,13 @@
     <string name="nobar_guide_step4_desc">Hos mengawal main, jeda dan episod. Hidupkan Semua boleh kawal jika semua ahli boleh mengawal.</string>
     <string name="nobar_guide_continue">Faham, masukkan kod</string>
     <string name="nobar_room_code_cd">Kod bilik %1$s</string>
+    <string name="nobar_create_public">Buka bilik awam</string>
+    <string name="nobar_public_switch">Bilik awam</string>
+    <string name="nobar_public_title">Bilik awam</string>
+    <string name="nobar_public_empty">Belum ada bilik awam</string>
+    <string name="nobar_public_refresh">Muat semula</string>
+    <string name="nobar_public_host">Hos %1$s</string>
+    <string name="nobar_public_members">%1$d ahli</string>
     <string name="whats_new_body_3_7_2">• 1080p Otakudesu kini ditemui juga untuk episod yang hanya ada versi MKV</string>
     <string name="mine_source_order">Susunan sumber video</string>
     <string name="mine_source_order_desc">Sumber teratas dicuba dahulu untuk sandaran dan naik taraf 1080p. Lalai: resolusi terbaik dahulu.</string>

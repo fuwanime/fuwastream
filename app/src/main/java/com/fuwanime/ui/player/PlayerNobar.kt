@@ -16,8 +16,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
@@ -70,6 +73,7 @@ import com.fuwanime.data.nobar.EchoGuard
 import com.fuwanime.data.nobar.NobarProtocol
 import com.fuwanime.data.nobar.NobarSession
 import com.fuwanime.data.nobar.NobarSync
+import com.fuwanime.data.nobar.PublicRoom
 import com.fuwanime.data.nobar.RoomCode
 import com.fuwanime.data.nobar.RoomMember
 import com.fuwanime.data.nobar.SyncAction
@@ -90,6 +94,7 @@ internal fun NobarPlayerSync(
     playback: PlaybackState,
     episodeId: String,
     animeId: String,
+    animeTitle: String,
     ready: Boolean,
     userSpeed: Float,
     echo: EchoGuard,
@@ -100,12 +105,13 @@ internal fun NobarPlayerSync(
     val inRoom = code != null
     val ep by rememberUpdatedState(episodeId)
     val anime by rememberUpdatedState(animeId)
+    val title by rememberUpdatedState(animeTitle)
     val isReady by rememberUpdatedState(ready)
     val canControl by rememberUpdatedState(isHost || everyone)
     val speed by rememberUpdatedState(userSpeed)
 
     fun broadcast() {
-        if (inRoom && canControl && isReady && !echo.active) session.sendState(player.playWhenReady, player.effectivePosition(playback).coerceAtLeast(0), ep, anime)
+        if (inRoom && canControl && isReady && !echo.active) session.sendState(player.playWhenReady, player.effectivePosition(playback).coerceAtLeast(0), ep, anime, title)
     }
 
     // A user's own play, pause or seek. Buffering does not change playWhenReady, so a stall is never sent as a pause.
@@ -176,12 +182,23 @@ internal fun NobarSheet(session: NobarSession, showChat: Boolean, onShowChat: (B
     val code by session.code.collectAsStateWithLifecycle()
     val isHost by session.isHost.collectAsStateWithLifecycle()
     val everyone by session.everyoneCanControl.collectAsStateWithLifecycle()
+    val isPublic by session.isPublic.collectAsStateWithLifecycle()
     val connection by session.connection.collectAsStateWithLifecycle()
     var busy by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
+    var rooms by remember { mutableStateOf<List<PublicRoom>?>(null) }
+    var reloadKey by remember { mutableStateOf(0) }
     val failed = stringResource(R.string.nobar_err_create)
+    val joined = code != null
+    // The public list is only useful before joining; a refresh reloads it.
+    LaunchedEffect(reloadKey, joined) {
+        if (!joined) { rooms = null; rooms = session.publicRooms() }
+    }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Text(stringResource(R.string.nobar_title), style = MaterialTheme.typography.titleLarge)
             val room = code
             if (room == null) {
@@ -196,6 +213,17 @@ internal fun NobarSheet(session: NobarSession, showChat: Boolean, onShowChat: (B
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) { Text(stringResource(R.string.nobar_create)) }
+                FilledTonalButton(
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            if (session.create(public = true) == null) onMessage(failed)
+                            busy = false
+                        }
+                    },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.nobar_create_public)) }
                 val normalized = RoomCode.normalize(input)
                 Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -220,6 +248,17 @@ internal fun NobarSheet(session: NobarSession, showChat: Boolean, onShowChat: (B
                         modifier = Modifier.padding(top = 8.dp).heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.nobar_join)) }
                 }
+                NobarPublicRooms(
+                    rooms = rooms,
+                    onJoin = { pub ->
+                        busy = true
+                        scope.launch {
+                            if (!session.join(pub.code)) onMessage(failed)
+                            busy = false
+                        }
+                    },
+                    onRefresh = { reloadKey++ },
+                )
             } else {
                 val codeCd = stringResource(R.string.nobar_room_code_cd, room.toList().joinToString(" "))
                 Text(room, style = MaterialTheme.typography.displaySmall, letterSpacing = 6.sp, modifier = Modifier.semantics { contentDescription = codeCd })
@@ -241,9 +280,87 @@ internal fun NobarSheet(session: NobarSession, showChat: Boolean, onShowChat: (B
                     Text(stringResource(R.string.nobar_share))
                 }
                 if (isHost) SwitchRow(stringResource(R.string.nobar_everyone), everyone) { session.setEveryoneCanControl(it) }
+                if (isHost) SwitchRow(stringResource(R.string.nobar_public_switch), isPublic) { session.setPublic(it) }
                 SwitchRow(stringResource(R.string.nobar_show_chat), showChat, onShowChat)
                 TextButton(onClick = { session.leave(); onDismiss() }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.nobar_leave)) }
             }
+        }
+    }
+}
+
+/**
+ * Public rooms anyone may join. [rooms] is null while the first load is running; tapping a row joins it.
+ * Shared by the player sheet and the Home join sheet.
+ */
+@Composable
+internal fun NobarPublicRooms(
+    rooms: List<PublicRoom>?,
+    onJoin: (PublicRoom) -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.nobar_public_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onRefresh, modifier = Modifier.heightIn(min = 40.dp)) { Text(stringResource(R.string.nobar_public_refresh)) }
+        }
+        when {
+            rooms == null -> Text(
+                stringResource(R.string.nobar_connecting),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            rooms.isEmpty() -> Text(
+                stringResource(R.string.nobar_public_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            else -> rooms.take(MAX_PUBLIC_ROOMS_SHOWN).forEach { room -> PublicRoomRow(room, onJoin) }
+        }
+    }
+}
+
+private const val MAX_PUBLIC_ROOMS_SHOWN = 12
+
+@Composable
+private fun PublicRoomRow(room: PublicRoom, onJoin: (PublicRoom) -> Unit) {
+    Surface(
+        onClick = { onJoin(room) },
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    room.title ?: stringResource(R.string.nobar_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOfNotNull(
+                        room.host.takeIf { it.isNotBlank() }?.let { stringResource(R.string.nobar_public_host, it) },
+                        stringResource(R.string.nobar_public_members, room.members),
+                        room.code,
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(stringResource(R.string.nobar_join), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

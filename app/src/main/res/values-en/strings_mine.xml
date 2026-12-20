@@ -357,6 +357,13 @@
     <string name="nobar_guide_step4_desc">The host controls play, pause and episodes. Turn on Everyone can control to let all members do it.</string>
     <string name="nobar_guide_continue">Got it, enter code</string>
     <string name="nobar_room_code_cd">Room code %1$s</string>
+    <string name="nobar_create_public">Open public room</string>
+    <string name="nobar_public_switch">Public room</string>
+    <string name="nobar_public_title">Public rooms</string>
+    <string name="nobar_public_empty">No public rooms yet</string>
+    <string name="nobar_public_refresh">Refresh</string>
+    <string name="nobar_public_host">Host %1$s</string>
+    <string name="nobar_public_members">%1$d members</string>
     <string name="whats_new_body_3_7_2">• Otakudesu 1080p now also found for episodes that only offer it as MKV</string>
     <string name="mine_source_order">Video source order</string>
     <string name="mine_source_order_desc">The top source is tried first for fallbacks and the 1080p upgrade. Default: best resolution first.</string>

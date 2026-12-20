@@ -157,6 +157,7 @@ fun HomeRoute(
     onUpcomingAll: () -> Unit = {},
     nobarAvailable: Boolean = false,
     onJoinNobar: (String) -> Unit = {},
+    loadPublicRooms: suspend () -> List<com.fuwanime.data.nobar.PublicRoom> = { emptyList() },
 ) {
     val vm: HomeViewModel = fuwaViewModel { c, _ ->
         HomeViewModel(
@@ -202,6 +203,7 @@ fun HomeRoute(
             onUpcomingAll = onUpcomingAll,
             nobarAvailable = nobarAvailable,
             onJoinNobar = onJoinNobar,
+            loadPublicRooms = loadPublicRooms,
         )
         FuwaSnackbarHost(
             snackbar,
@@ -232,6 +234,7 @@ private fun HomeScreen(
     onUpcomingAll: () -> Unit = {},
     nobarAvailable: Boolean = false,
     onJoinNobar: (String) -> Unit = {},
+    loadPublicRooms: suspend () -> List<com.fuwanime.data.nobar.PublicRoom> = { emptyList() },
 ) {
     val listState = rememberLazyListState()
     val feed = state.feed
@@ -421,6 +424,7 @@ private fun HomeScreen(
                 showNobarSheet = false
                 onJoinNobar(code)
             },
+            loadPublicRooms = loadPublicRooms,
         )
     }
 }
@@ -498,11 +502,15 @@ private fun HomeNobarCard(onJoinClick: () -> Unit) {
 private fun HomeNobarJoinSheet(
     onDismiss: () -> Unit,
     onJoin: (String) -> Unit,
+    loadPublicRooms: suspend () -> List<com.fuwanime.data.nobar.PublicRoom>,
 ) {
     var rawCode by remember { mutableStateOf("") }
     var invalid by remember { mutableStateOf(false) }
     // The how-to comes first; "continue" reveals the join-by-code form. Survives rotation.
     var guideDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var rooms by remember { mutableStateOf<List<com.fuwanime.data.nobar.PublicRoom>?>(null) }
+    var reloadKey by remember { mutableStateOf(0) }
+    LaunchedEffect(reloadKey) { rooms = null; rooms = loadPublicRooms() }
 
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -518,6 +526,7 @@ private fun HomeNobarJoinSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -567,6 +576,11 @@ private fun HomeNobarJoinSheet(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
+            com.fuwanime.ui.player.NobarPublicRooms(
+                rooms = rooms,
+                onJoin = { onJoin(it.code) },
+                onRefresh = { reloadKey++ },
+            )
         }
     }
 }

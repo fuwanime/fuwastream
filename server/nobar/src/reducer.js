@@ -7,13 +7,14 @@ export const RATE_MAX = 5;
 export const RATE_WINDOW = 10_000;
 export const STATE_GAP = 300;
 
-export const newRoom = () => ({ hostId: null, everyone: false, members: [], chat: [], lastState: null, chatTimes: {}, stateAt: {} });
+export const newRoom = () => ({ hostId: null, everyone: false, public: false, members: [], chat: [], lastState: null, chatTimes: {}, stateAt: {} });
 
 const err = (conn, code) => ({ to: conn, msg: { t: "error", code } });
 const pub = (m) => ({ id: m.id, name: m.name, border: m.border, host: false });
 const membersMsg = (r) => ({ t: "members", members: r.members.map((m) => ({ ...pub(m), host: m.id === r.hostId })) });
 const str = (v, n) => (typeof v === "string" ? v.slice(0, n) : "");
 const clean = (s) => str(s, 10_000).replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim().slice(0, CHAT_MAX);
+const cleanTitle = (s) => str(s, 500).replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim().slice(0, 120);
 
 export function reduce(room, ev, now) {
   const r = { ...room, members: [...room.members], chat: [...room.chat], chatTimes: { ...room.chatTimes }, stateAt: { ...room.stateAt } };
@@ -48,7 +49,9 @@ export function reduce(room, ev, now) {
     r.members.push(m);
     if (!r.members.some((x) => x.id === r.hostId)) r.hostId = null;
     if (r.hostId === null && msg.host === true) r.hostId = m.id;
-    out.push({ to: ev.conn, msg: { t: "welcome", you: m.id, host: r.hostId, everyone: r.everyone, members: membersMsg(r).members, chat: r.chat, state: r.lastState, now } });
+    // The creator may open the room as public from the first frame (no second round-trip needed).
+    if (r.hostId === m.id && msg.host === true && msg.public === true) r.public = true;
+    out.push({ to: ev.conn, msg: { t: "welcome", you: m.id, host: r.hostId, everyone: r.everyone, public: !!r.public, members: membersMsg(r).members, chat: r.chat, state: r.lastState, now } });
     out.push({ to: "all", msg: membersMsg(r) });
     return { room: r, out, joined: true };
   }
@@ -62,7 +65,8 @@ export function reduce(room, ev, now) {
       if (typeof msg.playing !== "boolean" || !Number.isFinite(msg.pos)) return { room: r, out: [err(ev.conn, "bad")] };
       if (now - (r.stateAt[me.conn] ?? -Infinity) < STATE_GAP) return { room: r, out };
       r.stateAt[me.conn] = now;
-      r.lastState = { t: "state", playing: msg.playing, pos: msg.pos, ep: msg.ep ?? null, anime: msg.anime ?? null, seq: Number.isFinite(msg.seq) ? msg.seq : 0, by: me.id, at: now };
+      const title = typeof msg.title === "string" && msg.title.trim() ? cleanTitle(msg.title) : (r.lastState?.title ?? null);
+      r.lastState = { t: "state", playing: msg.playing, pos: msg.pos, ep: msg.ep ?? null, anime: msg.anime ?? null, title, seq: Number.isFinite(msg.seq) ? msg.seq : 0, by: me.id, at: now };
       out.push({ to: "others", msg: r.lastState });
       break;
     }
@@ -86,6 +90,12 @@ export function reduce(room, ev, now) {
       r.everyone = msg.everyone;
       // extra frame (not in the base protocol) so clients learn the flag after welcome
       out.push({ to: "all", msg: { t: "control", everyone: r.everyone } });
+      break;
+    case "public":
+      if (!isHost || typeof msg.on !== "boolean") break;
+      r.public = msg.on;
+      // host-only: opens the room to the public list (true) or hides it again (false)
+      out.push({ to: "all", msg: { t: "public", on: r.public } });
       break;
     case "ping":
       out.push({ to: ev.conn, msg: { t: "pong", c: msg.c, s: now } });

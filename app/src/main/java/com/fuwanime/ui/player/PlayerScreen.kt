@@ -371,7 +371,7 @@ fun PlayerRoute(
         }
     }
     var speed by remember { mutableFloatStateOf(1f) }
-    NobarPlayerSync(nobar, player, playback, state.episode.id, vm.animeId, !state.loading && state.source != null, speed, nobarEcho)
+    NobarPlayerSync(nobar, player, playback, state.episode.id, vm.animeId, state.anime?.title.orEmpty(), !state.loading && state.source != null, speed, nobarEcho)
     DisposableEffect(nobar) { onDispose { nobar.leaveOnExit() } }
     val openHostEpisode: (String, String) -> Unit = { a, e ->
         nobar.holdOnExit()

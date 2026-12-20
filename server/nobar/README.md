@@ -19,8 +19,13 @@ The migration uses `new_sqlite_classes`, which also works on the Workers Free pl
 
 - `POST /room` returns `{"code":"ABC234"}`.
 - `GET /room/:code` with `Upgrade: websocket` joins the room (404 if it was never created or has expired).
+- `GET /rooms` returns `{"rooms":[{code,host,members,anime,episode,title,at}]}`: every room the host opened as public.
 - Frames are JSON text; see `src/reducer.js` for the full protocol. Rooms hold up to 10 members.
-  The server also sends `{"t":"control","everyone":bool}` to all members when the host toggles it.
+  The server also sends `{"t":"control","everyone":bool}` to all members when the host toggles it,
+  and `{"t":"public","on":bool}` when the host opens or hides the room in the public list. The creator
+  may send `"public": true` in its `hello` frame to open the room as public from the start.
+- Public rooms are mirrored into a `Lobby` Durable Object (`LOBBY` binding): a summary is
+  refreshed at most once a minute, and removed when the room goes private or empties.
 
 ## Limits (free tier)
 
