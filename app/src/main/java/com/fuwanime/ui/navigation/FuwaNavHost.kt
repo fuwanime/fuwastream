@@ -139,7 +139,10 @@ import com.fuwanime.ui.motion.OpenManga
 import com.fuwanime.ui.motion.predictiveBackScale
 import com.fuwanime.ui.motion.rememberReduceMotion
 import com.fuwanime.data.Episode
+import com.fuwanime.data.meta.anilistIdOf
 import com.fuwanime.ui.detail.DetailRoute
+import com.fuwanime.ui.detail.UpcomingDetailRoute
+import com.fuwanime.ui.home.UpcomingAllRoute
 import com.fuwanime.ui.explore.ExploreRoute
 import com.fuwanime.ui.home.HomeRoute
 import com.fuwanime.ui.library.LibraryRoute
@@ -174,6 +177,11 @@ internal object Routes {
     const val SOURCE_STATUS = "source_status"
     const val STORAGE = "storage"
     const val MANGA_DETAIL = "manga/{mangaId}?from={from}&src={src}"
+    /** "Lihat semua" page of the Beranda "Segera Hadir" shelf. */
+    const val UPCOMING = "upcoming"
+    /** AniList-only detail page for titles the streaming sources do not have yet. */
+    const val UPCOMING_DETAIL = "upcoming/{anilistId}"
+    fun upcomingDetail(anilistId: Int) = "upcoming/$anilistId"
 
     /**
      * [from] names the row the cover was tapped in; it keys the shared poster transition. [src] is the Explore source chip the
@@ -227,7 +235,7 @@ internal fun tabIcon(tab: Tab, reading: Boolean, selected: Boolean): ImageVector
 /** Detail, player and the manga detail/reader sit on top of the tabs; moving to or from them is a slide under a shared element. */
 private fun NavBackStackEntry.isOverlay() = destination.route in OverlayRoutes
 
-private val OverlayRoutes = setOf(Routes.DETAIL, Routes.PLAYER, Routes.MANGA_DETAIL, Routes.MANGA_READER)
+private val OverlayRoutes = setOf(Routes.DETAIL, Routes.PLAYER, Routes.MANGA_DETAIL, Routes.MANGA_READER, Routes.UPCOMING, Routes.UPCOMING_DETAIL)
 
 private val NavInactive: Color
     @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -336,9 +344,15 @@ private fun FuwaNavHostBody(
     val animeRepository = container.animeRepository
     val netState by container.networkStatus.state.collectAsStateWithLifecycle()
     val openAnime: (Anime, String) -> Unit = { anime, from ->
-        // The detail header needs the poster on its first frame to be the shared poster's landing spot.
-        animeRepository.prime(anime)
-        nav.navigate(Routes.detail(anime.id, from))
+        // AniList-only titles ("Segera Hadir") are not in the source cache; never prime them.
+        val anilistId = anilistIdOf(anime.id)
+        if (anilistId != null) {
+            nav.navigate(Routes.upcomingDetail(anilistId))
+        } else {
+            // The detail header needs the poster on its first frame to be the shared poster's landing spot.
+            animeRepository.prime(anime)
+            nav.navigate(Routes.detail(anime.id, from))
+        }
     }
     val play: (String, Episode, String?, String) -> Unit = { animeId, ep, shared, thumb ->
         nav.navigate(Routes.player(animeId, ep.id, ep.number, thumb, shared))
@@ -492,6 +506,7 @@ private fun FuwaNavHostBody(
                                     onMangaContinue = { h -> nav.navigate(Routes.mangaReader(h.mangaId, h.chapterId)) },
                                     onSchedule = { nav.navigateTab(Routes.SCHEDULE) },
                                     onExplore = { g -> openExplore(g, false) },
+                                    onUpcomingAll = { nav.navigate(Routes.UPCOMING) },
                                     nobarAvailable = nobarHost != null,
                                     onJoinNobar = { code -> navScope.launch { joinNobarRoom(code) } },
                                 )
@@ -635,6 +650,32 @@ private fun FuwaNavHostBody(
                                     onAnimeClick = openAnime,
                                     onGenre = { g -> openExplore(g, false) },
                                     onOpenManga = openManga,
+                                )
+                            }
+                        }
+                        composable(Routes.UPCOMING) {
+                            Scoped {
+                                UpcomingAllRoute(
+                                    onBack = { nav.popBackStack() },
+                                    onAnimeClick = openAnime,
+                                )
+                            }
+                        }
+                        composable(
+                            Routes.UPCOMING_DETAIL,
+                            arguments = listOf(
+                                navArgument("anilistId") { type = NavType.IntType },
+                            ),
+                        ) { entry ->
+                            val anilistId = entry.arguments?.getInt("anilistId") ?: 0
+                            Scoped {
+                                UpcomingDetailRoute(
+                                    anilistId = anilistId,
+                                    onBack = { nav.popBackStack() },
+                                    onPlayTrailer = { url, title, thumb ->
+                                        nav.navigate(Routes.trailer(url, title, thumb))
+                                    },
+                                    onAnimeClick = openAnime,
                                 )
                             }
                         }
