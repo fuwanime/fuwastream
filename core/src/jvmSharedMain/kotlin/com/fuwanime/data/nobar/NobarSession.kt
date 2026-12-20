@@ -59,6 +59,9 @@ class NobarSession(
     val isHost: StateFlow<Boolean> = _isHost
     private val _everyone = MutableStateFlow(false)
     val everyoneCanControl: StateFlow<Boolean> = _everyone
+    private val _public = MutableStateFlow(false)
+    /** True while the host has listed this room in the public room list. */
+    val isPublic: StateFlow<Boolean> = _public
     private val _me = MutableStateFlow<String?>(null)
     /** This device's id once the server has welcomed it. */
     val me: StateFlow<String?> = _me
@@ -72,8 +75,8 @@ class NobarSession(
 
     fun serverNow(): Long = clock.serverNow(now())
 
-    /** Creates a room on the server and joins it as host. Null when the feature is off or the request fails. */
-    suspend fun create(): String? {
+    /** Creates a room on the server and joins it as host. [public] lists it in the public room list right away. Null when the feature is off or the request fails. */
+    suspend fun create(public: Boolean = false): String? {
         val h = host() ?: return null
         val code = withContext(Dispatchers.IO) {
             try {
@@ -84,7 +87,7 @@ class NobarSession(
                 }
             } catch (e: Exception) { null }
         } ?: return null
-        return if (open(code, create = true)) code else null
+        return if (open(code, create = true, public = public)) code else null
     }
 
     /** Joins an existing room; false when [code] is not a valid room code or the feature is off. */
@@ -93,7 +96,21 @@ class NobarSession(
         return open(c, create = false)
     }
 
-    private suspend fun open(code: String, create: Boolean): Boolean {
+    /** Rooms the host opened to the public; empty when the feature is off or the request fails. */
+    suspend fun publicRooms(): List<PublicRoom> {
+        val h = host() ?: return emptyList()
+        return withContext(Dispatchers.IO) {
+            try {
+                val req = Request.Builder().url("${if (secure) "https" else "http"}://$h/rooms").get().build()
+                http.newCall(req).execute().use { res ->
+                    if (!res.isSuccessful) return@use emptyList()
+                    NobarProtocol.decodePublicRooms(res.body.string().take(NobarProtocol.MAX_FRAME))
+                }
+            } catch (e: Exception) { emptyList() }
+        }
+    }
+
+    private suspend fun open(code: String, create: Boolean, public: Boolean = false): Boolean {
         val h = host() ?: return false
         reset()
         val id = deviceId()
@@ -101,7 +118,10 @@ class NobarSession(
         _code.value = code
         var first = true
         client.connect("${if (secure) "wss" else "ws"}://$h/room/$code") {
-            ClientMsg.Hello(id, name.trim().ifBlank { "Tamu" }.take(NobarProtocol.MAX_NAME), border, host = create && first.also { first = false })
+            // host/public only on the first hello: a reconnect must not claim the room again.
+            val creator = create && first
+            first = false
+            ClientMsg.Hello(id, name.trim().ifBlank { "Tamu" }.take(NobarProtocol.MAX_NAME), border, host = creator, public = creator && public)
         }
         return true
     }
@@ -113,13 +133,13 @@ class NobarSession(
 
     private fun reset() {
         _code.value = null; _members.value = emptyList(); _chat.value = emptyList(); _state.value = null
-        _isHost.value = false; _everyone.value = false; _me.value = null; seq.set(0)
+        _isHost.value = false; _everyone.value = false; _public.value = false; _me.value = null; seq.set(0)
     }
 
     /** Also stored as the current state (authored by this device), so the sync loop never chases an older state the server did not echo back. */
-    fun sendState(playing: Boolean, posMs: Long, episodeId: String, animeId: String) {
+    fun sendState(playing: Boolean, posMs: Long, episodeId: String, animeId: String, title: String? = null) {
         val n = seq.incrementAndGet()
-        if (client.send(ClientMsg.State(playing, posMs, episodeId, animeId, n))) _state.value = RoomState(playing, posMs, episodeId, animeId, n, _me.value, serverNow())
+        if (client.send(ClientMsg.State(playing, posMs, episodeId, animeId, n, title))) _state.value = RoomState(playing, posMs, episodeId, animeId, n, _me.value, serverNow(), title)
     }
 
     @Volatile private var holdUntil = 0L
@@ -145,11 +165,16 @@ class NobarSession(
         if (_isHost.value) client.send(ClientMsg.Control(on))
     }
 
+    /** Opens (true) or hides (false) this room in the public room list; the server ignores it for non-hosts. */
+    fun setPublic(on: Boolean) {
+        if (_isHost.value) client.send(ClientMsg.Public(on))
+    }
+
     private fun onMessage(m: ServerMsg) {
         when (m) {
             is ServerMsg.Welcome -> {
                 // Room contents first, host flag last: observers waiting on isHost then see the members too.
-                _me.value = m.you; _everyone.value = m.everyone
+                _me.value = m.you; _everyone.value = m.everyone; _public.value = m.isPublic
                 _members.value = m.members; _chat.value = m.chat.takeLast(MAX_CHAT_KEPT); _state.value = m.state
                 _isHost.value = m.you == m.host
             }
@@ -158,6 +183,7 @@ class NobarSession(
             is ServerMsg.React -> _reactions.tryEmit(Reaction(m.from, m.index))
             is ServerMsg.Members -> { _members.value = m.members; _isHost.value = m.members.any { it.host && it.id == _me.value } }
             is ServerMsg.Control -> _everyone.value = m.everyone
+            is ServerMsg.Public -> _public.value = m.on
             is ServerMsg.Error -> {
                 _errors.tryEmit(m.code)
                 if (m.code == "notfound" || m.code == "full") leave()

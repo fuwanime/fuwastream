@@ -21,8 +21,16 @@ fun matchesGenres(manga: Manga, genres: Set<String>): Boolean =
 /** Explicit manga tags ("Adult", "Mature", "Smut", "Hentai", …) that the 18+ filter keys on. */
 fun Manga.hasMatureTag(): Boolean = tags.any(::isMatureAnimeGenre)
 
-fun pickRandom(results: List<Anime>, random: Random = Random.Default): Anime? =
-    if (results.isEmpty()) null else results[random.nextInt(results.size)]
+/**
+ * One random title from the loaded results. [avoidId] is the previous pick: it is skipped while another
+ * title exists, so tapping Random twice never lands on the same anime (the pool shrinks fast with genre tags).
+ */
+fun pickRandom(results: List<Anime>, random: Random = Random.Default, avoidId: String? = null): Anime? {
+    if (results.isEmpty()) return null
+    if (results.size == 1) return results[0]
+    val pool = if (avoidId == null) results else results.filter { it.id != avoidId }.ifEmpty { results }
+    return pool[random.nextInt(pool.size)]
+}
 
 /** Jelajah header offset after the grid scrolled by [scrolledPx] (negative = content moved up): 0 shown, -[headerPx] hidden. */
 fun headerOffsetAfterScroll(offsetPx: Float, scrolledPx: Float, headerPx: Float): Float =

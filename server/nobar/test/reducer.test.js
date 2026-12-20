@@ -117,3 +117,49 @@ test("bad json / unknown / before hello -> bad; ping; react", () => {
   assert.equal(run(r, "c1", j({ t: "react", e: 9 }), 1).out[0].msg.code, "bad");
   assert.deepEqual(run(r, "c1", j({ t: "react", e: 3 }), 1).out[0].msg, { t: "react", from: "A", e: 3 });
 });
+
+test("public room: host opens and closes it, guest cannot", () => {
+  let r = join(newRoom(), "c1", "A", true).room;
+  assert.equal(r.public, false);
+  r = join(r, "c2", "B").room;
+  let x = run(r, "c2", j({ t: "public", on: true }), 3000);
+  assert.equal(x.room.public, false); // guest cannot toggle
+  assert.equal(x.out.length, 0);
+  x = run(r, "c1", j({ t: "public", on: true }), 3000);
+  assert.equal(x.room.public, true);
+  assert.deepEqual(x.out[0], { to: "all", msg: { t: "public", on: true } });
+  x = run(x.room, "c1", j({ t: "public", on: false }), 4000);
+  assert.equal(x.room.public, false);
+  assert.deepEqual(x.out[0].msg, { t: "public", on: false });
+  // malformed flag ignored
+  x = run(x.room, "c1", j({ t: "public", on: "yes" }), 5000);
+  assert.equal(x.room.public, false); assert.equal(x.out.length, 0);
+});
+
+test("creator hello with public:true opens the room; guests cannot", () => {
+  let r = join(newRoom(), "c1", "A", true);
+  assert.equal(r.room.public, false);
+  const w = find(r.out, "c1", "welcome");
+  assert.equal(w.public, false);
+  r = join(newRoom(), "c1", "A", true, 1000); // baseline
+  const opened = run(newRoom(), "c1", hello("A", true, { public: true }), 1000);
+  assert.equal(opened.room.public, true);
+  assert.equal(find(opened.out, "c1", "welcome").public, true);
+  // a later joiner claiming host=true with public:true is not the host
+  const guest = join(opened.room, "c2", "B", true, 2000);
+  assert.equal(guest.room.public, true);
+  assert.equal(guest.room.hostId, "A");
+});
+
+test("state keeps the trimmed anime title for the public listing", () => {
+  let r = join(newRoom(), "c1", "A", true).room;
+  const st = (title) => j({ t: "state", playing: true, pos: 1, ep: "e", anime: "a", title, seq: 1 });
+  let x = run(r, "c1", st("  One Piece \u0007 "), 1000);
+  assert.equal(x.room.lastState.title, "One Piece");
+  // a follow-up state without a title keeps the last one
+  x = run(x.room, "c1", st(""), 2000);
+  assert.equal(x.room.lastState.title, "One Piece");
+  // oversized titles are cut to 120 chars
+  x = run(x.room, "c1", st("x".repeat(300)), 3000);
+  assert.equal(x.room.lastState.title.length, 120);
+});

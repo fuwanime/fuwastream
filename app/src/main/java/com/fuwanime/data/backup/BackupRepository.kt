@@ -83,9 +83,9 @@ class BackupRepository(
         return BackupOutcome.Written
     }
 
-    /** The full current state as a backup payload; shared by the file writer and the QR transfer. */
-    suspend fun currentBackup(): BackupFile {
-        val snap = library.snapshot()
+    /** The full current state as a backup payload; shared by the file writer and the QR transfer. [profileOwner] picks whose levelling rows ride along. */
+    suspend fun currentBackup(profileOwner: String = com.fuwanime.data.local.PROFILE_OWNER_GUEST): BackupFile {
+        val snap = library.snapshot(profileOwner)
         return BackupFile(
             createdAt = System.currentTimeMillis(),
             favorites = snap.favorites,
@@ -118,8 +118,8 @@ class BackupRepository(
     }
 
     /** Merges [file] in; the picked folder (if any) now holds data this install has seen, so it may be updated. */
-    suspend fun restore(file: BackupFile) {
-        library.restore(file)
+    suspend fun restore(file: BackupFile, profileOwner: String = com.fuwanime.data.local.PROFILE_OWNER_GUEST) {
+        library.restore(file, profileOwner)
         settings.importSettings(file.settings)
         if (settings.backup.first().treeUri != null) settings.adoptBackupFolder()
     }

@@ -32,6 +32,17 @@ class ExploreLogicTest {
         assertEquals("b", pickRandom(list, Random(seed))?.id)
     }
 
+    @Test fun randomSkipsThePreviousPickWhileAnotherTitleExists() {
+        val list = listOf(anime("a"), anime("b"), anime("c"))
+        // Every seed still lands on "b" or "c" while "a" is the previous pick: the same title never repeats back to back.
+        for (seed in 0..50) assertEquals(true, pickRandom(list, Random(seed), avoidId = "a")?.id in setOf("b", "c"))
+        // A pool of one title still returns it instead of null.
+        assertEquals("a", pickRandom(listOf(anime("a")), Random(0), avoidId = "a")?.id)
+        // An unknown avoidId (no longer in the list) does not shrink the pool.
+        val one = (0..100).first { Random(it).nextInt(list.size) == 0 }
+        assertEquals("a", pickRandom(list, Random(one), avoidId = "gone")?.id)
+    }
+
     // Header offset in px: 0 = fully shown, -height = fully hidden. Follows what the grid actually scrolled.
     @Test fun headerHidesAsGridScrollsDown() = assertEquals(-50f, headerOffsetAfterScroll(0f, -50f, 300f), 0f)
 

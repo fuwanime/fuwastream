@@ -76,7 +76,7 @@
       <h3>Tonton</h3>
       <ul>
         <li><b>Pemutar Media3</b> — pilih kualitas (auto 1080p), kecepatan 0,5×–4×, mode pas/isi layar, bookmark momen, dan prefetch episode berikutnya.</li>
-        <li><b>Nobar (Watch Party)</b> — nonton bareng sinkron dengan chat ruang lewat Cloudflare Worker.</li>
+        <li><b>Nobar (Watch Party)</b> — nonton bareng sinkron dengan chat ruang, room publik yang bisa dibuka siapa saja, dan daftar room publik di bagian Gabung, lewat Cloudflare Worker.</li>
         <li><b>Gestur &amp; OP Skip</b> — ketuk dua kali maju/mundur, geser kecerahan/volume, auto-skip OP (AniSkip) + tombol <b>+85 detik</b>.</li>
         <li><b>Lanjut otomatis</b>, <b>Picture-in-Picture</b>, audio latar, dan layar dua panel untuk tablet.</li>
       </ul>

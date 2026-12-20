@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 import { pool } from "./db/pool.js";
 import { authRoutes } from "./routes/auth.js";
+import { donateRoutes } from "./routes/donate.js";
 import { googleAuthRoutes } from "./routes/googleAuth.js";
 import { syncRoutes } from "./routes/sync.js";
 
@@ -24,5 +25,6 @@ export async function buildApp(options?: { logger?: boolean }): Promise<FastifyI
   await app.register(authRoutes);
   await app.register(googleAuthRoutes);
   await app.register(syncRoutes);
+  await app.register(donateRoutes);
   return app;
 }

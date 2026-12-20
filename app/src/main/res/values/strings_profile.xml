@@ -44,4 +44,6 @@
     <string name="profile_border_custom">Kustom</string>
     <string name="profile_border_pick_image">Tambah dari gambar</string>
     <string name="profile_border_clear_custom">Hapus border kustom</string>
+    <string name="profile_mode_guest">Mode tamu · level tersimpan di HP ini</string>
+    <string name="profile_mode_account">Tersimpan di akun %1$s</string>
 </resources>

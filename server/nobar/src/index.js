@@ -1,5 +1,6 @@
 import { Room } from "./room.js";
-export { Room };
+import { Lobby } from "./lobby.js";
+export { Room, Lobby };
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const CODE_RE = new RegExp(`^[${ALPHABET}]{6}$`);
@@ -16,8 +17,11 @@ export default {
     const { pathname } = new URL(req.url);
     if (pathname === "/room" && req.method === "POST") {
       const code = newCode();
-      await env.ROOM.get(env.ROOM.idFromName(code)).fetch("https://do/create");
+      await env.ROOM.get(env.ROOM.idFromName(code)).fetch(`https://do/create?code=${code}`);
       return json({ code });
+    }
+    if (pathname === "/rooms" && req.method === "GET") {
+      return env.LOBBY.get(env.LOBBY.idFromName("lobby")).fetch("https://lobby/list");
     }
     const m = pathname.match(/^\/room\/([^/]+)$/);
     if (m && req.method === "GET" && req.headers.get("Upgrade") === "websocket") {

@@ -152,6 +152,7 @@ import com.fuwanime.ui.settings.SourceStatusRoute
 import com.fuwanime.ui.settings.StorageRoute
 import com.fuwanime.ui.player.PlayerRoute
 import com.fuwanime.ui.detail.TrailerPlayerRoute
+import com.fuwanime.ui.donate.LeaderboardRoute
 import com.fuwanime.ui.schedule.ScheduleRoute
 import com.fuwanime.ui.profile.ProfileRoute
 import com.fuwanime.ui.settings.SettingsRoute
@@ -173,6 +174,7 @@ internal object Routes {
     const val STATS = "stats"
     const val UPDATES = "updates"
     const val PROFILE = "profile"
+    const val LEADERBOARD = "leaderboard"
     const val LEGAL = "legal/{type}"
     const val SOURCE_STATUS = "source_status"
     const val STORAGE = "storage"
@@ -509,6 +511,7 @@ private fun FuwaNavHostBody(
                                     onUpcomingAll = { nav.navigate(Routes.UPCOMING) },
                                     nobarAvailable = nobarHost != null,
                                     onJoinNobar = { code -> navScope.launch { joinNobarRoom(code) } },
+                                    loadPublicRooms = { container.nobarSession.publicRooms() },
                                 )
                                 }
                             } }
@@ -739,6 +742,7 @@ private fun FuwaNavHostBody(
                                     onOpenStorage = { nav.navigate(Routes.STORAGE) },
                                     onQrSend = { nav.navigate(Routes.QR_EXPORT) },
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
+                                    onOpenLeaderboard = { nav.navigate(Routes.LEADERBOARD) },
                                 )
                             }
                         }
@@ -747,6 +751,7 @@ private fun FuwaNavHostBody(
                         composable(Routes.QR_EXPORT) { Scoped { QrExportRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.QR_SCAN) { Scoped { QrScanRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.PROFILE) { Scoped { ProfileRoute(onBack = { nav.popBackStack() }) } }
+                        composable(Routes.LEADERBOARD) { Scoped { LeaderboardRoute(onBack = { nav.popBackStack() }) } }
                         composable(
                             Routes.LEGAL,
                             arguments = listOf(navArgument("type") { type = NavType.StringType; defaultValue = "privacy" }),

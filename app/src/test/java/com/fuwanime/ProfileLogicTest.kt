@@ -8,9 +8,12 @@ import com.fuwanime.data.ProfileRepository
 import com.fuwanime.data.ProfileRules
 import com.fuwanime.data.ProfileUi
 import com.fuwanime.data.local.FuwaDatabase
+import com.fuwanime.data.local.PROFILE_OWNER_GUEST
+import com.fuwanime.data.local.profileOwnerFor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -132,5 +135,59 @@ class ProfileLogicTest {
         // The once-only counters are gone as well, so the same episode counts again after a wipe.
         repo.onEpisodeWatched("e0")
         assertEquals(1, progress(ProfileRules.QUEST_WATCH_EPISODES))
+    }
+
+    @Test fun levelingFollowsWhoIsSignedIn() = runBlocking {
+        val owner = MutableStateFlow(PROFILE_OWNER_GUEST)
+        val scoped = ProfileRepository(db, owner = { owner.value }, ownerFlow = owner)
+
+        // Guest plays: XP, name and quest progress land in the guest rows.
+        scoped.recordWatch(5_000)
+        scoped.setName("Tamu")
+        scoped.onEpisodeWatched("e1")
+        assertEquals(Triple("Tamu", 1L, 1), scoped.observe().first().let { p ->
+            Triple(p.name, p.xp, p.quests.first { it.def.id == ProfileRules.QUEST_WATCH_EPISODES }.progress)
+        })
+
+        // Log in: the account's own rows are shown, empty and never merged with the guest's progress.
+        owner.value = profileOwnerFor("u1")
+        val account = scoped.observe().first()
+        assertEquals("", account.name)
+        assertEquals(0L, account.xp)
+        assertEquals(0, account.quests.first { it.def.id == ProfileRules.QUEST_WATCH_EPISODES }.progress)
+
+        scoped.recordWatch(10_000)
+        scoped.setName("Akun")
+        scoped.onEpisodeWatched("e2")
+        assertEquals(Triple("Akun", 2L, 1), scoped.observe().first().let { p ->
+            Triple(p.name, p.xp, p.quests.first { it.def.id == ProfileRules.QUEST_WATCH_EPISODES }.progress)
+        })
+
+        // Another account on the same phone is its own profile too.
+        owner.value = profileOwnerFor("u2")
+        assertEquals(0L, scoped.observe().first().xp)
+
+        // Log out: the guest profile is exactly as it was before the login.
+        owner.value = PROFILE_OWNER_GUEST
+        val guest = scoped.observe().first()
+        assertEquals(Triple("Tamu", 1L, 1), guest.let { p ->
+            Triple(p.name, p.xp, p.quests.first { it.def.id == ProfileRules.QUEST_WATCH_EPISODES }.progress)
+        })
+    }
+
+    @Test fun claimsAndBordersAreSeparatePerAccount() = runBlocking {
+        val owner = MutableStateFlow(profileOwnerFor("u1"))
+        val scoped = ProfileRepository(db, owner = { owner.value }, ownerFlow = owner)
+        repeat(5) { scoped.onEpisodeWatched("e$it") }
+        assertNotNull(scoped.claim(ProfileRules.QUEST_WATCH_EPISODES))
+
+        owner.value = PROFILE_OWNER_GUEST
+        assertTrue(scoped.observe().first().unlockedBorders.isEmpty())
+        assertFalse(scoped.setEquippedBorder(ProfileRules.BORDER_SAKURA))
+        assertNull(scoped.claim(ProfileRules.QUEST_WATCH_EPISODES))
+
+        owner.value = profileOwnerFor("u1")
+        assertTrue(scoped.setEquippedBorder(ProfileRules.BORDER_SAKURA))
+        assertEquals(ProfileRules.BORDER_SAKURA, scoped.observe().first().equippedBorder)
     }
 }

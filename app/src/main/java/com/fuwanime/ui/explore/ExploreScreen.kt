@@ -210,7 +210,13 @@ private fun ExploreScreen(
             .onSizeChanged { headerPx = it.height }
             .padding(top = 8.dp, bottom = 6.dp),
     ) {
-        val randomAction: (() -> Unit)? = state.results.takeIf { it.isNotEmpty() }?.let { r -> { pickRandom(r)?.let { onAnimeClick(it, "explore") }; Unit } }
+        // Last Random pick: it is skipped while any other title is loaded, so genre-filtered pools stop repeating.
+        var lastRandomId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+        val randomAction: (() -> Unit)? = state.results.takeIf { it.isNotEmpty() }?.let { r -> {
+            if (r.size <= RANDOM_POOL_MIN && !state.endReached) vm.loadMore()
+            pickRandom(r, avoidId = lastRandomId)?.let { lastRandomId = it.id; onAnimeClick(it, "explore") }
+            Unit
+        } }
         val randomCd = stringResource(R.string.browse_random_cd)
         // Row 1: M3 tonal search pill with inline Random dice (when empty) or Clear button.
         TextField(
@@ -626,3 +632,6 @@ private fun ResultsGrid(
 }
 
 private enum class ResultsBranch { LOADING, ERROR, EMPTY, RESULTS }
+
+/** Below this many loaded results, tapping Random also asks for the next page so the pool grows. */
+private const val RANDOM_POOL_MIN = 6

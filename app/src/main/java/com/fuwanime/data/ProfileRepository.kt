@@ -5,11 +5,14 @@ import androidx.room.withTransaction
 import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.CountedEntity
 import com.fuwanime.data.local.FuwaDatabase
+import com.fuwanime.data.local.PROFILE_OWNER_GUEST
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 
 @Immutable
@@ -35,12 +38,19 @@ data class ProfileUi(
 /** Outcome of a successful claim. */
 data class Claimed(val xp: Long, val borderId: String)
 
-/** Local profile, XP, quests and borders. Everything is on-device; there is no account. */
+/**
+ * Profile, XP, quests and borders, scoped by [owner]: the guest profile lives on this device only,
+ * while a signed-in account's rows are its own and sync through the account.
+ */
 class ProfileRepository(
     private val db: FuwaDatabase,
     private val incognito: IncognitoGate = NeverIncognito,
     private val customAvatarPath: Flow<String?> = flowOf(null),
     private val customBorderPath: Flow<String?> = flowOf(null),
+    /** Current scope: [PROFILE_OWNER_GUEST] when signed out, or "acc:<userId>" for the signed-in account. */
+    private val owner: () -> String = { PROFILE_OWNER_GUEST },
+    /** The same scope as a flow, so the observed profile switches when the user logs in or out. */
+    private val ownerFlow: Flow<String> = flowOf(PROFILE_OWNER_GUEST),
 ) {
     private val dao = db.profileDao()
 
@@ -49,46 +59,55 @@ class ProfileRepository(
     /** Emits the new level whenever XP from any source crosses a level boundary. */
     val levelUps: SharedFlow<Int> = _levelUps
 
-    fun observe(): Flow<ProfileUi> = combine(
-        dao.observeProfile(),
-        dao.observeQuests(),
-        dao.observeBorders(),
-        customAvatarPath,
-        customBorderPath,
-    ) { p, rows, borders, avatarPath, borderPath ->
-        val xp = p?.xp ?: 0L
-        val level = ProfileRules.levelFor(xp)
-        val equipped = p?.equippedBorder?.takeIf {
-            it in borders || (it == CUSTOM_BORDER_ID && !borderPath.isNullOrBlank())
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observe(): Flow<ProfileUi> = ownerFlow.flatMapLatest { scope ->
+        combine(
+            dao.observeProfile(scope),
+            dao.observeQuests(scope),
+            dao.observeBorders(scope),
+            customAvatarPath,
+            customBorderPath,
+        ) { p, rows, borders, avatarPath, borderPath ->
+            val xp = p?.xp ?: 0L
+            val level = ProfileRules.levelFor(xp)
+            val equipped = p?.equippedBorder?.takeIf {
+                it in borders || (it == CUSTOM_BORDER_ID && !borderPath.isNullOrBlank())
+            }
+            ProfileUi(
+                name = p?.name.orEmpty(),
+                xp = xp,
+                level = level,
+                levelStartXp = ProfileRules.levels[level - 1].minXp,
+                nextLevelXp = ProfileRules.levels.getOrNull(level)?.minXp,
+                quests = ProfileRules.quests.map { d ->
+                    val row = rows.firstOrNull { it.id == d.id }
+                    QuestUi(d, row?.progress ?: 0, (row?.claimed ?: 0) == 1)
+                },
+                unlockedBorders = borders.toSet(),
+                equippedBorder = equipped,
+                customAvatarPath = avatarPath,
+                customBorderPath = borderPath,
+            )
         }
-        ProfileUi(
-            name = p?.name.orEmpty(),
-            xp = xp,
-            level = level,
-            levelStartXp = ProfileRules.levels[level - 1].minXp,
-            nextLevelXp = ProfileRules.levels.getOrNull(level)?.minXp,
-            quests = ProfileRules.quests.map { d ->
-                val row = rows.firstOrNull { it.id == d.id }
-                QuestUi(d, row?.progress ?: 0, (row?.claimed ?: 0) == 1)
-            },
-            unlockedBorders = borders.toSet(),
-            equippedBorder = equipped,
-            customAvatarPath = avatarPath,
-            customBorderPath = borderPath,
-        )
     }
 
-    suspend fun setName(name: String) = db.withTransaction {
-        dao.ensureProfile()
-        dao.setName(name.trim().take(MAX_NAME))
+    suspend fun setName(name: String) {
+        val scope = owner()
+        db.withTransaction {
+            dao.ensureProfile(scope)
+            dao.setName(scope, name.trim().take(MAX_NAME))
+        }
     }
 
     /** Equips an unlocked border (or [CUSTOM_BORDER_ID]), or removes the border when [id] is null. False when still locked. */
-    suspend fun setEquippedBorder(id: String?): Boolean = db.withTransaction {
-        dao.ensureProfile()
-        if (id != null && id != CUSTOM_BORDER_ID && dao.hasBorder(id) == 0) return@withTransaction false
-        dao.setEquippedBorder(id)
-        true
+    suspend fun setEquippedBorder(id: String?): Boolean {
+        val scope = owner()
+        return db.withTransaction {
+            dao.ensureProfile(scope)
+            if (id != null && id != CUSTOM_BORDER_ID && dao.hasBorder(scope, id) == 0) return@withTransaction false
+            dao.setEquippedBorder(scope, id)
+            true
+        }
     }
 
     /**
@@ -97,13 +116,14 @@ class ProfileRepository(
      */
     suspend fun recordWatch(ms: Long) {
         if (ms <= 0 || !shouldRecord(incognito())) return
+        val scope = owner()
         val change = db.withTransaction {
-            ensureRows()
-            val before = dao.xp() ?: 0L
+            ensureRows(scope)
+            val before = dao.xp(scope) ?: 0L
             val gained = ProfileRules.xpForWatch(ms)
-            dao.addXp(gained)
+            dao.addXp(scope, gained)
             val quest = checkNotNull(ProfileRules.quest(ProfileRules.QUEST_WATCH_SECONDS))
-            dao.bumpQuest(quest.id, (ms / 1000).toInt(), quest.target)
+            dao.bumpQuest(scope, quest.id, (ms / 1000).toInt(), quest.target)
             before to before + gained
         }
         announceLevelUp(change.first, change.second)
@@ -120,11 +140,14 @@ class ProfileRepository(
         if (shouldRecord(incognito())) countOnceNow(key, questId)
     }
 
-    private suspend fun countOnceNow(key: String, questId: String) = db.withTransaction {
-        ensureRows()
-        if (dao.markCounted(CountedEntity(key)) == -1L) return@withTransaction
-        val quest = checkNotNull(ProfileRules.quest(questId))
-        dao.bumpQuest(quest.id, 1, quest.target)
+    private suspend fun countOnceNow(key: String, questId: String) {
+        val scope = owner()
+        db.withTransaction {
+            ensureRows(scope)
+            if (dao.markCounted(CountedEntity(key, scope)) == -1L) return@withTransaction
+            val quest = checkNotNull(ProfileRules.quest(questId))
+            dao.bumpQuest(scope, quest.id, 1, quest.target)
+        }
     }
 
     /**
@@ -133,21 +156,22 @@ class ProfileRepository(
      */
     suspend fun claim(questId: String): Claimed? {
         val def = ProfileRules.quest(questId) ?: return null
+        val scope = owner()
         val change = db.withTransaction {
-            ensureRows()
-            if (dao.markClaimed(def.id, def.target) == 0) return@withTransaction null
-            val before = dao.xp() ?: 0L
-            dao.addXp(def.rewardXp)
-            dao.grantBorder(BorderEntity(def.borderId))
+            ensureRows(scope)
+            if (dao.markClaimed(scope, def.id, def.target) == 0) return@withTransaction null
+            val before = dao.xp(scope) ?: 0L
+            dao.addXp(scope, def.rewardXp)
+            dao.grantBorder(BorderEntity(def.borderId, scope))
             before
         } ?: return null
         announceLevelUp(change, change + def.rewardXp)
         return Claimed(def.rewardXp, def.borderId)
     }
 
-    private suspend fun ensureRows() {
-        dao.ensureProfile()
-        ProfileRules.quests.forEach { dao.ensureQuest(it.id) }
+    private suspend fun ensureRows(scope: String) {
+        dao.ensureProfile(scope)
+        ProfileRules.quests.forEach { dao.ensureQuest(scope, it.id) }
     }
 
     private fun announceLevelUp(before: Long, after: Long) {

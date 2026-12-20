@@ -25,6 +25,8 @@ data class AccountAuthState(
     val lastSyncedAt: Long = 0L,
     val knownKeys: Map<String, List<String>> = emptyMap(),
     val settingSnapshots: Map<String, SettingSyncSnapshot> = emptyMap(),
+    /** True once the account's cloud profile (XP, quests, borders) has been pulled into its own local rows. */
+    val profileCloudSynced: Boolean = false,
 )
 
 @JsonClass(generateAdapter = true)

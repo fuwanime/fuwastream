@@ -126,7 +126,12 @@ fun ProfileRoute(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val settingsStore = remember(context) { (context.applicationContext as com.fuwanime.FuwaApp).container.settingsStore }
+    val container = remember(context) { (context.applicationContext as com.fuwanime.FuwaApp).container }
+    val accountAuth by container.accountAuthStore.state.collectAsStateWithLifecycle()
     val res = context.resources
+    // The profile shown belongs to the signed-in account, or to this phone's guest profile when signed out.
+    val modeText = accountAuth?.user?.username?.let { res.getString(R.string.profile_mode_account, it) }
+        ?: res.getString(R.string.profile_mode_guest)
     val say: (String) -> Unit = { msg -> scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
     val pickAvatar = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
@@ -171,6 +176,7 @@ fun ProfileRoute(onBack: () -> Unit) {
                 Header(
                     p = p,
                     displayName = displayName,
+                    modeText = modeText,
                     onEdit = { editing = true },
                     onPickAvatar = { pickAvatar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     onResetAvatar = {
@@ -270,6 +276,7 @@ private fun LazyListScope.quests(list: List<QuestUi>, onClaim: (QuestUi) -> Unit
 private fun Header(
     p: ProfileUi,
     displayName: String,
+    modeText: String,
     onEdit: () -> Unit,
     onPickAvatar: () -> Unit,
     onResetAvatar: () -> Unit,
@@ -317,6 +324,7 @@ private fun Header(
             )
             Text(stringResource(R.string.profile_xp, p.xp.toInt(), next.toInt()), style = MaterialTheme.typography.bodyMedium)
         }
+        Text(modeText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

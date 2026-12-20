@@ -13,6 +13,7 @@ import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.CountedEntity
 import com.fuwanime.data.local.LibraryUpdateEntity
 import com.fuwanime.data.local.NovelProgressEntity
+import com.fuwanime.data.local.PROFILE_OWNER_GUEST
 import com.fuwanime.data.local.ProfileEntity
 import com.fuwanime.data.local.QuestEntity
 import com.fuwanime.data.backup.mergeHistory
@@ -315,12 +316,12 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
         val borders: List<BorderEntity> = emptyList(),
     )
 
-    /** Everything that goes into a backup file, read in one transaction so the parts agree. */
-    suspend fun snapshot(): Snapshot = db.withTransaction {
+    /** Everything that goes into a backup file, read in one transaction so the parts agree. [owner] picks whose levelling rows are read. */
+    suspend fun snapshot(owner: String = PROFILE_OWNER_GUEST): Snapshot = db.withTransaction {
         Snapshot(
             favorites.allFavorites(), history.all(), daily.all(), searches.all(), mangaFavorites.all(), mangaHistory.all(), preferences.all(),
             db.collectionListDao().lists(), db.collectionListDao().allItems(), db.savedSearchFilterDao().all(), bookmarks.all(),
-            db.novelProgressDao().all(), profile.profile(), profile.quests(), profile.allCounted(), profile.allBorders(),
+            db.novelProgressDao().all(), profile.profile(owner), profile.quests(owner), profile.allCounted(owner), profile.allBorders(owner),
         )
     }
 
@@ -375,8 +376,8 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
         }
     }
 
-    /** Merges a backup into the local data; see BackupMerge for which side wins. */
-    suspend fun restore(file: BackupFile) = db.withTransaction {
+    /** Merges a backup into the local data; see BackupMerge for which side wins. Levelling rows go to [owner]. */
+    suspend fun restore(file: BackupFile, owner: String = PROFILE_OWNER_GUEST) = db.withTransaction {
         favorites.upsertAll(newFavorites(favorites.allFavorites(), file.favorites))
         history.upsertAll(mergeHistory(history.all(), file.history))
         daily.upsertAll(mergeDaily(daily.all(), file.watchDaily))
@@ -387,18 +388,18 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
         restoreLists(file)
         restoreSavedFilters(file)
         restoreBookmarks(file)
-        restoreProgress(file)
+        restoreProgress(file, owner)
     }
 
-    /** Novel progress, XP, quests, counted items and borders; the profile row must exist before it is merged. */
-    private suspend fun restoreProgress(file: BackupFile) {
+    /** Novel progress, XP, quests, counted items and borders for [owner]; the profile row must exist before it is merged. */
+    private suspend fun restoreProgress(file: BackupFile, owner: String) {
         val novels = db.novelProgressDao()
         novels.upsertAll(mergeNovelProgress(novels.all(), file.novelProgress))
-        profile.ensureProfile()
-        mergeProfile(profile.profile(), file.profile)?.let { profile.upsertProfile(it) }
-        profile.upsertQuests(mergeQuests(profile.quests(), file.quests))
-        profile.insertCounted(newCounted(profile.allCounted(), file.countedItems))
-        profile.insertBorders(newBorders(profile.allBorders(), file.borders))
+        profile.ensureProfile(owner)
+        mergeProfile(profile.profile(owner), file.profile, owner)?.let { profile.upsertProfile(it) }
+        profile.upsertQuests(mergeQuests(profile.quests(owner), file.quests, owner))
+        profile.insertCounted(newCounted(profile.allCounted(owner), file.countedItems).map { it.copy(owner = owner) })
+        profile.insertBorders(newBorders(profile.allBorders(owner), file.borders).map { it.copy(owner = owner) })
     }
 
     /** Same-named lists merge into the local one; new lists are inserted and their items remapped to the new id. */
