@@ -154,6 +154,7 @@ fun HomeRoute(
     onMangaContinue: (MangaHistoryEntity) -> Unit,
     onSchedule: () -> Unit,
     onExplore: (genre: String?) -> Unit,
+    onUpcomingAll: () -> Unit = {},
     nobarAvailable: Boolean = false,
     onJoinNobar: (String) -> Unit = {},
 ) {
@@ -161,6 +162,7 @@ fun HomeRoute(
         HomeViewModel(
             c.animeRepository, c.libraryRepository, c.updateRepository, c.settingsStore,
             c.networkStatus, c.backupRepository, c.mangaLibrary, c.mangaRepository, c.appInstaller,
+            c.upcomingRepository,
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -197,6 +199,7 @@ fun HomeRoute(
             onHideContinue = vm::hideFromContinue,
             onSchedule = onSchedule,
             onExplore = onExplore,
+            onUpcomingAll = onUpcomingAll,
             nobarAvailable = nobarAvailable,
             onJoinNobar = onJoinNobar,
         )
@@ -226,6 +229,7 @@ private fun HomeScreen(
     onHideContinue: (HomeContinue) -> Unit,
     onSchedule: () -> Unit,
     onExplore: (String?) -> Unit,
+    onUpcomingAll: () -> Unit = {},
     nobarAvailable: Boolean = false,
     onJoinNobar: (String) -> Unit = {},
 ) {
@@ -371,6 +375,20 @@ private fun HomeScreen(
                         PosterRow(top, feed.loading, { onAnimeClick(it, "home-popular") })
                     } else {
                         PopularGrid(top, { onAnimeClick(it, "home-popular") }, origin = "home-popular")
+                    }
+                }
+            }
+
+            if (feed.upcoming.isNotEmpty()) {
+                item(key = "upcoming") {
+                    Section(stringResource(R.string.browse_home_upcoming), onSeeAll = onUpcomingAll) {
+                        PosterRow(
+                            feed.upcoming.take(12),
+                            loading = false,
+                            onClick = { onAnimeClick(it, "home-upcoming") },
+                            origin = "home-upcoming",
+                            caption = { a -> a.airedStart.takeIf { it.isNotBlank() } },
+                        )
                     }
                 }
             }
