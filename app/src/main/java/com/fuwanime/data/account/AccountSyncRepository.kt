@@ -16,6 +16,7 @@ import com.fuwanime.data.local.NovelProgressEntity
 import com.fuwanime.data.local.PlaybackBookmarkEntity
 import com.fuwanime.data.local.ProfileEntity
 import com.fuwanime.data.local.QuestEntity
+import com.fuwanime.data.local.profileOwnerFor
 import com.fuwanime.data.local.SavedSearchFilterEntity
 import com.fuwanime.data.local.WatchDailyEntity
 import com.fuwanime.data.local.WatchHistoryEntity
@@ -149,9 +150,12 @@ class AccountSyncRepository(
     suspend fun syncNow(): AccountResult<Long> = syncMutex.withLock {
         val auth = authStore.current() ?: return@withLock AccountResult.Error(401, "Not logged in")
         _syncState.value = SyncState.Syncing
+        // Levelling rows are scoped per account: only this account's profile is read, merged and pushed, so the
+        // device's guest profile never overwrites (or is uploaded as) the account's progress.
+        val owner = profileOwnerFor(auth.user.id)
 
         val syncStartedAt = System.currentTimeMillis()
-        val preBackup = backupRepository.currentBackup()
+        val preBackup = backupRepository.currentBackup(owner)
         val preKeys = AccountSyncDiff.extractDeletableKeys(preBackup)
         val localTombstones = AccountSyncDiff.computeLocalTombstones(
             previousKnownKeys = auth.knownKeys,
@@ -159,9 +163,10 @@ class AccountSyncRepository(
             now = syncStartedAt,
         )
 
-        // 1. Pull remote changes since lastSyncedAt
+        // 1. Pull remote changes since lastSyncedAt; the first sync of an account pulls from the beginning so its
+        // cloud profile lands in its own rows (an install updated from the shared-profile version included).
         val pulled = mutableListOf<SyncItemDto>()
-        var since = auth.lastSyncedAt
+        var since = if (auth.profileCloudSynced) auth.lastSyncedAt else 0L
         var serverTime = syncStartedAt
         while (true) {
             when (val pull = api.pullSync(since = since, limit = 500)) {
@@ -185,14 +190,14 @@ class AccountSyncRepository(
         }
         if (activePulled.isNotEmpty()) {
             val remoteFile = itemsToBackupFile(activePulled, serverTime)
-            backupRepository.restore(remoteFile)
+            backupRepository.restore(remoteFile, owner)
         }
         if (remoteTombstones.isNotEmpty()) {
             backupRepository.deleteSyncedEntities(remoteTombstones)
         }
 
         // 2. Push local snapshot + local tombstones (batched in chunks of 500)
-        val postBackup = backupRepository.currentBackup()
+        val postBackup = backupRepository.currentBackup(owner)
         val settingSnapshots = AccountSyncDiff.resolveSettingTimestamps(
             currentSettings = postBackup.settings,
             previousSnapshots = auth.settingSnapshots,

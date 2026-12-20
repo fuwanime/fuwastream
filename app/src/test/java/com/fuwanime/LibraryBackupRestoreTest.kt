@@ -41,8 +41,9 @@ class LibraryBackupRestoreTest {
     @Test fun snapshotThenRestoreReproducesProgressAndIsIdempotent() = runBlocking {
         source.novelProgressDao().upsert(NovelProgressEntity("n1", "Novel", chapterNumber = 4, updatedAt = 9))
         val p = source.profileDao()
-        p.ensureProfile(); p.setName("Pino"); p.addXp(300); p.setEquippedBorder("gold")
-        p.ensureQuest("q1"); p.bumpQuest("q1", 3, 10)
+        val guest = com.fuwanime.data.local.PROFILE_OWNER_GUEST
+        p.ensureProfile(guest); p.setName(guest, "Pino"); p.addXp(guest, 300); p.setEquippedBorder(guest, "gold")
+        p.ensureQuest(guest, "q1"); p.bumpQuest(guest, "q1", 3, 10)
         p.markCounted(CountedEntity("ep-1")); p.grantBorder(BorderEntity("gold"))
 
         // Through the JSON codec, as a real backup file travels.
@@ -57,6 +58,26 @@ class LibraryBackupRestoreTest {
         assertEquals(listOf(QuestEntity("q1", 3, 0)), snap.quests)
         assertEquals(listOf(CountedEntity("ep-1")), snap.countedItems)
         assertEquals(listOf(BorderEntity("gold")), snap.borders)
+    }
+
+    @Test fun accountScopeRestoreNeverTouchesTheGuestProfile() = runBlocking {
+        val p = source.profileDao()
+        val guest = com.fuwanime.data.local.PROFILE_OWNER_GUEST
+        p.ensureProfile(guest); p.setName(guest, "Tamu"); p.addXp(guest, 300)
+        val account = com.fuwanime.data.local.profileOwnerFor("u1")
+        val repo = LibraryRepository(source)
+        val file = fileOf(repo.snapshot()).copy(
+            profile = com.fuwanime.data.local.ProfileEntity("Akun", 50, null),
+            quests = listOf(QuestEntity("q1", 2, 0)),
+        )
+
+        repo.restore(file, account)
+
+        // The account's rows were created from the file; the guest's own rows stayed exactly as they were.
+        assertEquals(Triple("Tamu", 300L, null), repo.snapshot().profile!!.let { Triple(it.name, it.xp, it.equippedBorder) })
+        assertTrue(repo.snapshot().quests.isEmpty())
+        assertEquals(Triple("Akun", 50L, null), repo.snapshot(account).profile!!.let { Triple(it.name, it.xp, it.equippedBorder) })
+        assertEquals(listOf(QuestEntity("q1", 2, 0, account)), repo.snapshot(account).quests)
     }
 
     @Test fun everyTableIsCoveredOrExcludedWithAReason() {

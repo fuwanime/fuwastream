@@ -82,16 +82,16 @@ class BackupMergeTest {
     }
 
     @Test fun profileXpMaxNotSumAndLocalWins() {
-        val local = ProfileEntity(1, "Pino", 100, "ocean")
-        val m = mergeProfile(local, ProfileEntity(1, "Other", 250, "gold"))!!
+        val local = ProfileEntity("Pino", 100, "ocean")
+        val m = mergeProfile(local, ProfileEntity("Other", 250, "gold"))!!
         assertEquals(Triple("Pino", 250L, "ocean"), Triple(m.name, m.xp, m.equippedBorder))
-        assertEquals(100L, mergeProfile(local, ProfileEntity(1, "x", 40, null))!!.xp)
+        assertEquals(100L, mergeProfile(local, ProfileEntity("x", 40, null))!!.xp)
     }
 
     @Test fun blankLocalNameAndNullBorderTakeBackup() {
-        val m = mergeProfile(ProfileEntity(1, "", 0, null), ProfileEntity(1, "Pino", 5, "gold"))!!
+        val m = mergeProfile(ProfileEntity("", 0, null), ProfileEntity("Pino", 5, "gold"))!!
         assertEquals(Pair("Pino", "gold"), m.name to m.equippedBorder)
-        assertEquals(0L, mergeProfile(null, ProfileEntity(1, "n", -50, null))!!.xp)
+        assertEquals(0L, mergeProfile(null, ProfileEntity("n", -50, null))!!.xp)
     }
 
     @Test fun questClaimedStaysClaimedAndProgressMax() {
@@ -106,12 +106,12 @@ class BackupMergeTest {
     }
 
     @Test fun importedProfileValuesAreCapped() {
-        val huge = ProfileEntity(1, "n".repeat(200), Long.MAX_VALUE, "bogus")
+        val huge = ProfileEntity("n".repeat(200), Long.MAX_VALUE, "bogus")
         val fresh = mergeProfile(null, huge)!!
         assertEquals(Triple(10_000_000L, 64, null), Triple(fresh.xp, fresh.name.length, fresh.equippedBorder))
-        val merged = mergeProfile(ProfileEntity(1, "", 5, null), huge)!!
+        val merged = mergeProfile(ProfileEntity("", 5, null), huge)!!
         assertEquals(Triple(10_000_000L, 64, null), Triple(merged.xp, merged.name.length, merged.equippedBorder))
-        assertEquals("gold", mergeProfile(ProfileEntity(1, "a", 5, null), ProfileEntity(1, "b", 1, "gold"))!!.equippedBorder)
+        assertEquals("gold", mergeProfile(ProfileEntity("a", 5, null), ProfileEntity("b", 1, "gold"))!!.equippedBorder)
     }
 
     @Test fun importedQuestProgressIsCappedAtTheTarget() {

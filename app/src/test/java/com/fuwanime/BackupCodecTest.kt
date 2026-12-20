@@ -44,7 +44,7 @@ class BackupCodecTest {
         savedSearchFilters = listOf(SavedSearchFilterEntity(id = 3, name = "Isekai", query = "isekai", filterJson = "{}", createdAt = 13)),
         playbackBookmarks = listOf(PlaybackBookmarkEntity(id = 5, mediaType = "ANIME", contentId = "a", episodeId = "a-1", positionMs = 900, label = "Momen 00:00", coverUrl = "t", createdAt = 14)),
         novelProgress = listOf(NovelProgressEntity("n1", "Novel", "c", 4, "Ch 4", 15)),
-        profile = ProfileEntity(1, "Pino", 900, "gold"),
+        profile = ProfileEntity("Pino", 900, "gold"),
         quests = listOf(QuestEntity("q1", 3, 1)),
         countedItems = listOf(CountedEntity("ep-1")),
         borders = listOf(BorderEntity("gold")),

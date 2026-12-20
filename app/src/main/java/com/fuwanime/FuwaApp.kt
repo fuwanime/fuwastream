@@ -119,7 +119,14 @@ class AppContainer(private val app: Application) {
         }
     }
     val collectionListRepository = CollectionListRepository(database)
-    val profileRepository = ProfileRepository(database, incognito, settingsStore.customAvatarPath, settingsStore.customBorderPath)
+    /** Levelling follows the login state: a signed-in account has its own rows, guests get the device-local profile. */
+    val profileRepository by lazy {
+        ProfileRepository(
+            database, incognito, settingsStore.customAvatarPath, settingsStore.customBorderPath,
+            owner = { com.fuwanime.data.local.profileOwnerFor(accountAuthStore.state.value?.user?.id) },
+            ownerFlow = accountAuthStore.state.map { com.fuwanime.data.local.profileOwnerFor(it?.user?.id) }.distinctUntilChanged(),
+        )
+    }
     val mangaLibrary = MangaLibrary(database, incognito)
     private val animeStack = com.fuwanime.data.AnimeStack(
         httpClient = httpClient,

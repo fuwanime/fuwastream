@@ -60,6 +60,7 @@ class AccountAuthStore(
                     lastSyncedAt = timestamp,
                     knownKeys = knownKeys,
                     settingSnapshots = settingSnapshots,
+                    profileCloudSynced = true,
                 ),
             )
         }

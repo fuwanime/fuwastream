@@ -188,7 +188,7 @@ interface DownloadDao {
 
 @Database(
     entities = [FavoriteEntity::class, WatchHistoryEntity::class, SearchHistoryEntity::class, DownloadEntity::class, WatchDailyEntity::class, AnimeLinkEntity::class, MangaFavoriteEntity::class, MangaHistoryEntity::class, MangaDownloadEntity::class, ContentPreferenceEntity::class, SourceStatEntity::class, ProfileEntity::class, QuestEntity::class, CountedEntity::class, BorderEntity::class, CollectionListEntity::class, CollectionItemEntity::class, SavedSearchFilterEntity::class, PlaybackBookmarkEntity::class, NovelProgressEntity::class, MangaSourceLinkEntity::class, MangaChapterCacheEntity::class, LibraryUpdateEntity::class],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 abstract class FuwaDatabase : RoomDatabase() {
@@ -219,7 +219,42 @@ abstract class FuwaDatabase : RoomDatabase() {
 
         /** Every step from 1 to the current version; a getter because the steps are declared below. */
         internal val ALL_MIGRATIONS: List<Migration>
-            get() = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17)
+            get() = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+
+        /** v18 scopes levelling rows by owner (guest on this device, or a signed-in account); old rows become the guest profile. */
+        internal val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `user_profile_new` (`name` TEXT NOT NULL, `xp` INTEGER NOT NULL, `equippedBorder` TEXT, " +
+                        "`owner` TEXT NOT NULL, PRIMARY KEY(`owner`))",
+                )
+                db.execSQL("INSERT OR REPLACE INTO `user_profile_new` (`owner`, `name`, `xp`, `equippedBorder`) SELECT 'guest', `name`, `xp`, `equippedBorder` FROM `user_profile`")
+                db.execSQL("DROP TABLE `user_profile`")
+                db.execSQL("ALTER TABLE `user_profile_new` RENAME TO `user_profile`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `quest_progress_new` (`id` TEXT NOT NULL, `progress` INTEGER NOT NULL, `claimed` INTEGER NOT NULL, " +
+                        "`owner` TEXT NOT NULL, PRIMARY KEY(`owner`, `id`))",
+                )
+                db.execSQL("INSERT OR REPLACE INTO `quest_progress_new` (`owner`, `id`, `progress`, `claimed`) SELECT 'guest', `id`, `progress`, `claimed` FROM `quest_progress`")
+                db.execSQL("DROP TABLE `quest_progress`")
+                db.execSQL("ALTER TABLE `quest_progress_new` RENAME TO `quest_progress`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `counted_items_new` (`key` TEXT NOT NULL, `owner` TEXT NOT NULL, PRIMARY KEY(`owner`, `key`))",
+                )
+                db.execSQL("INSERT OR REPLACE INTO `counted_items_new` (`owner`, `key`) SELECT 'guest', `key` FROM `counted_items`")
+                db.execSQL("DROP TABLE `counted_items`")
+                db.execSQL("ALTER TABLE `counted_items_new` RENAME TO `counted_items`")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `unlocked_borders_new` (`id` TEXT NOT NULL, `owner` TEXT NOT NULL, PRIMARY KEY(`owner`, `id`))",
+                )
+                db.execSQL("INSERT OR REPLACE INTO `unlocked_borders_new` (`owner`, `id`) SELECT 'guest', `id` FROM `unlocked_borders`")
+                db.execSQL("DROP TABLE `unlocked_borders`")
+                db.execSQL("ALTER TABLE `unlocked_borders_new` RENAME TO `unlocked_borders`")
+            }
+        }
 
         /** v17 adds the Updates feed (new episodes and chapters found by the update workers); nothing existing changes. */
         internal val MIGRATION_16_17 = object : Migration(16, 17) {

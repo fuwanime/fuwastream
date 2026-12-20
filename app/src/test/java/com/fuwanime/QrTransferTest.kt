@@ -37,8 +37,8 @@ class QrTransferTest {
     }
 
     @Test fun qrExportEmptyCheckSeesNewFieldsButNotTheDefaultProfile() {
-        assertNull(qrExportFile(emptyFile().copy(profile = ProfileEntity(1, "", 0, null), countedItems = listOf(CountedEntity("a")))))
-        assertTrue(qrExportFile(emptyFile().copy(profile = ProfileEntity(1, "", 20, null))) != null)
+        assertNull(qrExportFile(emptyFile().copy(profile = ProfileEntity("", 0, null), countedItems = listOf(CountedEntity("a")))))
+        assertTrue(qrExportFile(emptyFile().copy(profile = ProfileEntity("", 20, null))) != null)
     }
 
     @Test fun smallPayloadIsOneFrame() {

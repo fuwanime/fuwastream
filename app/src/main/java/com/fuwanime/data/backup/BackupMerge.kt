@@ -15,6 +15,7 @@ import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.ContentPreferenceEntity
 import com.fuwanime.data.local.CountedEntity
 import com.fuwanime.data.local.NovelProgressEntity
+import com.fuwanime.data.local.PROFILE_OWNER_GUEST
 import com.fuwanime.data.local.ProfileEntity
 import com.fuwanime.data.local.QuestEntity
 
@@ -65,25 +66,25 @@ fun mergeNovelProgress(local: List<NovelProgressEntity>, backup: List<NovelProgr
 
 /**
  * XP is the max (not the sum, so restoring twice is harmless), capped at [MAX_IMPORTED_XP]; name and border stay local unless empty.
- * Backup values are clamped: name to [MAX_PROFILE_NAME] chars, border only if it is a known one.
+ * Backup values are clamped: name to [MAX_PROFILE_NAME] chars, border only if it is a known one. The result row belongs to [owner].
  */
-fun mergeProfile(local: ProfileEntity?, backup: ProfileEntity?): ProfileEntity? {
+fun mergeProfile(local: ProfileEntity?, backup: ProfileEntity?, owner: String = PROFILE_OWNER_GUEST): ProfileEntity? {
     if (backup == null) return local
     val border = backup.equippedBorder?.takeIf { ProfileRules.border(it) != null }
     val row = NativeCore.bridge.mergeProfile(
         local?.let { ProfileRow(it.name, it.xp, it.equippedBorder) },
         ProfileRow(backup.name, backup.xp, border),
     )!!
-    return (local ?: backup).copy(id = local?.id ?: 1, name = row.name, xp = row.xp, equippedBorder = row.equippedBorder)
+    return (local ?: backup).copy(owner = owner, name = row.name, xp = row.xp, equippedBorder = row.equippedBorder)
 }
 
-/** Per quest, progress is the max (capped at the quest target) and a claim is never undone. Returns the rows to upsert. */
-fun mergeQuests(local: List<QuestEntity>, backup: List<QuestEntity>): List<QuestEntity> =
+/** Per quest, progress is the max (capped at the quest target) and a claim is never undone. Returns the rows to upsert for [owner]. */
+fun mergeQuests(local: List<QuestEntity>, backup: List<QuestEntity>, owner: String = PROFILE_OWNER_GUEST): List<QuestEntity> =
     NativeCore.bridge.mergeQuests(
         local.map { QuestRow(it.id, it.progress, it.claimed) },
         backup.map { QuestRow(it.id, it.progress, it.claimed) },
         backup.map { ProfileRules.quest(it.id)?.target ?: MAX_UNKNOWN_QUEST_PROGRESS },
-    ).map { QuestEntity(it.id, it.progress, it.claimed) }
+    ).map { QuestEntity(it.id, it.progress, it.claimed, owner) }
 
 /** Counted items and unlocked borders only ever grow: returns the backup rows the phone lacks. */
 fun newCounted(local: List<CountedEntity>, backup: List<CountedEntity>): List<CountedEntity> = missing(local, backup) { it.key }

@@ -44,4 +44,6 @@
     <string name="profile_border_custom">Tersuai</string>
     <string name="profile_border_pick_image">Tambah dari gambar</string>
     <string name="profile_border_clear_custom">Buang bingkai tersuai</string>
+    <string name="profile_mode_guest">Mod tetamu · level disimpan di telefon ini</string>
+    <string name="profile_mode_account">Disimpan dalam akaun %1$s</string>
 </resources>

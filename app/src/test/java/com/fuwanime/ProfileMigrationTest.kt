@@ -7,6 +7,7 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.fuwanime.data.local.FuwaDatabase
+import com.fuwanime.data.local.PROFILE_OWNER_GUEST
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,16 +28,21 @@ class ProfileMigrationTest {
         return out
     }
 
-    @Test fun migration7to8CreatesTablesMatchingTheEntities() {
+    private fun emptyDb(version: Int): SupportSQLiteDatabase {
         val config = SupportSQLiteOpenHelper.Configuration.builder(ApplicationProvider.getApplicationContext())
             .name(null)
-            .callback(object : SupportSQLiteOpenHelper.Callback(7) {
+            .callback(object : SupportSQLiteOpenHelper.Callback(version) {
                 override fun onCreate(db: SupportSQLiteDatabase) {}
                 override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {}
             })
             .build()
-        val migrated = FrameworkSQLiteOpenHelperFactory().create(config).writableDatabase
+        return FrameworkSQLiteOpenHelperFactory().create(config).writableDatabase
+    }
+
+    @Test fun migrationsUpTo18CreateTablesMatchingTheEntities() {
+        val migrated = emptyDb(7)
         FuwaDatabase.MIGRATION_7_8.migrate(migrated)
+        FuwaDatabase.MIGRATION_17_18.migrate(migrated)
 
         // The schema Room builds from the entities is the ground truth; a mismatch would crash on open.
         val room = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FuwaDatabase::class.java).build()
@@ -48,16 +54,59 @@ class ProfileMigrationTest {
         }
     }
 
+    @Test fun migration17to18MovesTheSingleProfileIntoTheGuestScope() {
+        val db = emptyDb(17)
+        db.execSQL("CREATE TABLE `user_profile` (`id` INTEGER NOT NULL, `name` TEXT NOT NULL, `xp` INTEGER NOT NULL, `equippedBorder` TEXT, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE `quest_progress` (`id` TEXT NOT NULL, `progress` INTEGER NOT NULL, `claimed` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("CREATE TABLE `counted_items` (`key` TEXT NOT NULL, PRIMARY KEY(`key`))")
+        db.execSQL("CREATE TABLE `unlocked_borders` (`id` TEXT NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL("INSERT INTO `user_profile` VALUES (1, 'Pino', 1234, 'gold')")
+        db.execSQL("INSERT INTO `quest_progress` VALUES ('watch_seconds', 300, 1)")
+        db.execSQL("INSERT INTO `counted_items` VALUES ('ep:1')")
+        db.execSQL("INSERT INTO `unlocked_borders` VALUES ('gold')")
+
+        FuwaDatabase.MIGRATION_17_18.migrate(db)
+
+        db.query("SELECT owner, name, xp, equippedBorder FROM user_profile").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals(PROFILE_OWNER_GUEST, c.getString(0))
+            assertEquals("Pino", c.getString(1))
+            assertEquals(1234L, c.getLong(2))
+            assertEquals("gold", c.getString(3))
+        }
+        db.query("SELECT owner FROM quest_progress").use { c ->
+            assertEquals(1, c.count); c.moveToFirst(); assertEquals(PROFILE_OWNER_GUEST, c.getString(0))
+        }
+        db.query("SELECT owner FROM counted_items").use { c ->
+            assertEquals(1, c.count); c.moveToFirst(); assertEquals(PROFILE_OWNER_GUEST, c.getString(0))
+        }
+        db.query("SELECT owner FROM unlocked_borders").use { c ->
+            assertEquals(1, c.count); c.moveToFirst(); assertEquals(PROFILE_OWNER_GUEST, c.getString(0))
+        }
+    }
+
     @Test fun profileTableKeepsNoQuestCounterColumns() {
-        val config = SupportSQLiteOpenHelper.Configuration.builder(ApplicationProvider.getApplicationContext())
-            .name(null)
-            .callback(object : SupportSQLiteOpenHelper.Callback(7) {
-                override fun onCreate(db: SupportSQLiteDatabase) {}
-                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {}
-            })
-            .build()
-        val db = FrameworkSQLiteOpenHelperFactory().create(config).writableDatabase
+        val db = emptyDb(7)
         FuwaDatabase.MIGRATION_7_8.migrate(db)
-        assertEquals(setOf("id", "name", "xp", "equippedBorder"), columns(db, "user_profile").keys)
+        FuwaDatabase.MIGRATION_17_18.migrate(db)
+        assertEquals(setOf("name", "xp", "equippedBorder", "owner"), columns(db, "user_profile").keys)
+    }
+
+    @Test fun migratedDbAcceptsPerOwnerRows() {
+        val db = emptyDb(7)
+        FuwaDatabase.MIGRATION_7_8.migrate(db)
+        FuwaDatabase.MIGRATION_17_18.migrate(db)
+        db.execSQL("INSERT INTO `user_profile` (`name`, `xp`, `equippedBorder`, `owner`) VALUES ('Pino', 50, NULL, 'guest')")
+        db.execSQL("INSERT INTO `user_profile` (`name`, `xp`, `equippedBorder`, `owner`) VALUES ('Akun', 900, 'gold', 'acc:u1')")
+        db.query("SELECT xp FROM user_profile WHERE owner = 'acc:u1'").use { c ->
+            c.moveToFirst(); assertEquals(900L, c.getLong(0))
+        }
+        db.query("SELECT xp FROM user_profile WHERE owner = 'guest'").use { c ->
+            c.moveToFirst(); assertEquals(50L, c.getLong(0))
+        }
+        db.query("SELECT COUNT(*) FROM user_profile WHERE owner = 'nobody'").use { c ->
+            c.moveToFirst(); assertEquals(0, c.getInt(0))
+        }
     }
 }

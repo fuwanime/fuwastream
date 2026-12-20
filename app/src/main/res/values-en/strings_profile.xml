@@ -44,4 +44,6 @@
     <string name="profile_border_custom">Custom</string>
     <string name="profile_border_pick_image">Add from image</string>
     <string name="profile_border_clear_custom">Remove custom border</string>
+    <string name="profile_mode_guest">Guest mode · level saved on this phone</string>
+    <string name="profile_mode_account">Saved to account %1$s</string>
 </resources>
