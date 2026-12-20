@@ -8,6 +8,7 @@ import com.fuwanime.util.Day
 import com.fuwanime.R
 import com.fuwanime.util.UiText
 import com.fuwanime.util.friendlyText
+import com.fuwanime.data.meta.UpcomingRepository
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
@@ -20,17 +21,26 @@ data class FeedResult(
     val season: List<Anime>,
     val latest: List<LatestRelease>?,
     val error: Throwable?,
+    /** AniList-driven "Segera Hadir" titles; empty when the lookup failed or ran on cache only. */
+    val upcoming: List<Anime> = emptyList(),
 ) {
     val hasData: Boolean get() = !popular.isNullOrEmpty() || season.isNotEmpty() || !latest.isNullOrEmpty()
 }
 
-class HomeFeedLoader(private val anime: AnimeRepository, private val today: Day) {
+class HomeFeedLoader(
+    private val anime: AnimeRepository,
+    private val today: Day,
+    /** AniList "Segera Hadir" loader; null keeps the shelf off (old callers and tests). */
+    private val upcoming: UpcomingRepository? = null,
+) {
 
     suspend fun fetch(cacheOnly: Boolean): FeedResult = coroutineScope {
         val popularJob = async { anime.explore(page = 0, sort = SortOrder.POPULAR, cacheOnly = cacheOnly) }
         val latestJob = async { anime.latestReleases(LATEST_LIMIT, cacheOnly = cacheOnly) }
         // Every day's schedule together approximates "currently airing this season".
         val dayJobs = Day.entries.map { day -> day to async { anime.schedule(day.apiValue, cacheOnly = cacheOnly) } }
+        // AniList has no disk cache in the app: only fetch on a network load, and never fail the feed over it.
+        val upcomingJob = if (cacheOnly || upcoming == null) null else async { upcoming.popular() }
 
         val popular = popularJob.await()
         val days = dayJobs.map { (day, job) -> day to job.await() }
@@ -43,6 +53,7 @@ class HomeFeedLoader(private val anime: AnimeRepository, private val today: Day)
             season = season,
             latest = latestJob.await().getOrNull(),
             error = popular.exceptionOrNull()?.takeIf { season.isEmpty() },
+            upcoming = upcomingJob?.await().orEmpty(),
         )
     }
 
@@ -78,6 +89,8 @@ fun HomeFeed.reduce(
         today = result.today,
         thisSeason = result.season,
         latest = result.latest ?: latest,
+        // A failed AniList lookup answers empty; keep whatever the shelf already showed.
+        upcoming = result.upcoming.ifEmpty { upcoming },
         loading = false,
         stale = servedFromCache,
     )

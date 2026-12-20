@@ -71,4 +71,5 @@
     <string name="browse_type_manhwa">韩漫</string>
     <string name="browse_type_manhua">国漫</string>
     <string name="browse_type_light_novel">轻小说</string>
+    <string name="browse_home_upcoming">即将上映</string>
 </resources>

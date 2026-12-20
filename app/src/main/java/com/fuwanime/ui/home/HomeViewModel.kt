@@ -22,6 +22,7 @@ import com.fuwanime.data.local.WatchHistoryEntity
 import com.fuwanime.data.manga.MangaLibrary
 import com.fuwanime.data.manga.MangaRelease
 import com.fuwanime.data.manga.MangaRepository
+import com.fuwanime.data.meta.UpcomingRepository
 import com.fuwanime.util.Day
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,8 @@ data class HomeFeed(
     val thisSeason: List<Anime> = emptyList(),
     /** Titles with a freshly released episode, newest first. */
     val latest: List<LatestRelease> = emptyList(),
+    /** AniList-driven "Segera Hadir"; never disk-cached, so absent until the first network load answers. */
+    val upcoming: List<Anime> = emptyList(),
     val loading: Boolean = true,
     /** Pull-to-refresh in progress (its own indicator). */
     val refreshing: Boolean = false,
@@ -103,6 +106,7 @@ class HomeViewModel(
     private val mangaLibrary: MangaLibrary,
     private val mangaRepository: MangaRepository,
     private val installer: AppInstaller? = null,
+    private val upcomingRepository: UpcomingRepository? = null,
 ) : ViewModel() {
 
     /** A fresh install (nothing watched or saved) gets one offer to restore a backup file. */
@@ -240,7 +244,7 @@ class HomeViewModel(
 
     val today: Day = Day.today()
 
-    private val loader = HomeFeedLoader(anime, today)
+    private val loader = HomeFeedLoader(anime, today, upcomingRepository)
 
     /** Called when Beranda actually appears, so the summary covers the time since the previous visit. */
     fun onOpened() = viewModelScope.launch {
