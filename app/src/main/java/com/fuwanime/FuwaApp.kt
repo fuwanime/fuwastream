@@ -51,6 +51,7 @@ import com.fuwanime.data.meta.AniListApi
 import com.fuwanime.data.meta.AniSkipApi
 import com.fuwanime.data.meta.AnimeLinkRepository
 import com.fuwanime.data.meta.SkipRepository
+import com.fuwanime.data.meta.UpcomingRepository
 import com.fuwanime.playback.PlaybackHolder
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -185,6 +186,8 @@ class AppContainer(private val app: Application) {
         )
     }
     val animeLinkRepository by lazy { AnimeLinkRepository(database.animeLinkDao(), AniListApi.create(metaHttpClient)) }
+    /** AniList-driven "Segera Hadir" shelf and the AniList-only detail page for those titles. */
+    val upcomingRepository by lazy { UpcomingRepository(AniListApi.create(metaHttpClient)) }
     val skipRepository by lazy { SkipRepository(AniSkipApi.create(metaHttpClient)) }
 
     /** Shinigami's API answers browser-like clients; Comix, Komiku and Webtoon share this client. */
