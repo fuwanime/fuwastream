@@ -24,15 +24,20 @@ interface AniListApi {
     }
 }
 
-private const val MEDIA_FIELDS = "id idMal format seasonYear startDate{year} title{romaji english native} synonyms " +
+private const val MEDIA_FIELDS = "id idMal format status seasonYear startDate{year month day} " +
+    "coverImage{extraLarge large} description genres title{romaji english native} synonyms " +
     "averageScore popularity favourites episodes duration trailer{id site thumbnail} studios(isMain:true){nodes{name}} " +
     "tags{name rank isMediaSpoiler} nextAiringEpisode{episode airingAt} streamingEpisodes{title thumbnail} " +
-    "relations{edges{relationType(version:2) node{type format title{romaji english native} synonyms}}} " +
+    "relations{edges{relationType(version:2) node{id type format status episodes startDate{year month day} " +
+        "coverImage{extraLarge large} title{romaji english native} synonyms}}} " +
     "characters(perPage:12,sort:[ROLE,RELEVANCE,ID]){edges{role node{name{full} image{medium}} " +
     "voiceActors(language:JAPANESE,sort:[RELEVANCE,ID]){name{full}}}}"
 
 const val SEARCH_QUERY = "query(\$s:String){Page(perPage:6){media(search:\$s,type:ANIME){$MEDIA_FIELDS}}}"
 const val BY_ID_QUERY = "query(\$id:Int){Media(id:\$id,type:ANIME){$MEDIA_FIELDS}}"
+
+/** Beranda "Segera Hadir" shelf: the most popular not-yet-released anime. */
+const val UPCOMING_QUERY = "query(\$limit:Int){Page(perPage:\$limit){media(status:NOT_YET_RELEASED,type:ANIME,sort:POPULARITY_DESC,isAdult:false){$MEDIA_FIELDS}}}"
 
 @JsonClass(generateAdapter = true)
 data class GraphQlRequest(val query: String, val variables: Map<String, Any?>)
@@ -54,8 +59,12 @@ data class AniListMedia(
     val id: Int,
     val idMal: Int? = null,
     val format: String? = null,
+    val status: String? = null,
     val seasonYear: Int? = null,
     val startDate: FuzzyDate? = null,
+    val coverImage: AniListCoverImage? = null,
+    val description: String? = null,
+    val genres: List<String> = emptyList(),
     val title: AniListTitle = AniListTitle(),
     val synonyms: List<String> = emptyList(),
     val averageScore: Int? = null,
@@ -84,7 +93,10 @@ data class AniListStudio(val name: String? = null)
 data class AniListStreamingEpisode(val title: String? = null, val thumbnail: String? = null)
 
 @JsonClass(generateAdapter = true)
-data class FuzzyDate(val year: Int? = null)
+data class FuzzyDate(val year: Int? = null, val month: Int? = null, val day: Int? = null)
+
+@JsonClass(generateAdapter = true)
+data class AniListCoverImage(val extraLarge: String? = null, val large: String? = null)
 
 @JsonClass(generateAdapter = true)
 data class AniListTitle(val romaji: String? = null, val english: String? = null, val native: String? = null)
@@ -103,8 +115,13 @@ data class AniListRelationEdge(val relationType: String? = null, val node: AniLi
 
 @JsonClass(generateAdapter = true)
 data class AniListRelationNode(
+    val id: Int? = null,
     val type: String? = null,
     val format: String? = null,
+    val status: String? = null,
+    val episodes: Int? = null,
+    val startDate: FuzzyDate? = null,
+    val coverImage: AniListCoverImage? = null,
     val title: AniListTitle = AniListTitle(),
     val synonyms: List<String> = emptyList(),
 )
