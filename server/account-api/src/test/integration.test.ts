@@ -324,6 +324,41 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     assert.ok(cleaned >= 0);
   });
 
+  await t.test("donate leaderboard serves cached tips and validates the query", async () => {
+    const topName = `Donor_${suffix}`;
+    const otherName = `Other_${suffix}`;
+    await pool.query(
+      `INSERT INTO trakteer_creator (id, creator_id, username, name, unit_name, unit_price, unit_icon, goal_title, goal_target, goal_collected, history_complete, updated_at)
+       VALUES (1, 'cid-test', 'fuwanime', 'FuwaNime', 'Cendol', 5000, NULL, 'Server', 200000, 105000, TRUE, now())
+       ON CONFLICT (id) DO UPDATE SET unit_price = EXCLUDED.unit_price, goal_title = EXCLUDED.goal_title,
+         goal_target = EXCLUDED.goal_target, goal_collected = EXCLUDED.goal_collected, history_complete = TRUE, updated_at = now()`
+    );
+    await pool.query(
+      `INSERT INTO trakteer_supports (id, supporter_name, is_anonym, quantity, unit_name, unit_price, message, created_at)
+       VALUES ($1, $2, FALSE, 10, 'Cendol', 5000, 'hi', now() - interval '1 day'),
+              ($3, $4, FALSE, 1, 'Cendol', 5000, NULL, now() - interval '2 days')
+       ON CONFLICT (id) DO NOTHING`,
+      [`it_${suffix}_1`, topName, `it_${suffix}_2`, otherName]
+    );
+
+    const res = await app.inject({ method: "GET", url: "/api/v1/donate/leaderboard?period=month&limit=10" });
+    assert.equal(res.statusCode, 200);
+    const body = res.json();
+    assert.equal(body.period, "month");
+    assert.equal(body.unit.price, 5000);
+    assert.equal(body.goal.title, "Server");
+    assert.equal(body.donors[0].name, topName);
+    assert.equal(body.donors[0].amount, 50000);
+    assert.equal(body.donors[0].rank, 1);
+    assert.ok(body.total.amount >= 55000);
+    assert.ok(String(res.headers["cache-control"] ?? "").includes("max-age=60"));
+
+    const bad = await app.inject({ method: "GET", url: "/api/v1/donate/leaderboard?period=year" });
+    assert.equal(bad.statusCode, 400);
+
+    await pool.query("DELETE FROM trakteer_supports WHERE id = ANY($1::text[])", [[`it_${suffix}_1`, `it_${suffix}_2`]]);
+  });
+
   await t.test("register without email succeeds and allows username login", async () => {
     const uNoEmail = `noemail_${suffix}`;
     const pw = "NoEmailPass123!";

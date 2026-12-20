@@ -317,6 +317,13 @@ class AppContainer(private val app: Application) {
     val accountSyncRepository by lazy {
         com.fuwanime.data.account.AccountSyncRepository(accountAuthStore, accountApiClient, backupRepository)
     }
+    /** Public Trakteer leaderboard; follows the account server URL when the user signed in to a custom one. */
+    val leaderboardApi by lazy {
+        com.fuwanime.data.donate.LeaderboardApi(
+            metaHttpClient,
+            serverUrl = { accountAuthStore.current()?.serverUrl ?: com.fuwanime.data.account.DEFAULT_ACCOUNT_SERVER_URL },
+        )
+    }
 }
 
 class FuwaApp : Application(), SingletonImageLoader.Factory {

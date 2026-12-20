@@ -1,5 +1,6 @@
 import { buildApp } from "./app.js";
 import { cleanupExpiredSessions, pool, runMigrations } from "./db/pool.js";
+import { LEADERBOARD_SYNC_INTERVAL_MS, syncTrakteerOnce } from "./lib/trakteerSync.js";
 
 const port = Number(process.env.PORT ?? 4000);
 const host = process.env.HOST ?? "0.0.0.0";
@@ -15,6 +16,11 @@ await cleanupExpiredSessions().catch((err) => {
   app.log.warn({ err }, "Initial session cleanup failed");
 });
 
+// Public Trakteer leaderboard: fill from the creator's public support history now and keep it fresh.
+void syncTrakteerOnce(pool).catch((err) => {
+  app.log.warn({ err }, "Initial leaderboard sync failed");
+});
+
 const cleanupTimer = setInterval(() => {
   cleanupExpiredSessions().catch((err) => {
     app.log.warn({ err }, "Periodic session cleanup failed");
@@ -22,12 +28,20 @@ const cleanupTimer = setInterval(() => {
 }, SESSION_CLEANUP_INTERVAL_MS);
 cleanupTimer.unref();
 
+const leaderboardTimer = setInterval(() => {
+  syncTrakteerOnce(pool).catch((err) => {
+    app.log.warn({ err }, "Periodic leaderboard sync failed");
+  });
+}, LEADERBOARD_SYNC_INTERVAL_MS);
+leaderboardTimer.unref();
+
 let shuttingDown = false;
 async function shutdown(signal: string) {
   if (shuttingDown) return;
   shuttingDown = true;
   app.log.info({ signal }, "Shutting down gracefully");
   clearInterval(cleanupTimer);
+  clearInterval(leaderboardTimer);
   try {
     await app.close();
     await pool.end();
