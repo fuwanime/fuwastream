@@ -147,7 +147,22 @@ fun ProfileRoute(onBack: () -> Unit) {
         if (uri != null) {
             scope.launch {
                 val path = copyPickedProfileImage(context, uri, "avatar")
-                if (path != null) settingsStore.setCustomAvatarPath(path)
+                if (path != null) {
+                    settingsStore.setCustomAvatarPath(path)
+                    // Signed-in accounts also publish the picture so comments can show it.
+                    if (container.accountAuthStore.current() != null) {
+                        val upload = encodeAvatarUpload(path)
+                        val up = if (upload != null) {
+                            container.accountApiClient.uploadAvatar(upload.mime, upload.base64)
+                        } else {
+                            AccountResult.Error(400, "encode_failed")
+                        }
+                        when (up) {
+                            is AccountResult.Ok -> say(context.getString(R.string.profile_avatar_uploaded))
+                            is AccountResult.Error -> say(context.getString(R.string.profile_avatar_upload_failed))
+                        }
+                    }
+                }
             }
         }
     }
@@ -196,6 +211,10 @@ fun ProfileRoute(onBack: () -> Unit) {
                         scope.launch {
                             deleteProfileImage(p.customAvatarPath)
                             settingsStore.setCustomAvatarPath(null)
+                            if (container.accountAuthStore.current() != null) {
+                                val removed = container.accountApiClient.deleteAvatar()
+                                if (removed is AccountResult.Error) say(context.getString(R.string.profile_avatar_remove_failed))
+                            }
                         }
                     },
                 )

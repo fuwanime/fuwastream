@@ -44,6 +44,9 @@ class AccountApiClient(
     private val changePwAdapter = moshi.adapter(ChangePasswordRequest::class.java)
     private val changeUsernameAdapter = moshi.adapter(ChangeUsernameRequest::class.java)
     private val changeUsernameRespAdapter = moshi.adapter(ChangeUsernameResponse::class.java)
+    private val avatarUploadAdapter = moshi.adapter(AvatarUploadRequest::class.java)
+    private val avatarUploadRespAdapter = moshi.adapter(AvatarUploadResponse::class.java)
+    private val avatarRemoveRespAdapter = moshi.adapter(AvatarRemoveResponse::class.java)
     private val pwConfirmAdapter = moshi.adapter(PasswordConfirmRequest::class.java)
     private val recoveryRespAdapter = moshi.adapter(RecoveryCodeResponse::class.java)
     private val resetReqAdapter = moshi.adapter(ResetPasswordRequest::class.java)
@@ -65,6 +68,9 @@ class AccountApiClient(
         val raw = overrideUrl ?: authStore.current()?.serverUrl ?: DEFAULT_ACCOUNT_SERVER_URL
         return raw.trimEnd('/')
     }
+
+    /** Current account server base URL (no trailing slash), e.g. to resolve relative avatar paths. */
+    fun serverBaseUrl(): String = baseUrl()
 
     private fun deviceName(): String {
         val model = Build.MODEL?.takeIf { it.isNotBlank() } ?: "Android"
@@ -197,6 +203,33 @@ class AccountApiClient(
             .build()
         when (val res = execute(authedClient, req, changeUsernameRespAdapter)) {
             is AccountResult.Ok -> AccountResult.Ok(res.data.user)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun uploadAvatar(mime: String, base64: String): AccountResult<String?> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val body = avatarUploadAdapter.toJson(AvatarUploadRequest(mime, base64)).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/profile/avatar")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .post(body)
+            .build()
+        when (val res = execute(authedClient, req, avatarUploadRespAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.avatarUrl)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun deleteAvatar(): AccountResult<Unit> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/profile/avatar")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .delete()
+            .build()
+        when (val res = execute(authedClient, req, avatarRemoveRespAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(Unit)
             is AccountResult.Error -> res
         }
     }

@@ -141,5 +141,39 @@ class AccountClientTest {
         assertEquals(409, (taken as AccountResult.Error).code)
         assertEquals("Username already taken", taken.message)
     }
+
+    @Test
+    fun uploadAndDeleteAvatarUseTheProfileAvatarRoute() = runBlocking {
+        val file = File(tempDir, "auth.json")
+        val store = AccountAuthStore(file)
+        val baseUrl = server.url("/").toString().trimEnd('/')
+        store.save(
+            com.fuwanime.data.account.AccountAuthState(
+                user = com.fuwanime.data.account.AccountUser("u1", "old_name", null, 1000L),
+                accessToken = "acc-1",
+                refreshToken = "ref-1",
+                serverUrl = baseUrl,
+            ),
+        )
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"avatarUrl":"/api/v1/avatars/u1?v=123"}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"ok":true}"""))
+
+        val client = AccountApiClient(OkHttpClient(), store)
+        val up = client.uploadAvatar("image/jpeg", "AAAA")
+        assertTrue(up is AccountResult.Ok)
+        assertEquals("/api/v1/avatars/u1?v=123", (up as AccountResult.Ok).data)
+        val req = server.takeRequest()
+        assertEquals("POST", req.method)
+        assertEquals("/api/v1/profile/avatar", req.path)
+        assertEquals("Bearer acc-1", req.getHeader("Authorization"))
+        assertTrue(req.body.readUtf8().contains("\"mime\":\"image/jpeg\""))
+
+        val del = client.deleteAvatar()
+        assertTrue(del is AccountResult.Ok)
+        val req2 = server.takeRequest()
+        assertEquals("DELETE", req2.method)
+        assertEquals("/api/v1/profile/avatar", req2.path)
+        assertEquals(baseUrl, client.serverBaseUrl())
+    }
 }
 

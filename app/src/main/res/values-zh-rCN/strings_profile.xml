@@ -31,6 +31,9 @@
     <string name="profile_open_full">查看完整资料</string>
     <string name="profile_avatar_change">更换头像</string>
     <string name="profile_avatar_reset">重置头像</string>
+    <string name="profile_avatar_uploaded">头像已上传，并会显示在评论中。</string>
+    <string name="profile_avatar_upload_failed">头像已保存在本机，但上传到服务器失败。</string>
+    <string name="profile_avatar_remove_failed">头像已在本机删除，但服务器删除失败。</string>
     <string name="profile_border_custom">自定义</string>
     <string name="profile_border_pick_image">从图片添加</string>
     <string name="profile_border_clear_custom">移除自定义边框</string>

@@ -19,6 +19,15 @@ data class ChangeUsernameRequest(val username: String)
 data class ChangeUsernameResponse(val user: AccountUser)
 
 @JsonClass(generateAdapter = true)
+data class AvatarUploadRequest(val mime: String, val data: String)
+
+@JsonClass(generateAdapter = true)
+data class AvatarUploadResponse(val avatarUrl: String? = null)
+
+@JsonClass(generateAdapter = true)
+data class AvatarRemoveResponse(val ok: Boolean = false)
+
+@JsonClass(generateAdapter = true)
 data class SettingSyncSnapshot(
     val serializedValue: String,
     val updatedAt: Long,

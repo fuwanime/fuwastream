@@ -17,7 +17,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,6 +33,7 @@ import com.fuwanime.R
 import com.fuwanime.data.ProfileRules
 import com.fuwanime.data.ProfileUi
 import com.fuwanime.ui.components.FuwaLinearProgress
+import kotlinx.coroutines.launch
 
 /** Quick profile from the top-bar avatar: who you are, your level, and one-tap border switching. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,7 +45,10 @@ fun ProfileSheet(
     onOpenProfile: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var openingProfile by remember { mutableStateOf(false) }
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -103,7 +113,26 @@ fun ProfileSheet(
                     )
                 }
             }
-            FilledTonalButton(onClick = onOpenProfile, modifier = Modifier.fillMaxWidth()) {
+            FilledTonalButton(
+                onClick = {
+                    if (openingProfile) return@FilledTonalButton
+                    openingProfile = true
+                    scope.launch {
+                        // Hide first so the sheet is gone before navigation; removing it mid-composition while
+                        // still visible left the bottom sheet stuck on screen.
+                        val hidden = try {
+                            sheetState.hide()
+                            true
+                        } catch (ignored: Throwable) {
+                            false
+                        }
+                        openingProfile = false
+                        if (hidden) onOpenProfile()
+                    }
+                },
+                enabled = !openingProfile,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.profile_open_full))
             }
         }

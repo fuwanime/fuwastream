@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../lib/authMiddleware.js";
 import { verifyAccessToken } from "../lib/crypto.js";
+import { avatarPath } from "../lib/avatar.js";
 
 /** Thread targets: one thread per series, episode, manga or chapter. */
 export const COMMENT_KINDS = ["anime_series", "anime_episode", "manga_series", "manga_chapter"] as const;
@@ -83,6 +84,7 @@ interface CommentRow {
   deleted: boolean;
   created_ms: string;
   cursor_ts: string;
+  avatar_updated_at: Date | null;
 }
 
 export async function commentRoutes(app: FastifyInstance): Promise<void> {
@@ -103,6 +105,7 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
     const { rows } = await pool.query<CommentRow>(
       `SELECT c.id, c.parent_id, c.body, c.user_id, u.username,
               NULLIF(sr.payload->>'name', '') AS display_name,
+              av.updated_at AS avatar_updated_at,
               (c.deleted_at IS NOT NULL) AS deleted,
               ROUND(EXTRACT(EPOCH FROM c.created_at) * 1000)::bigint AS created_ms,
               c.created_at::text AS cursor_ts
@@ -110,6 +113,7 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
          JOIN users u ON u.id = c.user_id
          LEFT JOIN sync_records sr
            ON sr.user_id = c.user_id AND sr.entity_type = 'user_profile' AND sr.entity_key = 'profile'
+         LEFT JOIN user_avatars av ON av.user_id = c.user_id
         WHERE c.target_kind = $1 AND c.target_key = $2
           AND ($3::timestamptz IS NULL OR (c.created_at, c.id) < ($3::timestamptz, $4::uuid))
         ORDER BY c.created_at DESC, c.id DESC
@@ -128,7 +132,7 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
         createdAt: Number(r.created_ms),
         deleted: r.deleted,
         mine: !r.deleted && viewer !== null && r.user_id === viewer,
-        user: r.deleted ? null : { username: r.username, name: r.display_name },
+        user: r.deleted ? null : { username: r.username, name: r.display_name, avatarUrl: avatarPath(r.user_id, r.avatar_updated_at) },
       })),
       hasMore,
       nextCursor: hasMore && last ? `${last.cursor_ts}|${last.id}` : null,
@@ -177,11 +181,12 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
       [userId, kind, key, parentId, body]
     );
     const row = inserted.rows[0];
-    const profile = await pool.query<{ username: string; display_name: string | null }>(
-      `SELECT u.username, NULLIF(sr.payload->>'name', '') AS display_name
+    const profile = await pool.query<{ username: string; display_name: string | null; avatar_updated_at: Date | null }>(
+      `SELECT u.username, NULLIF(sr.payload->>'name', '') AS display_name, av.updated_at AS avatar_updated_at
          FROM users u
          LEFT JOIN sync_records sr
            ON sr.user_id = u.id AND sr.entity_type = 'user_profile' AND sr.entity_key = 'profile'
+         LEFT JOIN user_avatars av ON av.user_id = u.id
         WHERE u.id = $1`,
       [userId]
     );
@@ -195,6 +200,7 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
       user: {
         username: profile.rows[0]?.username ?? "",
         name: profile.rows[0]?.display_name ?? null,
+        avatarUrl: avatarPath(userId, profile.rows[0]?.avatar_updated_at ?? null),
       },
     });
   });

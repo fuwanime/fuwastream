@@ -31,6 +31,9 @@
     <string name="profile_open_full">Lihat profil penuh</string>
     <string name="profile_avatar_change">Tukar foto</string>
     <string name="profile_avatar_reset">Set semula foto</string>
+    <string name="profile_avatar_uploaded">Foto profil dimuat naik dan akan dipaparkan dalam komen.</string>
+    <string name="profile_avatar_upload_failed">Foto disimpan di peranti, tetapi gagal dimuat naik ke pelayan.</string>
+    <string name="profile_avatar_remove_failed">Foto dipadam di peranti, tetapi gagal dipadam di pelayan.</string>
     <string name="profile_border_custom">Tersuai</string>
     <string name="profile_border_pick_image">Tambah dari gambar</string>
     <string name="profile_border_clear_custom">Buang bingkai tersuai</string>

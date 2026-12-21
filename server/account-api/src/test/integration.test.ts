@@ -746,6 +746,108 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     }
   });
 
+  await t.test("profile avatars upload, serve publicly and show up on comments", async () => {
+    const vSuffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 10_000)}`;
+    const name = `avatar_${vSuffix}`;
+    const userId = (
+      await pool.query<{ id: string }>(`INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id`, [
+        name,
+        "scrypt:00:00",
+      ])
+    ).rows[0].id;
+    const sid = (
+      await pool.query<{ id: string }>(
+        `INSERT INTO user_sessions (user_id, token_hash, device_name, expires_at)
+         VALUES ($1, $2, 'Device-Avatar', now() + interval '1 day') RETURNING id`,
+        [userId, hashToken(generateRefreshToken())]
+      )
+    ).rows[0].id;
+    const authz = { authorization: `Bearer ${await signAccessToken(userId, sid)}` };
+    const png = Buffer.alloc(96, 5);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(png);
+    try {
+      assert.equal(
+        (await app.inject({ method: "POST", url: "/api/v1/profile/avatar", payload: { mime: "image/png", data: png.toString("base64") } }))
+          .statusCode,
+        401
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/v1/profile/avatar",
+            headers: authz,
+            payload: { mime: "image/png", data: Buffer.alloc(96).toString("base64") },
+          })
+        ).statusCode,
+        400
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/v1/profile/avatar",
+            headers: authz,
+            payload: { mime: "image/jpeg", data: png.toString("base64") },
+          })
+        ).statusCode,
+        400
+      );
+
+      const up = await app.inject({
+        method: "POST",
+        url: "/api/v1/profile/avatar",
+        headers: authz,
+        payload: { mime: "image/png", data: png.toString("base64") },
+      });
+      assert.equal(up.statusCode, 200);
+      const avatarUrl = up.json().avatarUrl as string;
+      assert.match(avatarUrl, new RegExp(`^/api/v1/avatars/${userId}\\?v=\\d+$`));
+
+      const img = await app.inject({ method: "GET", url: avatarUrl });
+      assert.equal(img.statusCode, 200);
+      assert.equal(img.headers["content-type"], "image/png");
+      assert.deepEqual(img.rawPayload, png);
+      assert.equal((await app.inject({ method: "GET", url: "/api/v1/avatars/not-a-uuid" })).statusCode, 404);
+
+      const key = `avatar_thread_${vSuffix}`;
+      const posted = await app.inject({
+        method: "POST",
+        url: "/api/v1/comments",
+        headers: authz,
+        payload: { kind: "anime_series", key, body: "fotoku" },
+      });
+      assert.equal(posted.statusCode, 201);
+      assert.equal(posted.json().user.avatarUrl, avatarUrl);
+      const listed = await app.inject({ method: "GET", url: `/api/v1/comments?kind=anime_series&key=${encodeURIComponent(key)}` });
+      assert.equal(listed.json().items[0].user.avatarUrl, avatarUrl);
+
+      // Replacing the picture changes the cache-busting version and the served bytes.
+      const jpeg = Buffer.alloc(96, 8);
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0]).copy(jpeg);
+      const replaced = await app.inject({
+        method: "POST",
+        url: "/api/v1/profile/avatar",
+        headers: authz,
+        payload: { mime: "image/jpeg", data: jpeg.toString("base64") },
+      });
+      assert.equal(replaced.statusCode, 200);
+      const newUrl = replaced.json().avatarUrl as string;
+      assert.notEqual(newUrl, avatarUrl);
+      const img2 = await app.inject({ method: "GET", url: newUrl });
+      assert.equal(img2.headers["content-type"], "image/jpeg");
+      assert.deepEqual(img2.rawPayload, jpeg);
+
+      // Removing falls back to the initials circle on comments.
+      assert.equal((await app.inject({ method: "DELETE", url: "/api/v1/profile/avatar", headers: authz })).statusCode, 200);
+      assert.equal((await app.inject({ method: "GET", url: newUrl })).statusCode, 404);
+      const after = await app.inject({ method: "GET", url: `/api/v1/comments?kind=anime_series&key=${encodeURIComponent(key)}` });
+      assert.equal(after.json().items[0].user.avatarUrl, null);
+    } finally {
+      await pool.query("DELETE FROM users WHERE id = $1", [userId]);
+    }
+  });
+
   await t.test("register without email succeeds and allows username login", async () => {
     const uNoEmail = `noemail_${suffix}`;
     const pw = "NoEmailPass123!";

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,12 +52,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.fuwanime.R
 import com.fuwanime.data.account.AccountApiClient
 import com.fuwanime.data.account.AccountAuthStore
 import com.fuwanime.data.account.AccountResult
 import com.fuwanime.data.comments.COMMENT_MAX_LENGTH
 import com.fuwanime.data.comments.CommentDto
+import com.fuwanime.data.comments.resolveAvatarUrl
 import com.fuwanime.ui.donate.donorInitials
 import com.fuwanime.util.fuwaViewModel
 import java.text.DateFormat
@@ -123,6 +129,9 @@ class CommentsViewModel(
     val loggedIn: StateFlow<Boolean> = authStore.state
         .map { it != null }
         .stateIn(viewModelScope, SharingStarted.Eagerly, authStore.current() != null)
+
+    /** Account server base URL used to turn relative comment avatar paths into full URLs. */
+    fun serverBaseUrl(): String = api.serverBaseUrl()
 
     init {
         // Refresh on first show and whenever the signed-in account changes, so `mine` stays accurate.
@@ -288,9 +297,9 @@ private fun CommentsContent(vm: CommentsViewModel, onClose: (() -> Unit)?, modif
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(groupComments(s.items), key = { it.root.id }) { thread ->
-                    CommentRow(thread.root, onReply = { replyTo = it }, onDelete = { vm.delete(it.id) }, onReport = { vm.report(it.id) })
+                    CommentRow(thread.root, avatarUrl = resolveAvatarUrl(vm.serverBaseUrl(), thread.root.user?.avatarUrl), onReply = { replyTo = it }, onDelete = { vm.delete(it.id) }, onReport = { vm.report(it.id) })
                     thread.replies.forEach { reply ->
-                        CommentRow(reply, indented = true, onReply = { replyTo = it }, onDelete = { vm.delete(it.id) }, onReport = { vm.report(it.id) })
+                        CommentRow(reply, indented = true, avatarUrl = resolveAvatarUrl(vm.serverBaseUrl(), reply.user?.avatarUrl), onReply = { replyTo = it }, onDelete = { vm.delete(it.id) }, onReport = { vm.report(it.id) })
                     }
                 }
                 if (s.hasMore) {
@@ -357,6 +366,7 @@ private fun CommentsContent(vm: CommentsViewModel, onClose: (() -> Unit)?, modif
 private fun CommentRow(
     c: CommentDto,
     indented: Boolean = false,
+    avatarUrl: String? = null,
     onReply: (CommentDto) -> Unit,
     onDelete: (CommentDto) -> Unit,
     onReport: (CommentDto) -> Unit,
@@ -389,6 +399,15 @@ private fun CommentRow(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
+            // Uploaded profile photo covers the initials once loaded; initials stay visible while loading or offline.
+            if (avatarUrl != null) {
+                AsyncImage(
+                    model = ImageRequest.Builder(LocalContext.current).data(avatarUrl).crossfade(150).build(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

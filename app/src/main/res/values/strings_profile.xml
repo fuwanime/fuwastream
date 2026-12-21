@@ -31,6 +31,9 @@
     <string name="profile_open_full">Lihat profil lengkap</string>
     <string name="profile_avatar_change">Ganti foto</string>
     <string name="profile_avatar_reset">Reset foto</string>
+    <string name="profile_avatar_uploaded">Foto profil diunggah dan akan tampil di komentar.</string>
+    <string name="profile_avatar_upload_failed">Foto tersimpan di perangkat, tapi gagal diunggah ke server.</string>
+    <string name="profile_avatar_remove_failed">Foto dihapus di perangkat, tapi gagal dihapus di server.</string>
     <string name="profile_border_custom">Kustom</string>
     <string name="profile_border_pick_image">Tambah dari gambar</string>
     <string name="profile_border_clear_custom">Hapus border kustom</string>

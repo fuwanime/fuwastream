@@ -31,6 +31,9 @@
     <string name="profile_open_full">View full profile</string>
     <string name="profile_avatar_change">Change photo</string>
     <string name="profile_avatar_reset">Reset photo</string>
+    <string name="profile_avatar_uploaded">Profile photo uploaded; it will show up in comments.</string>
+    <string name="profile_avatar_upload_failed">Photo saved on this device, but uploading it to the server failed.</string>
+    <string name="profile_avatar_remove_failed">Photo removed on this device, but deleting it on the server failed.</string>
     <string name="profile_border_custom">Custom</string>
     <string name="profile_border_pick_image">Add from image</string>
     <string name="profile_border_clear_custom">Remove custom border</string>

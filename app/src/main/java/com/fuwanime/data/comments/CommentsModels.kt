@@ -15,9 +15,22 @@ object CommentKind {
 const val COMMENT_MAX_LENGTH = 1000
 
 @JsonClass(generateAdapter = true)
-data class CommentUser(val username: String, val name: String? = null) {
+data class CommentUser(
+    val username: String,
+    val name: String? = null,
+    /** Server path or URL of the user's uploaded picture; null falls back to the initials circle. */
+    val avatarUrl: String? = null,
+) {
     /** What other people see: the profile display name when set, else the account username. */
     val displayName: String get() = name?.takeIf { it.isNotBlank() } ?: username
+}
+
+/** Turns the server's relative avatar path into an absolute URL using the account server base URL. */
+fun resolveAvatarUrl(baseUrl: String, path: String?): String? {
+    val p = path?.trim().orEmpty()
+    if (p.isEmpty()) return null
+    if (p.startsWith("http://") || p.startsWith("https://")) return p
+    return baseUrl.trimEnd('/') + "/" + p.trimStart('/')
 }
 
 @JsonClass(generateAdapter = true)

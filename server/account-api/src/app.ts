@@ -4,6 +4,7 @@ import { authRoutes } from "./routes/auth.js";
 import { commentRoutes } from "./routes/comments.js";
 import { donateRoutes } from "./routes/donate.js";
 import { googleAuthRoutes } from "./routes/googleAuth.js";
+import { profileRoutes } from "./routes/profile.js";
 import { syncRoutes } from "./routes/sync.js";
 
 export async function buildApp(options?: { logger?: boolean }): Promise<FastifyInstance> {
@@ -26,6 +27,7 @@ export async function buildApp(options?: { logger?: boolean }): Promise<FastifyI
   await app.register(authRoutes);
   await app.register(googleAuthRoutes);
   await app.register(syncRoutes);
+  await app.register(profileRoutes);
   await app.register(donateRoutes);
   await app.register(commentRoutes);
   return app;
