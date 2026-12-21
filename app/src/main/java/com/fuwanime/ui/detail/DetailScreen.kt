@@ -25,7 +25,7 @@ import androidx.compose.ui.res.stringResource
 import com.fuwanime.R
 import com.fuwanime.data.comments.CommentKind
 import com.fuwanime.data.comments.seriesCommentKey
-import com.fuwanime.ui.comments.CommentsSheet
+import com.fuwanime.ui.comments.CommentsSection
 import com.fuwanime.util.typeLabel
 import com.fuwanime.data.manga.titleKey
 import com.fuwanime.data.meta.CastRole
@@ -79,7 +79,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material.icons.rounded.Close
@@ -271,7 +270,6 @@ private fun DetailScreen(
     var collectionDialog by rememberSaveable { mutableStateOf(false) }
     var notificationDialog by rememberSaveable { mutableStateOf(false) }
     var addToListDialog by rememberSaveable { mutableStateOf(false) }
-    var commentsOpen by rememberSaveable { mutableStateOf(false) }
     val lists by vm.lists.collectAsStateWithLifecycle()
     val listMemberships by vm.listMemberships.collectAsStateWithLifecycle()
     val resume = remember(progress) { progress.values.maxByOrNull { it.updatedAt } }
@@ -676,7 +674,16 @@ private fun DetailScreen(
                     }
                 }
             }
-        
+            // Discussion for the show sits right under the episode list, not on the player screen.
+            if (anime != null) {
+                item(key = "comments") {
+                    CommentsSection(
+                        CommentKind.ANIME_SERIES,
+                        seriesCommentKey(anime.title),
+                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
+            }
         }
         val config = LocalConfiguration.current
         if (twoPaneDetail(config.screenWidthDp, config.screenHeightDp)) {
@@ -735,13 +742,7 @@ private fun DetailScreen(
         val solid by remember(solidThresholdPx) {
             derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > solidThresholdPx }
         }
-        DetailTopBar(
-            solid,
-            anime?.title.orEmpty(),
-            onBack,
-            hazeState,
-            onComments = if (anime != null) ({ commentsOpen = true }) else null,
-        )
+        DetailTopBar(solid, anime?.title.orEmpty(), onBack, hazeState)
     }
 
     if (collectionDialog) {
@@ -770,9 +771,6 @@ private fun DetailScreen(
             onCreate = vm::createListAndAdd,
             onDismiss = { addToListDialog = false },
         )
-    }
-    if (commentsOpen && anime != null) {
-        CommentsSheet(CommentKind.ANIME_SERIES, seriesCommentKey(anime.title)) { commentsOpen = false }
     }
     }
 }
@@ -1300,7 +1298,7 @@ private fun EpisodeSkeleton() {
 }
 
 @Composable
-private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, hazeState: HazeState, onComments: (() -> Unit)? = null) {
+private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, hazeState: HazeState) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -1317,24 +1315,14 @@ private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, haze
                 contentColor = if (solid) MaterialTheme.colorScheme.onSurface else Color.White,
             ),
         ) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.watch_back)) }
-        AnimatedVisibility(solid, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.weight(1f)) {
+        AnimatedVisibility(solid, enter = fadeIn(), exit = fadeOut()) {
             Text(
                 title,
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp, end = 8.dp),
+                modifier = Modifier.padding(start = 8.dp, end = 16.dp),
             )
-        }
-        if (!solid) Spacer(Modifier.weight(1f))
-        if (onComments != null) {
-            IconButton(
-                onClick = onComments,
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = if (solid) Color.Transparent else Color.Black.copy(alpha = 0.4f),
-                    contentColor = if (solid) MaterialTheme.colorScheme.onSurface else Color.White,
-                ),
-            ) { Icon(Icons.AutoMirrored.Rounded.Chat, stringResource(R.string.comments_title)) }
         }
     }
 }

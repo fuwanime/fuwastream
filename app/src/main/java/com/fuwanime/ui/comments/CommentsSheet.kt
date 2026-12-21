@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -211,7 +212,7 @@ class CommentsViewModel(
     }
 }
 
-/** Bottom sheet with the thread for [kind] + [key]; used by Detail pages and the player. */
+/** Bottom sheet with the thread for [kind] + [key]; used by Detail pages. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CommentsSheet(kind: String, key: String, onDismiss: () -> Unit) {
@@ -220,12 +221,27 @@ fun CommentsSheet(kind: String, key: String, onDismiss: () -> Unit) {
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        CommentsPanel(vm, onDismiss)
+        CommentsContent(
+            vm,
+            onClose = onDismiss,
+            modifier = Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        )
+    }
+}
+
+/** Inline comment thread card, placed under the episode list on a detail page. */
+@Composable
+fun CommentsSection(kind: String, key: String, modifier: Modifier = Modifier) {
+    val vm: CommentsViewModel = fuwaViewModel(key = "comments:$kind:$key") { c, _ ->
+        CommentsViewModel(c.accountApiClient, kind, key, c.accountAuthStore)
+    }
+    Card(modifier.fillMaxWidth()) {
+        CommentsContent(vm, onClose = null, modifier = Modifier.fillMaxWidth().padding(16.dp))
     }
 }
 
 @Composable
-private fun CommentsPanel(vm: CommentsViewModel, onDismiss: () -> Unit) {
+private fun CommentsContent(vm: CommentsViewModel, onClose: (() -> Unit)?, modifier: Modifier = Modifier) {
     val s by vm.state.collectAsStateWithLifecycle()
     val loggedIn by vm.loggedIn.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -236,9 +252,7 @@ private fun CommentsPanel(vm: CommentsViewModel, onDismiss: () -> Unit) {
         vm.events.collect { ev -> Toast.makeText(context, context.getString(ev.messageRes), Toast.LENGTH_SHORT).show() }
     }
 
-    Column(
-        Modifier.fillMaxWidth().imePadding().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-    ) {
+    Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.comments_title),
@@ -246,7 +260,9 @@ private fun CommentsPanel(vm: CommentsViewModel, onDismiss: () -> Unit) {
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = onDismiss) { Icon(Icons.Rounded.Close, stringResource(R.string.comments_close)) }
+            if (onClose != null) {
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.comments_close)) }
+            }
         }
         when {
             s.loading -> Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }

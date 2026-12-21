@@ -182,9 +182,6 @@ import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.motion.Motion
 import com.fuwanime.FuwaApp
 import com.fuwanime.R
-import com.fuwanime.data.comments.CommentKind
-import com.fuwanime.data.comments.episodeCommentKey
-import com.fuwanime.ui.comments.CommentsSheet
 import com.fuwanime.util.UiText
 import com.fuwanime.util.estimateDownloadBytes
 import com.fuwanime.util.formatBytes
@@ -324,7 +321,6 @@ fun PlayerRoute(
     val bookmarkHintShown by vm.bookmarkHintShown.collectAsStateWithLifecycle()
     /** Position the bookmark dialog is saving; null keeps it closed. */
     var bookmarkDialogAt by remember { mutableStateOf<Long?>(null) }
-    var commentsOpen by remember { mutableStateOf(false) }
     /** One-line discoverability hint, shown until the first bookmark (or tap) dismisses it. */
     var bookmarkHintVisible by remember { mutableStateOf(false) }
     LaunchedEffect(bookmarkHintShown) { if (!bookmarkHintShown) bookmarkHintVisible = true }
@@ -597,7 +593,6 @@ fun PlayerRoute(
             nobarLocked = nobarLocked,
             onOpenAnime = onOpenAnime,
             onBookmark = openBookmarkDialog,
-            onComments = { commentsOpen = true },
             bookmarkHint = bookmarkHintVisible,
             onDismissBookmarkHint = dismissBookmarkHint,
             onRetry = {
@@ -797,11 +792,6 @@ fun PlayerRoute(
             dismissButton = { TextButton(onClick = { bookmarkDialogAt = null }) { Text(stringResource(R.string.watch_cancel)) } },
         )
     }
-    if (commentsOpen) {
-        state.anime?.let { a ->
-            CommentsSheet(CommentKind.ANIME_EPISODE, episodeCommentKey(a.title, state.episode.number)) { commentsOpen = false }
-        }
-    }
     }
 }
 
@@ -841,7 +831,6 @@ private fun VideoSurface(
     nobarLocked: Boolean,
     onOpenAnime: (Anime) -> Unit,
     onBookmark: () -> Unit,
-    onComments: () -> Unit,
     /** One-line first-time hint next to the bookmark button; false once dismissed. */
     bookmarkHint: Boolean,
     onDismissBookmarkHint: () -> Unit,
@@ -1101,7 +1090,6 @@ private fun VideoSurface(
                 onPrevious = onPrevious,
                 nobarLocked = nobarLocked,
                 onBookmark = onBookmark,
-                onComments = onComments,
                 onInteract = ::scheduleHide,
                 speedLabel = speedLabel(speed),
             )
@@ -1264,7 +1252,6 @@ private fun Controls(
     onPrevious: () -> Unit,
     nobarLocked: Boolean,
     onBookmark: () -> Unit,
-    onComments: () -> Unit,
     onInteract: () -> Unit,
     speedLabel: String,
 ) {
@@ -1337,7 +1324,6 @@ private fun Controls(
                 IconWithTooltip(stringResource(R.string.watch_pip), Icons.Rounded.PictureInPictureAlt, onEnterPip, tint = Color.White)
             }
             IconWithTooltip(stringResource(R.string.watch_bookmark_add), Icons.Rounded.BookmarkAdd, { onBookmark(); onInteract() }, tint = Color.White)
-            IconWithTooltip(stringResource(R.string.comments_title), Icons.AutoMirrored.Rounded.Chat, { onComments(); onInteract() }, tint = Color.White)
             IconWithTooltip(stringResource(R.string.watch_video_settings), Icons.Rounded.Settings, { onOpenSettings(); onInteract() }, tint = Color.White)
         }
 
