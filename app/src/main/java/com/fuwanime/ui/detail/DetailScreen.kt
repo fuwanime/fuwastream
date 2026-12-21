@@ -23,9 +23,6 @@ import android.Manifest
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.fuwanime.R
-import com.fuwanime.data.comments.CommentKind
-import com.fuwanime.data.comments.seriesCommentKey
-import com.fuwanime.ui.comments.CommentsSection
 import com.fuwanime.util.typeLabel
 import com.fuwanime.data.manga.titleKey
 import com.fuwanime.data.meta.CastRole
@@ -672,16 +669,6 @@ private fun DetailScreen(
                         onClick = { anime?.let { onPlay(it, shown, sharedEpisodeKey(ep.id, "detail"), shown.thumbnail) } },
                     )
                     }
-                }
-            }
-            // Discussion for the show sits right under the episode list, not on the player screen.
-            if (anime != null) {
-                item(key = "comments") {
-                    CommentsSection(
-                        CommentKind.ANIME_SERIES,
-                        seriesCommentKey(anime.title),
-                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
                 }
             }
         }

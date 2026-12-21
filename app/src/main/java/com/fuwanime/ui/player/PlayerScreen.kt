@@ -182,6 +182,9 @@ import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.motion.Motion
 import com.fuwanime.FuwaApp
 import com.fuwanime.R
+import com.fuwanime.data.comments.CommentKind
+import com.fuwanime.data.comments.episodeCommentKey
+import com.fuwanime.ui.comments.CommentsSection
 import com.fuwanime.util.UiText
 import com.fuwanime.util.estimateDownloadBytes
 import com.fuwanime.util.formatBytes
@@ -1739,6 +1742,16 @@ private fun EpisodeInfo(
                         }
                     }
                 }
+            }
+        }
+        // Comments for the playing episode sit at the bottom of the info column, under the episode strip.
+        state.anime?.let { a ->
+            item(key = "comments") {
+                CommentsSection(
+                    CommentKind.ANIME_EPISODE,
+                    episodeCommentKey(a.title, state.episode.number),
+                    Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                )
             }
         }
     }
