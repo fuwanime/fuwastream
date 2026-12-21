@@ -683,14 +683,14 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     const b = await makeAccount(nameB);
     const patch = (token: string, username: unknown) =>
       app.inject({
-        method: "PATCH",
+        method: "POST",
         url: "/api/v1/auth/username",
         headers: { authorization: `Bearer ${token}` },
         payload: { username },
       });
     try {
       assert.equal(
-        (await app.inject({ method: "PATCH", url: "/api/v1/auth/username", payload: { username: nameNew } })).statusCode,
+        (await app.inject({ method: "POST", url: "/api/v1/auth/username", payload: { username: nameNew } })).statusCode,
         401
       );
       for (const bad of ["ab", "bad name", "x".repeat(33), "emoji😀"]) {

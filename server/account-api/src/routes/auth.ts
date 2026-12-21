@@ -253,7 +253,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // Renames are allowed once every USERNAME_COOLDOWN_DAYS to stop display-name spam.
-  app.patch("/api/v1/auth/username", { preHandler: [usernameChangeLimit, requireAuth] }, async (request, reply) => {
+  // POST like the other auth endpoints: the edge proxy only passes GET/POST/DELETE.
+  app.post("/api/v1/auth/username", { preHandler: [usernameChangeLimit, requireAuth] }, async (request, reply) => {
     const parsed = changeUsernameSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });

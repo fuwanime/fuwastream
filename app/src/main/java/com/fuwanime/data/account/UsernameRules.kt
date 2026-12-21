@@ -11,7 +11,7 @@ private val USERNAME_PATTERN = Regex("^[a-zA-Z0-9_.-]+$")
 
 enum class UsernameIssue { LENGTH, CHARS, SAME }
 
-/** Client-side pre-check before calling PATCH /api/v1/auth/username; null means the server should accept it. */
+/** Client-side pre-check before calling POST /api/v1/auth/username; null means the server should accept it. */
 fun usernameIssue(input: String, current: String): UsernameIssue? {
     val trimmed = input.trim()
     if (trimmed.length < USERNAME_MIN_LENGTH || trimmed.length > USERNAME_MAX_LENGTH) return UsernameIssue.LENGTH

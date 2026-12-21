@@ -107,7 +107,7 @@ class AccountClientTest {
         assertEquals(nextAt, user.usernameNextChangeAt)
 
         val req = server.takeRequest()
-        assertEquals("PATCH", req.method)
+        assertEquals("POST", req.method)
         assertEquals("/api/v1/auth/username", req.path)
         assertEquals("Bearer acc-1", req.getHeader("Authorization"))
         assertTrue(req.body.readUtf8().contains("\"username\":\"new_name\""))

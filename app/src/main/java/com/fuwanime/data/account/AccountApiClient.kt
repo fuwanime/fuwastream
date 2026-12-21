@@ -193,7 +193,7 @@ class AccountApiClient(
         val req = Request.Builder()
             .url("${baseUrl(auth.serverUrl)}/api/v1/auth/username")
             .header("Authorization", "Bearer ${auth.accessToken}")
-            .patch(body)
+            .post(body)
             .build()
         when (val res = execute(authedClient, req, changeUsernameRespAdapter)) {
             is AccountResult.Ok -> AccountResult.Ok(res.data.user)
