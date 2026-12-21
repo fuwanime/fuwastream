@@ -15,7 +15,6 @@ import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.CountedEntity
 import com.fuwanime.data.local.NovelProgressEntity
 import com.fuwanime.data.local.ProfileEntity
-import com.fuwanime.data.local.QuestEntity
 import com.fuwanime.data.core.HeaderStatus
 import com.fuwanime.data.core.NativeCore
 import com.squareup.moshi.JsonClass
@@ -44,10 +43,9 @@ data class BackupFile(
     /** v4: named search filters and player bookmark moments. */
     val savedSearchFilters: List<SavedSearchFilterEntity> = emptyList(),
     val playbackBookmarks: List<PlaybackBookmarkEntity> = emptyList(),
-    /** v5: light novel progress, XP profile, quests, counted items and unlocked borders. */
+    /** v5: light novel progress, XP profile, counted items and unlocked borders. */
     val novelProgress: List<NovelProgressEntity> = emptyList(),
     val profile: ProfileEntity? = null,
-    val quests: List<QuestEntity> = emptyList(),
     val countedItems: List<CountedEntity> = emptyList(),
     val borders: List<BorderEntity> = emptyList(),
 )
@@ -68,7 +66,7 @@ object BackupCodec {
     val COVERED_TABLES = setOf(
         "favorites", "watch_history", "search_history", "watch_daily", "manga_favorite", "manga_history",
         "content_preferences", "collection_lists", "collection_items", "saved_search_filters", "playback_bookmarks",
-        "novel_progress", "user_profile", "quest_progress", "counted_items", "unlocked_borders",
+        "novel_progress", "user_profile", "counted_items", "unlocked_borders",
     )
 
     /** Tables left out on purpose, with the reason. */

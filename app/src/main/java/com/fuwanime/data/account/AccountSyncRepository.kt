@@ -15,7 +15,6 @@ import com.fuwanime.data.local.MangaHistoryEntity
 import com.fuwanime.data.local.NovelProgressEntity
 import com.fuwanime.data.local.PlaybackBookmarkEntity
 import com.fuwanime.data.local.ProfileEntity
-import com.fuwanime.data.local.QuestEntity
 import com.fuwanime.data.local.profileOwnerFor
 import com.fuwanime.data.local.SavedSearchFilterEntity
 import com.fuwanime.data.local.WatchDailyEntity
@@ -56,7 +55,6 @@ class AccountSyncRepository(
     private val mangaHistAdapter = moshi.adapter(MangaHistoryEntity::class.java)
     private val prefAdapter = moshi.adapter(ContentPreferenceEntity::class.java)
     private val profileAdapter = moshi.adapter(ProfileEntity::class.java)
-    private val questAdapter = moshi.adapter(QuestEntity::class.java)
     private val countedAdapter = moshi.adapter(CountedEntity::class.java)
     private val borderAdapter = moshi.adapter(BorderEntity::class.java)
     private val collListAdapter = moshi.adapter(CollectionListEntity::class.java)
@@ -258,9 +256,6 @@ class AccountSyncRepository(
         file.profile?.let { p ->
             out.add(SyncItemDto("user_profile", "profile", toMap(profileAdapter, p), now))
         }
-        file.quests.forEach { q ->
-            out.add(SyncItemDto("quest_progress", q.id, toMap(questAdapter, q), now))
-        }
         file.countedItems.forEach { c ->
             out.add(SyncItemDto("counted_items", c.key, toMap(countedAdapter, c), now))
         }
@@ -297,7 +292,6 @@ class AccountSyncRepository(
         val mangaHistory = mutableListOf<MangaHistoryEntity>()
         val contentPreferences = mutableListOf<ContentPreferenceEntity>()
         var profile: ProfileEntity? = null
-        val quests = mutableListOf<QuestEntity>()
         val countedItems = mutableListOf<CountedEntity>()
         val borders = mutableListOf<BorderEntity>()
         val collectionLists = mutableListOf<CollectionListEntity>()
@@ -318,7 +312,6 @@ class AccountSyncRepository(
                     "manga_history" -> mangaHistAdapter.fromJsonValue(item.payload)?.let(mangaHistory::add)
                     "content_preferences" -> prefAdapter.fromJsonValue(item.payload)?.let(contentPreferences::add)
                     "user_profile" -> profileAdapter.fromJsonValue(item.payload)?.let { profile = it }
-                    "quest_progress" -> questAdapter.fromJsonValue(item.payload)?.let(quests::add)
                     "counted_items" -> countedAdapter.fromJsonValue(item.payload)?.let(countedItems::add)
                     "unlocked_borders" -> borderAdapter.fromJsonValue(item.payload)?.let(borders::add)
                     "collection_lists" -> collListAdapter.fromJsonValue(item.payload)?.let(collectionLists::add)
@@ -349,7 +342,6 @@ class AccountSyncRepository(
             playbackBookmarks = playbackBookmarks,
             novelProgress = novelProgress,
             profile = profile,
-            quests = quests,
             countedItems = countedItems,
             borders = borders,
         )

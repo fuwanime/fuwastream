@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class ProfileMigrationTest {
-    private val tables = listOf("user_profile", "quest_progress", "counted_items", "unlocked_borders")
+    private val tables = listOf("user_profile", "counted_items", "unlocked_borders")
 
     private fun columns(db: SupportSQLiteDatabase, table: String): Map<String, Triple<String, Int, Int>> {
         // name -> (type, notnull, pk)
@@ -27,6 +27,12 @@ class ProfileMigrationTest {
         }
         return out
     }
+
+    private fun tableCount(db: SupportSQLiteDatabase, table: String): Int =
+        db.query("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='$table'").use { c ->
+            c.moveToFirst()
+            c.getInt(0)
+        }
 
     private fun emptyDb(version: Int): SupportSQLiteDatabase {
         val config = SupportSQLiteOpenHelper.Configuration.builder(ApplicationProvider.getApplicationContext())
@@ -39,16 +45,19 @@ class ProfileMigrationTest {
         return FrameworkSQLiteOpenHelperFactory().create(config).writableDatabase
     }
 
-    @Test fun migrationsUpTo18CreateTablesMatchingTheEntities() {
+    @Test fun migrationsUpTo19CreateTablesMatchingTheEntities() {
         val migrated = emptyDb(7)
         FuwaDatabase.MIGRATION_7_8.migrate(migrated)
         FuwaDatabase.MIGRATION_17_18.migrate(migrated)
+        FuwaDatabase.MIGRATION_18_19.migrate(migrated)
 
         // The schema Room builds from the entities is the ground truth; a mismatch would crash on open.
         val room = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), FuwaDatabase::class.java).build()
         try {
             val expected = room.openHelper.writableDatabase
             tables.forEach { assertEquals(it, columns(expected, it), columns(migrated, it)) }
+            assertEquals(0, tableCount(expected, "quest_progress"))
+            assertEquals(0, tableCount(migrated, "quest_progress"))
         } finally {
             room.close()
         }
@@ -84,12 +93,36 @@ class ProfileMigrationTest {
         db.query("SELECT owner FROM unlocked_borders").use { c ->
             assertEquals(1, c.count); c.moveToFirst(); assertEquals(PROFILE_OWNER_GUEST, c.getString(0))
         }
+
+        // v19 then retires the quest table; the levelling rows it lived next to stay untouched.
+        FuwaDatabase.MIGRATION_18_19.migrate(db)
+        assertEquals(0, tableCount(db, "quest_progress"))
+        db.query("SELECT owner, name, xp, equippedBorder FROM user_profile").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("Pino", c.getString(1))
+            assertEquals(1234L, c.getLong(2))
+            assertEquals("gold", c.getString(3))
+        }
+        db.query("SELECT key, owner FROM counted_items").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("ep:1", c.getString(0))
+            assertEquals(PROFILE_OWNER_GUEST, c.getString(1))
+        }
+        db.query("SELECT id, owner FROM unlocked_borders").use { c ->
+            assertEquals(1, c.count)
+            c.moveToFirst()
+            assertEquals("gold", c.getString(0))
+            assertEquals(PROFILE_OWNER_GUEST, c.getString(1))
+        }
     }
 
     @Test fun profileTableKeepsNoQuestCounterColumns() {
         val db = emptyDb(7)
         FuwaDatabase.MIGRATION_7_8.migrate(db)
         FuwaDatabase.MIGRATION_17_18.migrate(db)
+        FuwaDatabase.MIGRATION_18_19.migrate(db)
         assertEquals(setOf("name", "xp", "equippedBorder", "owner"), columns(db, "user_profile").keys)
     }
 
@@ -97,6 +130,7 @@ class ProfileMigrationTest {
         val db = emptyDb(7)
         FuwaDatabase.MIGRATION_7_8.migrate(db)
         FuwaDatabase.MIGRATION_17_18.migrate(db)
+        FuwaDatabase.MIGRATION_18_19.migrate(db)
         db.execSQL("INSERT INTO `user_profile` (`name`, `xp`, `equippedBorder`, `owner`) VALUES ('Pino', 50, NULL, 'guest')")
         db.execSQL("INSERT INTO `user_profile` (`name`, `xp`, `equippedBorder`, `owner`) VALUES ('Akun', 900, 'gold', 'acc:u1')")
         db.query("SELECT xp FROM user_profile WHERE owner = 'acc:u1'").use { c ->

@@ -187,8 +187,8 @@ interface DownloadDao {
 }
 
 @Database(
-    entities = [FavoriteEntity::class, WatchHistoryEntity::class, SearchHistoryEntity::class, DownloadEntity::class, WatchDailyEntity::class, AnimeLinkEntity::class, MangaFavoriteEntity::class, MangaHistoryEntity::class, MangaDownloadEntity::class, ContentPreferenceEntity::class, SourceStatEntity::class, ProfileEntity::class, QuestEntity::class, CountedEntity::class, BorderEntity::class, CollectionListEntity::class, CollectionItemEntity::class, SavedSearchFilterEntity::class, PlaybackBookmarkEntity::class, NovelProgressEntity::class, MangaSourceLinkEntity::class, MangaChapterCacheEntity::class, LibraryUpdateEntity::class],
-    version = 18,
+    entities = [FavoriteEntity::class, WatchHistoryEntity::class, SearchHistoryEntity::class, DownloadEntity::class, WatchDailyEntity::class, AnimeLinkEntity::class, MangaFavoriteEntity::class, MangaHistoryEntity::class, MangaDownloadEntity::class, ContentPreferenceEntity::class, SourceStatEntity::class, ProfileEntity::class, CountedEntity::class, BorderEntity::class, CollectionListEntity::class, CollectionItemEntity::class, SavedSearchFilterEntity::class, PlaybackBookmarkEntity::class, NovelProgressEntity::class, MangaSourceLinkEntity::class, MangaChapterCacheEntity::class, LibraryUpdateEntity::class],
+    version = 19,
     exportSchema = true,
 )
 abstract class FuwaDatabase : RoomDatabase() {
@@ -219,7 +219,14 @@ abstract class FuwaDatabase : RoomDatabase() {
 
         /** Every step from 1 to the current version; a getter because the steps are declared below. */
         internal val ALL_MIGRATIONS: List<Migration>
-            get() = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18)
+            get() = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19)
+
+        /** v19 retires the quest table: levelling now comes from watch time and the level borders, so quest rows go. */
+        internal val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `quest_progress`")
+            }
+        }
 
         /** v18 scopes levelling rows by owner (guest on this device, or a signed-in account); old rows become the guest profile. */
         internal val MIGRATION_17_18 = object : Migration(17, 18) {
@@ -232,13 +239,16 @@ abstract class FuwaDatabase : RoomDatabase() {
                 db.execSQL("DROP TABLE `user_profile`")
                 db.execSQL("ALTER TABLE `user_profile_new` RENAME TO `user_profile`")
 
-                db.execSQL(
-                    "CREATE TABLE IF NOT EXISTS `quest_progress_new` (`id` TEXT NOT NULL, `progress` INTEGER NOT NULL, `claimed` INTEGER NOT NULL, " +
-                        "`owner` TEXT NOT NULL, PRIMARY KEY(`owner`, `id`))",
-                )
-                db.execSQL("INSERT OR REPLACE INTO `quest_progress_new` (`owner`, `id`, `progress`, `claimed`) SELECT 'guest', `id`, `progress`, `claimed` FROM `quest_progress`")
-                db.execSQL("DROP TABLE `quest_progress`")
-                db.execSQL("ALTER TABLE `quest_progress_new` RENAME TO `quest_progress`")
+                // quest_progress was dropped again in v19; guard the block so replaying from a newer schema stays valid.
+                if (tableExists(db, "quest_progress")) {
+                    db.execSQL(
+                        "CREATE TABLE IF NOT EXISTS `quest_progress_new` (`id` TEXT NOT NULL, `progress` INTEGER NOT NULL, `claimed` INTEGER NOT NULL, " +
+                            "`owner` TEXT NOT NULL, PRIMARY KEY(`owner`, `id`))",
+                    )
+                    db.execSQL("INSERT OR REPLACE INTO `quest_progress_new` (`owner`, `id`, `progress`, `claimed`) SELECT 'guest', `id`, `progress`, `claimed` FROM `quest_progress`")
+                    db.execSQL("DROP TABLE `quest_progress`")
+                    db.execSQL("ALTER TABLE `quest_progress_new` RENAME TO `quest_progress`")
+                }
 
                 db.execSQL(
                     "CREATE TABLE IF NOT EXISTS `counted_items_new` (`key` TEXT NOT NULL, `owner` TEXT NOT NULL, PRIMARY KEY(`owner`, `key`))",

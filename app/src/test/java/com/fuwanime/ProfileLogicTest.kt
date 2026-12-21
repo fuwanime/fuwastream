@@ -10,6 +10,7 @@ import com.fuwanime.data.ProfileUi
 import com.fuwanime.data.local.FuwaDatabase
 import com.fuwanime.data.local.PROFILE_OWNER_GUEST
 import com.fuwanime.data.local.profileOwnerFor
+import com.fuwanime.util.epochDay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -19,7 +20,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Quest, XP, claim and wipe rules from the profile review (points 2-8). */
+/** Watch-only XP, the slower level curve, level borders and the profile statistics. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class ProfileLogicTest {
@@ -43,7 +43,6 @@ class ProfileLogicTest {
     @After fun tearDown() = db.close()
 
     private suspend fun ui(): ProfileUi = repo.observe().first()
-    private suspend fun progress(id: String) = ui().quests.first { it.def.id == id }.progress
 
     @Test fun finishThresholdsAreInclusive() {
         assertFalse(ProfileRules.episodeWatched(919, 1000))
@@ -54,76 +53,128 @@ class ProfileLogicTest {
         assertFalse(ProfileRules.chapterRead(0, 0))
     }
 
-    @Test fun levelTwoNeeds1201Xp() {
-        assertEquals(1, ProfileRules.levelFor(1_200))
-        assertEquals(2, ProfileRules.levelFor(1_201))
+    @Test fun levelsNeedMuchMoreXpThanBefore() {
+        assertEquals(1, ProfileRules.levelFor(1_499))
+        assertEquals(2, ProfileRules.levelFor(1_500))
+        assertEquals(3, ProfileRules.levelFor(4_500))
+        assertEquals(4, ProfileRules.levelFor(10_000))
+        assertEquals(7, ProfileRules.levelFor(48_000))
         assertEquals(10, ProfileRules.levelFor(Long.MAX_VALUE))
+        // The old curve gave level 2 at 1201 XP; under the slow curve that is still level 1.
+        assertEquals(1, ProfileRules.levelFor(1_201))
     }
 
-    // Bug 2: saveProgress runs every 5 s, so one episode used to count about 20 times.
-    @Test fun episodeCountsOncePerId() = runBlocking {
-        repeat(20) { repo.onEpisodeWatched("e1") }
-        assertEquals(1, progress(ProfileRules.QUEST_WATCH_EPISODES))
-        repo.onEpisodeWatched("e2")
-        assertEquals(2, progress(ProfileRules.QUEST_WATCH_EPISODES))
+    @Test fun levelBordersFollowTheLevel() {
+        assertEquals(ProfileRules.BORDER_SAKURA, ProfileRules.borderAtLevel(2))
+        assertEquals(ProfileRules.BORDER_OCEAN, ProfileRules.borderAtLevel(4))
+        assertEquals(ProfileRules.BORDER_GOLD, ProfileRules.borderAtLevel(7))
+        assertNull(ProfileRules.borderAtLevel(3))
+        assertEquals(setOf(ProfileRules.BORDER_SAKURA), ProfileRules.bordersUpTo(3))
+        assertEquals(
+            setOf(ProfileRules.BORDER_SAKURA, ProfileRules.BORDER_OCEAN, ProfileRules.BORDER_GOLD),
+            ProfileRules.bordersUpTo(10),
+        )
+        assertTrue(ProfileRules.bordersUpTo(1).isEmpty())
     }
 
-    // Bug 3: every page turn past 90% used to count the chapter again.
-    @Test fun chapterCountsOncePerId() = runBlocking {
-        repeat(5) { repo.onChapterRead("c1") }
-        assertEquals(1, progress(ProfileRules.QUEST_READ_CHAPTERS))
-        assertEquals(0, progress(ProfileRules.QUEST_WATCH_EPISODES))
+    @Test fun tenSecondsOfWatchingIsOneXp() = runBlocking {
+        repo.recordWatch(10_000)
+        assertEquals(1L, ui().xp)
+        repo.recordWatch(9_999)
+        assertEquals(1L, ui().xp)
+        repo.recordWatch(1)
+        assertEquals(2L, ui().xp)
     }
 
-    // Bug 5: (5000 / 60000).toInt() was always 0, so the 60-minute quest could never move.
-    @Test fun watchQuestAdvancesInSeconds() = runBlocking {
+    // The player ticks every 5 s: leftover milliseconds carry over instead of being thrown away.
+    @Test fun halfStepsAccumulate() = runBlocking {
         repo.recordWatch(5_000)
-        assertEquals(5, progress(ProfileRules.QUEST_WATCH_SECONDS))
-        repo.recordWatch(3_600_000)
-        assertEquals(3_600, progress(ProfileRules.QUEST_WATCH_SECONDS)) // capped at the target
-    }
-
-    // Bug 6: XP used to be added by two code paths, giving 2 XP per 5 s.
-    @Test fun fiveSecondsOfWatchingIsOneXp() = runBlocking {
+        assertEquals(0L, ui().xp)
         repo.recordWatch(5_000)
         assertEquals(1L, ui().xp)
+        repeat(3) { repo.recordWatch(5_000) } // 15 s more: 1 XP, 5 s left over
+        assertEquals(2L, ui().xp)
+        repo.recordWatch(5_000)
+        assertEquals(3L, ui().xp)
+    }
+
+    @Test fun concurrentTicksAddUpExactly() = runBlocking {
+        (1..8).map { async(Dispatchers.Default) { repo.recordWatch(5_000) } }.awaitAll() // 40 s -> 4 XP
+        assertEquals(4L, ui().xp)
     }
 
     @Test fun levelUpIsAnnouncedOnce() = runBlocking {
         val ups = mutableListOf<Int>()
         val job = async(Dispatchers.Unconfined) { repo.levelUps.collect { ups += it } }
-        repo.recordWatch(1_201 * 5_000L)
+        repo.recordWatch(1_500 * 10_000L)
         job.cancel()
         assertEquals(listOf(2), ups)
     }
 
-    // Bug 4: claiming never unlocked the border, so equipping was always refused.
-    @Test fun claimUnlocksTheBorderAndItCanBeEquipped() = runBlocking {
-        assertNull(repo.claim(ProfileRules.QUEST_WATCH_EPISODES)) // not finished yet
+    @Test fun levelTwoUnlocksTheSakuraBorder() = runBlocking {
         assertFalse(repo.setEquippedBorder(ProfileRules.BORDER_SAKURA))
-        repeat(5) { repo.onEpisodeWatched("e$it") }
-        val claimed = repo.claim(ProfileRules.QUEST_WATCH_EPISODES)
-        assertNotNull(claimed)
-        assertEquals(ProfileRules.BORDER_SAKURA, claimed!!.borderId)
+        repo.recordWatch(1_500 * 10_000L)
+        assertTrue(ProfileRules.BORDER_SAKURA in ui().unlockedBorders)
+        assertFalse(ProfileRules.BORDER_OCEAN in ui().unlockedBorders)
         assertTrue(repo.setEquippedBorder(ProfileRules.BORDER_SAKURA))
         assertEquals(ProfileRules.BORDER_SAKURA, ui().equippedBorder)
-        assertFalse(repo.setEquippedBorder(ProfileRules.BORDER_GOLD)) // never earned
+        assertFalse(repo.setEquippedBorder(ProfileRules.BORDER_GOLD)) // level 7, far away
     }
 
-    // Bug 7: a fast double tap used to pay the reward twice.
-    @Test fun doubleClaimPaysOnce() = runBlocking {
-        repeat(5) { repo.onEpisodeWatched("e$it") }
-        val results = (1..8).map { async(Dispatchers.Default) { repo.claim(ProfileRules.QUEST_WATCH_EPISODES) } }.awaitAll()
-        assertEquals(1, results.count { it != null })
-        assertEquals(150L, ui().xp)
-        assertTrue(ui().quests.first { it.def.id == ProfileRules.QUEST_WATCH_EPISODES }.claimed)
+    // saveProgress runs every 5 s and every page turn past 90% fires again; each episode/chapter counts once.
+    @Test fun episodesAndChaptersCountOnceForStats() = runBlocking {
+        repeat(20) { repo.onEpisodeWatched("e1") }
+        assertEquals(1, ui().stats.episodesWatched)
+        repo.onEpisodeWatched("e2")
+        assertEquals(2, ui().stats.episodesWatched)
+        repeat(5) { repo.onChapterRead("c1") }
+        assertEquals(1, ui().stats.chaptersRead)
+        assertEquals(2, ui().stats.episodesWatched)
     }
 
-    // Bug 8: "delete all data" has to wipe the profile, quests, counters and borders too.
+    @Test fun statsComeFromWatchDaysAndCounts() = runBlocking {
+        val today = epochDay(System.currentTimeMillis())
+        val daily = db.watchDailyDao()
+        daily.addWatchTime(today, 15 * 60_000L)
+        daily.addWatchTime(today - 1, 20 * 60_000L)
+        daily.addWatchTime(today - 2, 5 * 60_000L) // under the 10-minute streak minimum
+        repo.onEpisodeWatched("e1")
+        repo.onChapterRead("c1")
+        val s = ui().stats
+        assertEquals(40 * 60_000L, s.watchedMs)
+        assertEquals(15 * 60_000L, s.todayWatchedMs)
+        assertEquals(2, s.streak)
+        assertEquals(1, s.episodesWatched)
+        assertEquals(1, s.chaptersRead)
+        assertEquals(7, s.weekMs.size)
+        assertEquals(15 * 60_000L, s.weekMs[6])
+        assertEquals(20 * 60_000L, s.weekMs[5])
+        assertEquals(5 * 60_000L, s.weekMs[4])
+        assertEquals(today, s.today)
+    }
+
+    @Test fun streakRules() {
+        val t = 20_000
+        val tenMin = ProfileRules.STREAK_DAY_MIN_MS
+        assertEquals(3, ProfileRules.watchStreak(mapOf(t to tenMin, t - 1 to tenMin, t - 2 to tenMin), t))
+        // Nothing watched today yet: yesterday's streak is still alive.
+        assertEquals(2, ProfileRules.watchStreak(mapOf(t - 1 to tenMin, t - 2 to tenMin), t))
+        // A gap breaks the streak.
+        assertEquals(1, ProfileRules.watchStreak(mapOf(t to tenMin, t - 2 to tenMin), t))
+        // Under the daily minimum does not count, and missing yesterday ends the run even if t-2 was active.
+        assertEquals(0, ProfileRules.watchStreak(mapOf(t to tenMin - 1), t))
+        assertEquals(0, ProfileRules.watchStreak(mapOf(t - 1 to tenMin - 1, t - 2 to tenMin), t))
+        assertEquals(0, ProfileRules.watchStreak(emptyMap(), t))
+        assertEquals(5L, ProfileRules.totalWatchMs(mapOf(1 to 5L, 2 to -3L)))
+    }
+
     @Test fun deleteAllDataWipesProfileData() = runBlocking {
+        val today = epochDay(System.currentTimeMillis())
+        db.watchDailyDao().addWatchTime(today, 60 * 60_000L)
         repo.setName("Ciel")
-        repeat(5) { repo.onEpisodeWatched("e$it") }
-        repo.claim(ProfileRules.QUEST_WATCH_EPISODES)
+        repo.recordWatch(1_500 * 10_000L)
+        repo.onEpisodeWatched("e1")
+        repo.onChapterRead("c1")
         repo.setEquippedBorder(ProfileRules.BORDER_SAKURA)
         LibraryRepository(db).clearAll()
         val after = ui()
@@ -131,22 +182,24 @@ class ProfileLogicTest {
         assertEquals(0L, after.xp)
         assertTrue(after.unlockedBorders.isEmpty())
         assertNull(after.equippedBorder)
-        assertTrue(after.quests.all { it.progress == 0 && !it.claimed })
+        assertEquals(0L, after.stats.watchedMs)
+        assertEquals(0, after.stats.episodesWatched)
+        assertEquals(0, after.stats.chaptersRead)
         // The once-only counters are gone as well, so the same episode counts again after a wipe.
-        repo.onEpisodeWatched("e0")
-        assertEquals(1, progress(ProfileRules.QUEST_WATCH_EPISODES))
+        repo.onEpisodeWatched("e1")
+        assertEquals(1, ui().stats.episodesWatched)
     }
 
     @Test fun levelingFollowsWhoIsSignedIn() = runBlocking {
         val owner = MutableStateFlow(PROFILE_OWNER_GUEST)
         val scoped = ProfileRepository(db, owner = { owner.value }, ownerFlow = owner)
 
-        // Guest plays: XP, name and quest progress land in the guest rows.
-        scoped.recordWatch(5_000)
+        // Guest plays: XP, name and counted episodes land in the guest rows.
+        scoped.recordWatch(10_000)
         scoped.setName("Tamu")
         scoped.onEpisodeWatched("e1")
         assertEquals(Triple("Tamu", 1L, 1), scoped.observe().first().let { p ->
-            Triple(p.name, p.xp, p.quests.first { it.def.id == ProfileRules.QUEST_WATCH_EPISODES }.progress)
+            Triple(p.name, p.xp, p.stats.episodesWatched)
         })
 
         // Log in: the account's own rows are shown, empty and never merged with the guest's progress.
@@ -154,13 +207,13 @@ class ProfileLogicTest {
         val account = scoped.observe().first()
         assertEquals("", account.name)
         assertEquals(0L, account.xp)
-        assertEquals(0, account.quests.first { it.def.id == ProfileRules.QUEST_WATCH_EPISODES }.progress)
+        assertEquals(0, account.stats.episodesWatched)
 
-        scoped.recordWatch(10_000)
+        scoped.recordWatch(20_000)
         scoped.setName("Akun")
         scoped.onEpisodeWatched("e2")
         assertEquals(Triple("Akun", 2L, 1), scoped.observe().first().let { p ->
-            Triple(p.name, p.xp, p.quests.first { it.def.id == ProfileRules.QUEST_WATCH_EPISODES }.progress)
+            Triple(p.name, p.xp, p.stats.episodesWatched)
         })
 
         // Another account on the same phone is its own profile too.
@@ -171,7 +224,7 @@ class ProfileLogicTest {
         owner.value = PROFILE_OWNER_GUEST
         val guest = scoped.observe().first()
         assertEquals(Triple("Tamu", 1L, 1), guest.let { p ->
-            Triple(p.name, p.xp, p.quests.first { it.def.id == ProfileRules.QUEST_WATCH_EPISODES }.progress)
+            Triple(p.name, p.xp, p.stats.episodesWatched)
         })
     }
 
@@ -191,16 +244,15 @@ class ProfileLogicTest {
         assertFalse(scoped.setEquippedBorder(ProfileRules.BORDER_SUPPORTER))
     }
 
-    @Test fun claimsAndBordersAreSeparatePerAccount() = runBlocking {
+    @Test fun levelBordersAreEarnedPerAccount() = runBlocking {
         val owner = MutableStateFlow(profileOwnerFor("u1"))
         val scoped = ProfileRepository(db, owner = { owner.value }, ownerFlow = owner)
-        repeat(5) { scoped.onEpisodeWatched("e$it") }
-        assertNotNull(scoped.claim(ProfileRules.QUEST_WATCH_EPISODES))
+        scoped.recordWatch(1_500 * 10_000L)
+        assertTrue(ProfileRules.BORDER_SAKURA in scoped.observe().first().unlockedBorders)
 
         owner.value = PROFILE_OWNER_GUEST
         assertTrue(scoped.observe().first().unlockedBorders.isEmpty())
         assertFalse(scoped.setEquippedBorder(ProfileRules.BORDER_SAKURA))
-        assertNull(scoped.claim(ProfileRules.QUEST_WATCH_EPISODES))
 
         owner.value = profileOwnerFor("u1")
         assertTrue(scoped.setEquippedBorder(ProfileRules.BORDER_SAKURA))

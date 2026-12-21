@@ -11,7 +11,6 @@ import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.CountedEntity
 import com.fuwanime.data.local.FuwaDatabase
 import com.fuwanime.data.local.NovelProgressEntity
-import com.fuwanime.data.local.QuestEntity
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -35,7 +34,7 @@ class LibraryBackupRestoreTest {
 
     private fun fileOf(snap: LibraryRepository.Snapshot) = BackupFile(
         createdAt = 1, favorites = snap.favorites, history = snap.history, watchDaily = snap.watchDaily, searches = snap.searches, settings = emptyList(),
-        novelProgress = snap.novelProgress, profile = snap.profile, quests = snap.quests, countedItems = snap.countedItems, borders = snap.borders,
+        novelProgress = snap.novelProgress, profile = snap.profile, countedItems = snap.countedItems, borders = snap.borders,
     )
 
     @Test fun snapshotThenRestoreReproducesProgressAndIsIdempotent() = runBlocking {
@@ -43,7 +42,6 @@ class LibraryBackupRestoreTest {
         val p = source.profileDao()
         val guest = com.fuwanime.data.local.PROFILE_OWNER_GUEST
         p.ensureProfile(guest); p.setName(guest, "Pino"); p.addXp(guest, 300); p.setEquippedBorder(guest, "gold")
-        p.ensureQuest(guest, "q1"); p.bumpQuest(guest, "q1", 3, 10)
         p.markCounted(CountedEntity("ep-1")); p.grantBorder(BorderEntity("gold"))
 
         // Through the JSON codec, as a real backup file travels.
@@ -55,7 +53,6 @@ class LibraryBackupRestoreTest {
         val snap = repo.snapshot()
         assertEquals(listOf(NovelProgressEntity("n1", "Novel", chapterNumber = 4, updatedAt = 9)), snap.novelProgress)
         assertEquals(Triple("Pino", 300L, "gold"), snap.profile!!.let { Triple(it.name, it.xp, it.equippedBorder) })
-        assertEquals(listOf(QuestEntity("q1", 3, 0)), snap.quests)
         assertEquals(listOf(CountedEntity("ep-1")), snap.countedItems)
         assertEquals(listOf(BorderEntity("gold")), snap.borders)
     }
@@ -68,16 +65,16 @@ class LibraryBackupRestoreTest {
         val repo = LibraryRepository(source)
         val file = fileOf(repo.snapshot()).copy(
             profile = com.fuwanime.data.local.ProfileEntity("Akun", 50, null),
-            quests = listOf(QuestEntity("q1", 2, 0)),
+            countedItems = listOf(CountedEntity("ch:9")),
         )
 
         repo.restore(file, account)
 
         // The account's rows were created from the file; the guest's own rows stayed exactly as they were.
         assertEquals(Triple("Tamu", 300L, null), repo.snapshot().profile!!.let { Triple(it.name, it.xp, it.equippedBorder) })
-        assertTrue(repo.snapshot().quests.isEmpty())
+        assertTrue(repo.snapshot().countedItems.none { it.key == "ch:9" })
         assertEquals(Triple("Akun", 50L, null), repo.snapshot(account).profile!!.let { Triple(it.name, it.xp, it.equippedBorder) })
-        assertEquals(listOf(QuestEntity("q1", 2, 0, account)), repo.snapshot(account).quests)
+        assertEquals(listOf(CountedEntity("ch:9", account)), repo.snapshot(account).countedItems)
     }
 
     @Test fun everyTableIsCoveredOrExcludedWithAReason() {

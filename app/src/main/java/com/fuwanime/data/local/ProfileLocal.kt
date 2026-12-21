@@ -21,16 +21,12 @@ fun profileOwnerFor(accountUserId: String?): String =
 @JsonClass(generateAdapter = true)
 data class ProfileEntity(val name: String, val xp: Long, val equippedBorder: String?, val owner: String = PROFILE_OWNER_GUEST)
 
-/** Progress of one quest per owner. Progress itself lives here only; the profile row keeps no quest counters. */
-@Entity(tableName = "quest_progress", primaryKeys = ["owner", "id"])
-@JsonClass(generateAdapter = true)
-data class QuestEntity(val id: String, val progress: Int, val claimed: Int, val owner: String = PROFILE_OWNER_GUEST)
-
-/** Items (episode or chapter ids) that already counted towards a quest per owner, so each counts once. */
+/** Items (episode or chapter ids) that already counted, per owner, so each counts once in the profile statistics. */
 @Entity(tableName = "counted_items", primaryKeys = ["owner", "key"])
 @JsonClass(generateAdapter = true)
 data class CountedEntity(val key: String, val owner: String = PROFILE_OWNER_GUEST)
 
+/** Borders unlocked by something other than watch levels (Trakteer supporter, or kept from the old quest system). */
 @Entity(tableName = "unlocked_borders", primaryKeys = ["owner", "id"])
 @JsonClass(generateAdapter = true)
 data class BorderEntity(val id: String, val owner: String = PROFILE_OWNER_GUEST)
@@ -55,19 +51,13 @@ interface ProfileDao {
     @Query("UPDATE user_profile SET equippedBorder = :id WHERE owner = :owner")
     suspend fun setEquippedBorder(owner: String, id: String?)
 
-    @Query("SELECT * FROM quest_progress WHERE owner = :owner")
-    fun observeQuests(owner: String): Flow<List<QuestEntity>>
+    /** Distinct episodes counted as watched for [owner]. */
+    @Query("SELECT COUNT(*) FROM counted_items WHERE owner = :owner AND key LIKE 'ep:%'")
+    fun observeEpisodeCount(owner: String): Flow<Int>
 
-    @Query("INSERT OR IGNORE INTO quest_progress(owner, id, progress, claimed) VALUES(:owner, :id, 0, 0)")
-    suspend fun ensureQuest(owner: String, id: String)
-
-    /** Adds [by] to the quest, never past [cap]; a claimed quest stays frozen. */
-    @Query("UPDATE quest_progress SET progress = MIN(progress + :by, :cap) WHERE owner = :owner AND id = :id AND claimed = 0")
-    suspend fun bumpQuest(owner: String, id: String, by: Int, cap: Int)
-
-    /** Returns the number of changed rows: 1 only for the first claim of a finished quest. */
-    @Query("UPDATE quest_progress SET claimed = 1 WHERE owner = :owner AND id = :id AND claimed = 0 AND progress >= :target")
-    suspend fun markClaimed(owner: String, id: String, target: Int): Int
+    /** Distinct chapters counted as read for [owner]. */
+    @Query("SELECT COUNT(*) FROM counted_items WHERE owner = :owner AND key LIKE 'ch:%'")
+    fun observeChapterCount(owner: String): Flow<Int>
 
     /** Returns -1 when [item] was already counted. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -85,9 +75,6 @@ interface ProfileDao {
     @Query("SELECT * FROM user_profile WHERE owner = :owner")
     suspend fun profile(owner: String): ProfileEntity?
 
-    @Query("SELECT * FROM quest_progress WHERE owner = :owner")
-    suspend fun quests(owner: String): List<QuestEntity>
-
     @Query("SELECT * FROM counted_items WHERE owner = :owner")
     suspend fun allCounted(owner: String): List<CountedEntity>
 
@@ -96,9 +83,6 @@ interface ProfileDao {
 
     @Upsert
     suspend fun upsertProfile(entity: ProfileEntity)
-
-    @Upsert
-    suspend fun upsertQuests(entities: List<QuestEntity>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertCounted(items: List<CountedEntity>)
@@ -109,9 +93,6 @@ interface ProfileDao {
     /** Wipes every owner's rows ("Hapus semua data"). */
     @Query("DELETE FROM user_profile")
     suspend fun clearProfile()
-
-    @Query("DELETE FROM quest_progress")
-    suspend fun clearQuests()
 
     @Query("DELETE FROM counted_items")
     suspend fun clearCounted()

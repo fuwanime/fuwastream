@@ -6,6 +6,7 @@ import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.CountedEntity
 import com.fuwanime.data.local.FuwaDatabase
 import com.fuwanime.data.local.PROFILE_OWNER_GUEST
+import com.fuwanime.util.epochDay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -14,11 +15,22 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
+/** Watch statistics shown on the profile; watch time is per device (like history), counts are per [owner]. */
 @Immutable
-data class QuestUi(val def: QuestDef, val progress: Int, val claimed: Boolean) {
-    val done: Boolean get() = progress >= def.target
-}
+data class ProfileStats(
+    val watchedMs: Long = 0L,
+    val todayWatchedMs: Long = 0L,
+    val streak: Int = 0,
+    val episodesWatched: Int = 0,
+    val chaptersRead: Int = 0,
+    /** Watched milliseconds for the last 7 local days, oldest first. */
+    val weekMs: List<Long> = List(7) { 0L },
+    /** Epoch day the last entry of [weekMs] belongs to. */
+    val today: Int = 0,
+)
 
 @Immutable
 data class ProfileUi(
@@ -28,19 +40,27 @@ data class ProfileUi(
     val levelStartXp: Long,
     /** XP needed for the next level, or null at the top level. */
     val nextLevelXp: Long?,
-    val quests: List<QuestUi>,
     val unlockedBorders: Set<String>,
     val equippedBorder: String?,
     val customAvatarPath: String? = null,
     val customBorderPath: String? = null,
+    val stats: ProfileStats = ProfileStats(),
 )
 
-/** Outcome of a successful claim. */
-data class Claimed(val xp: Long, val borderId: String)
+/** Level-derived part of the profile, before the two custom-image flows are combined in. */
+private data class LevelCore(
+    val name: String,
+    val xp: Long,
+    val level: Int,
+    val unlockedBorders: Set<String>,
+    val equippedRaw: String?,
+    val stats: ProfileStats,
+)
 
 /**
- * Profile, XP, quests and borders, scoped by [owner]: the guest profile lives on this device only,
- * while a signed-in account's rows are its own and sync through the account.
+ * Profile, XP, level borders and watch stats, scoped by [owner]: the guest profile lives on this device only,
+ * while a signed-in account's rows are its own and sync through the account. XP comes only from watch time
+ * (1 XP per 10 seconds of playback); the border rewards follow the level automatically.
  */
 class ProfileRepository(
     private val db: FuwaDatabase,
@@ -53,40 +73,61 @@ class ProfileRepository(
     private val ownerFlow: Flow<String> = flowOf(PROFILE_OWNER_GUEST),
 ) {
     private val dao = db.profileDao()
+    private val daily = db.watchDailyDao()
+
+    private val xpRemainder = HashMap<String, Long>()
+    private val watchMutex = Mutex()
 
     private val _levelUps = MutableSharedFlow<Int>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
-    /** Emits the new level whenever XP from any source crosses a level boundary. */
+    /** Emits the new level whenever XP from watching crosses a level boundary. */
     val levelUps: SharedFlow<Int> = _levelUps
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observe(): Flow<ProfileUi> = ownerFlow.flatMapLatest { scope ->
-        combine(
+        val core = combine(
             dao.observeProfile(scope),
-            dao.observeQuests(scope),
             dao.observeBorders(scope),
-            customAvatarPath,
-            customBorderPath,
-        ) { p, rows, borders, avatarPath, borderPath ->
+            dao.observeEpisodeCount(scope),
+            dao.observeChapterCount(scope),
+            daily.observeAll(),
+        ) { p, borders, episodes, chapters, days ->
             val xp = p?.xp ?: 0L
             val level = ProfileRules.levelFor(xp)
-            val equipped = p?.equippedBorder?.takeIf {
-                it in borders || (it == CUSTOM_BORDER_ID && !borderPath.isNullOrBlank())
-            }
-            ProfileUi(
+            val dailyMs = days.associate { it.day to it.watchedMs }
+            val today = epochDay(System.currentTimeMillis())
+            LevelCore(
                 name = p?.name.orEmpty(),
                 xp = xp,
                 level = level,
-                levelStartXp = ProfileRules.levels[level - 1].minXp,
-                nextLevelXp = ProfileRules.levels.getOrNull(level)?.minXp,
-                quests = ProfileRules.quests.map { d ->
-                    val row = rows.firstOrNull { it.id == d.id }
-                    QuestUi(d, row?.progress ?: 0, (row?.claimed ?: 0) == 1)
-                },
-                unlockedBorders = borders.toSet(),
+                unlockedBorders = ProfileRules.bordersUpTo(level) + borders,
+                equippedRaw = p?.equippedBorder,
+                stats = ProfileStats(
+                    watchedMs = ProfileRules.totalWatchMs(dailyMs),
+                    todayWatchedMs = (dailyMs[today] ?: 0L).coerceAtLeast(0L),
+                    streak = ProfileRules.watchStreak(dailyMs, today),
+                    episodesWatched = episodes,
+                    chaptersRead = chapters,
+                    weekMs = ProfileRules.recentDaysMs(dailyMs, today),
+                    today = today,
+                ),
+            )
+        }
+        combine(core, customAvatarPath, customBorderPath) { c, avatarPath, borderPath ->
+            val equipped = c.equippedRaw?.takeIf {
+                it in c.unlockedBorders || (it == CUSTOM_BORDER_ID && !borderPath.isNullOrBlank())
+            }
+            ProfileUi(
+                name = c.name,
+                xp = c.xp,
+                level = c.level,
+                levelStartXp = ProfileRules.levels[c.level - 1].minXp,
+                nextLevelXp = ProfileRules.levels.getOrNull(c.level)?.minXp,
+                unlockedBorders = c.unlockedBorders,
                 equippedBorder = equipped,
                 customAvatarPath = avatarPath,
                 customBorderPath = borderPath,
+                stats = c.stats,
             )
         }
     }
@@ -99,12 +140,18 @@ class ProfileRepository(
         }
     }
 
-    /** Equips an unlocked border (or [CUSTOM_BORDER_ID]), or removes the border when [id] is null. False when still locked. */
+    /**
+     * Equips an unlocked border (or [CUSTOM_BORDER_ID]), or removes the border when [id] is null. A border earned at
+     * the current level counts as unlocked even though no row was ever written for it. False when still locked.
+     */
     suspend fun setEquippedBorder(id: String?): Boolean {
         val scope = owner()
         return db.withTransaction {
             dao.ensureProfile(scope)
-            if (id != null && id != CUSTOM_BORDER_ID && dao.hasBorder(scope, id) == 0) return@withTransaction false
+            if (id != null && id != CUSTOM_BORDER_ID) {
+                val level = ProfileRules.levelFor(dao.xp(scope) ?: 0L)
+                if (id !in ProfileRules.bordersUpTo(level) && dao.hasBorder(scope, id) == 0) return@withTransaction false
+            }
             dao.setEquippedBorder(scope, id)
             true
         }
@@ -119,67 +166,38 @@ class ProfileRepository(
     }
 
     /**
-     * The only path that turns playing time into XP and quest progress: one XP per
-     * [ProfileRules.WATCH_XP_INTERVAL_MS], and the watch-time quest in whole seconds.
+     * The only path that turns playing time into XP: one XP per [ProfileRules.WATCH_XP_INTERVAL_MS]. The player ticks
+     * every 5 s, so leftover milliseconds carry over in memory until they add up to another whole step.
      */
     suspend fun recordWatch(ms: Long) {
         if (ms <= 0 || !shouldRecord(incognito())) return
         val scope = owner()
-        val change = db.withTransaction {
-            ensureRows(scope)
-            val before = dao.xp(scope) ?: 0L
-            val gained = ProfileRules.xpForWatch(ms)
-            dao.addXp(scope, gained)
-            val quest = checkNotNull(ProfileRules.quest(ProfileRules.QUEST_WATCH_SECONDS))
-            dao.bumpQuest(scope, quest.id, (ms / 1000).toInt(), quest.target)
-            before to before + gained
+        var change: Pair<Long, Long>? = null
+        watchMutex.withLock {
+            val pending = (xpRemainder[scope] ?: 0L) + ms
+            val gained = ProfileRules.xpForWatch(pending)
+            xpRemainder[scope] = pending - gained * ProfileRules.WATCH_XP_INTERVAL_MS
+            if (gained > 0) {
+                change = db.withTransaction {
+                    dao.ensureProfile(scope)
+                    val before = dao.xp(scope) ?: 0L
+                    dao.addXp(scope, gained)
+                    before to before + gained
+                }
+            }
         }
-        announceLevelUp(change.first, change.second)
+        change?.let { announceLevelUp(it.first, it.second) }
     }
 
-    /** Counts [episodeId] once, however many times playback passes the finish threshold. */
-    suspend fun onEpisodeWatched(episodeId: String) = countOnce("ep:$episodeId", ProfileRules.QUEST_WATCH_EPISODES)
+    /** Counts [episodeId] once for the statistics, however many times playback passes the finish threshold. */
+    suspend fun onEpisodeWatched(episodeId: String) = countOnce("ep:$episodeId")
 
-    /** Counts [chapterId] once, however many pages are turned past the finish threshold. */
-    suspend fun onChapterRead(chapterId: String) = countOnce("ch:$chapterId", ProfileRules.QUEST_READ_CHAPTERS)
+    /** Counts [chapterId] once for the statistics, however many times the reader reaches the finish threshold. */
+    suspend fun onChapterRead(chapterId: String) = countOnce("ch:$chapterId")
 
-    private suspend fun countOnce(key: String, questId: String) {
-        // counted_items would otherwise list every episode and chapter opened.
-        if (shouldRecord(incognito())) countOnceNow(key, questId)
-    }
-
-    private suspend fun countOnceNow(key: String, questId: String) {
-        val scope = owner()
-        db.withTransaction {
-            ensureRows(scope)
-            if (dao.markCounted(CountedEntity(key, scope)) == -1L) return@withTransaction
-            val quest = checkNotNull(ProfileRules.quest(questId))
-            dao.bumpQuest(scope, quest.id, 1, quest.target)
-        }
-    }
-
-    /**
-     * Pays out a finished quest. The claim is a conditional UPDATE, so a double tap changes a row only once
-     * and only that first call gets XP and the border. Null when the quest is unfinished, claimed, or unknown.
-     */
-    suspend fun claim(questId: String): Claimed? {
-        val def = ProfileRules.quest(questId) ?: return null
-        val scope = owner()
-        val change = db.withTransaction {
-            ensureRows(scope)
-            if (dao.markClaimed(scope, def.id, def.target) == 0) return@withTransaction null
-            val before = dao.xp(scope) ?: 0L
-            dao.addXp(scope, def.rewardXp)
-            dao.grantBorder(BorderEntity(def.borderId, scope))
-            before
-        } ?: return null
-        announceLevelUp(change, change + def.rewardXp)
-        return Claimed(def.rewardXp, def.borderId)
-    }
-
-    private suspend fun ensureRows(scope: String) {
-        dao.ensureProfile(scope)
-        ProfileRules.quests.forEach { dao.ensureQuest(scope, it.id) }
+    private suspend fun countOnce(key: String) {
+        if (!shouldRecord(incognito())) return
+        dao.markCounted(CountedEntity(key, owner()))
     }
 
     private fun announceLevelUp(before: Long, after: Long) {

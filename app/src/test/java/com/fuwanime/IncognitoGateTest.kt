@@ -107,17 +107,20 @@ class IncognitoGateTest {
         assertEquals(1, db.novelProgressDao().all().size)
     }
 
-    @Test fun xpAndQuestsGated() = runBlocking {
+    @Test fun xpAndStatsGated() = runBlocking {
         val repo = ProfileRepository(db, gate)
         repo.recordWatch(60_000)
         repo.onEpisodeWatched("e1")
         repo.onChapterRead("c1")
         val ui = repo.observe().first()
         assertEquals(0L, ui.xp)
-        assertTrue(ui.quests.all { it.progress == 0 })
+        assertEquals(0, ui.stats.episodesWatched + ui.stats.chaptersRead)
         on = false
+        repo.recordWatch(10_000)
         repo.onEpisodeWatched("e1")
-        assertEquals(1, repo.observe().first().quests.sumOf { it.progress })
+        val after = repo.observe().first()
+        assertEquals(1L, after.xp)
+        assertEquals(1, after.stats.episodesWatched)
     }
 
     @Test fun incognitoKeyIsNotBackedUp() {

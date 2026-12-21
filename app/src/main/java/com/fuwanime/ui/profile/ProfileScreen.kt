@@ -16,24 +16,25 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -59,24 +60,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fuwanime.R
 import com.fuwanime.ui.account.AccountManageCard
-import com.fuwanime.data.Claimed
 import com.fuwanime.data.ProfileRepository
 import com.fuwanime.data.ProfileRules
 import com.fuwanime.data.ProfileUi
-import com.fuwanime.data.QuestUi
 import com.fuwanime.data.account.AccountResult
 import com.fuwanime.data.donate.LeaderboardApi
 import com.fuwanime.data.donate.SupporterCheck
 import com.fuwanime.util.fuwaViewModel
 import com.fuwanime.ui.motion.LocalReduceMotion
+import com.fuwanime.ui.stats.watchTimeLabel
+import com.fuwanime.ui.stats.weekdayLabel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -88,8 +91,6 @@ class ProfileViewModel(private val repo: ProfileRepository, private val leaderbo
     val levelUps: Flow<Int> = repo.levelUps
 
     fun rename(name: String) = viewModelScope.launch { repo.setName(name) }
-
-    fun claim(questId: String, onResult: (Claimed?) -> Unit) = viewModelScope.launch { onResult(repo.claim(questId)) }
 
     fun equip(borderId: String?, onResult: (Boolean) -> Unit) = viewModelScope.launch { onResult(repo.setEquippedBorder(borderId)) }
 
@@ -116,13 +117,6 @@ internal fun titleRes(level: Int): Int = when (level) {
     8 -> R.string.profile_title_8
     9 -> R.string.profile_title_9
     else -> R.string.profile_title_10
-}
-
-@StringRes
-private fun questRes(id: String): Int = when (id) {
-    ProfileRules.QUEST_WATCH_EPISODES -> R.string.profile_quest_watch_episodes
-    ProfileRules.QUEST_READ_CHAPTERS -> R.string.profile_quest_read_chapters
-    else -> R.string.profile_quest_watch_time
 }
 
 @StringRes
@@ -168,7 +162,7 @@ fun ProfileRoute(onBack: () -> Unit) {
             }
         }
     }
-    // Level-ups from a claim and from watching share this one message.
+    // Level-ups from watching time while the screen is open.
     LaunchedEffect(vm) { vm.levelUps.collect { say(res.getString(R.string.profile_level_up, it)) } }
 
     Scaffold(
@@ -207,15 +201,10 @@ fun ProfileRoute(onBack: () -> Unit) {
                 )
             }
             item { AccountManageCard() }
-            item { Text(stringResource(R.string.profile_quests_header), style = MaterialTheme.typography.titleMedium) }
-            quests(p.quests) { q ->
-                vm.claim(q.def.id) { result ->
-                    say(
-                        if (result == null) res.getString(R.string.profile_error_claim)
-                        else res.getString(R.string.profile_border_unlocked, res.getString(borderRes(result.borderId))),
-                    )
-                }
-            }
+            item { Text(stringResource(R.string.profile_levels_header), style = MaterialTheme.typography.titleMedium) }
+            item(key = "levelPath") { LevelPathCard(p) }
+            item { Text(stringResource(R.string.mine_stats_title), style = MaterialTheme.typography.titleMedium) }
+            item(key = "stats") { StatsCard(p) }
             item { Text(stringResource(R.string.profile_borders_header), style = MaterialTheme.typography.titleMedium) }
             if (ProfileRules.BORDER_SUPPORTER !in p.unlockedBorders) {
                 item(key = "supporterClaim") {
@@ -322,8 +311,175 @@ fun ProfileRoute(onBack: () -> Unit) {
     }
 }
 
-private fun LazyListScope.quests(list: List<QuestUi>, onClaim: (QuestUi) -> Unit) {
-    items(list, key = { it.def.id }) { q -> QuestCard(q) { onClaim(q) } }
+/** Level ladder replacing the old quests: titles, border rewards and how far away each level is. */
+@Composable
+private fun LevelPathCard(p: ProfileUi) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            p.nextLevelXp?.let { next ->
+                Text(
+                    stringResource(R.string.profile_level_next, (next - p.xp).coerceAtLeast(0).toInt(), p.level + 1),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            ProfileRules.levels.indices.drop(1).forEach { idx ->
+                val level = idx + 1
+                val def = ProfileRules.levels[idx]
+                val reached = p.level >= level
+                val levelColor = Color(def.color)
+                val reward = ProfileRules.borderAtLevel(level)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(if (reached) levelColor.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceVariant),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            level.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (reached) levelColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(
+                        stringResource(titleRes(level)),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (reached) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (reward != null) {
+                        val border = ProfileRules.border(reward)
+                        if (border != null && reached) {
+                            AvatarWithBorder(border, 22.dp, reduceMotion = true, avatarPath = p.customAvatarPath)
+                        } else {
+                            Icon(
+                                Icons.Rounded.Lock,
+                                stringResource(R.string.profile_border_locked),
+                                Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Text(
+                            stringResource(borderRes(reward)),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (reached) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else if (reached) {
+                        Icon(
+                            Icons.Rounded.Check,
+                            stringResource(R.string.profile_level_reached),
+                            Modifier.size(18.dp),
+                            tint = levelColor,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Watch statistics filling the space the quest cards used to take: totals, today's XP, streak, last seven days. */
+@Composable
+private fun StatsCard(p: ProfileUi) {
+    val res = LocalContext.current.resources
+    val s = p.stats
+    val todayActive = s.todayWatchedMs >= ProfileRules.STREAK_DAY_MIN_MS
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCell(stringResource(R.string.mine_stats_total), watchTimeLabel(res, s.watchedMs), Modifier.weight(1f))
+                StatCell(
+                    stringResource(R.string.profile_stats_xp_today),
+                    stringResource(R.string.profile_xp_gain, ProfileRules.xpForWatch(s.todayWatchedMs).toInt()),
+                    Modifier.weight(1f),
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                StatCell(stringResource(R.string.mine_stats_episodes_done), s.episodesWatched.toString(), Modifier.weight(1f))
+                StatCell(stringResource(R.string.profile_stats_chapters), s.chaptersRead.toString(), Modifier.weight(1f))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(R.string.profile_stats_streak),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        stringResource(R.string.profile_streak_days, s.streak),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                if (!todayActive) {
+                    Text(
+                        stringResource(if (s.streak > 0) R.string.profile_streak_keep else R.string.profile_streak_start),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.mine_stats_last7),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            WeekBars(s.weekMs, s.today)
+        }
+    }
+}
+
+@Composable
+private fun StatCell(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Seven small bars, one per local day, scaled to the tallest day in the window. */
+@Composable
+private fun WeekBars(weekMs: List<Long>, today: Int) {
+    val locale = LocalConfiguration.current.locales[0]
+    val max = (weekMs.maxOrNull() ?: 0L).coerceAtLeast(1L)
+    Row(
+        Modifier.fillMaxWidth().height(68.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        weekMs.forEachIndexed { i, ms ->
+            val day = today - weekMs.size + 1 + i
+            val fraction = (ms.toFloat() / max).coerceIn(0f, 1f)
+            Column(
+                Modifier.weight(1f).fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Bottom,
+            ) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                    Box(
+                        Modifier
+                            .width(14.dp)
+                            .fillMaxHeight(if (ms > 0) fraction.coerceAtLeast(0.08f) else 0.04f)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (ms > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    weekdayLabel(day, locale),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -379,31 +535,6 @@ private fun Header(
             Text(stringResource(R.string.profile_xp, p.xp.toInt(), next.toInt()), style = MaterialTheme.typography.bodyMedium)
         }
         Text(modeText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun QuestCard(q: QuestUi, onClaim: () -> Unit) {
-    val minutes = q.def.id == ProfileRules.QUEST_WATCH_SECONDS
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(questRes(q.def.id)), style = MaterialTheme.typography.titleSmall)
-            FuwaLinearProgress(Modifier.fillMaxWidth(), progress = { (q.progress.toFloat() / q.def.target).coerceIn(0f, 1f) })
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
-                    val label = if (minutes) {
-                        stringResource(R.string.profile_quest_progress_minutes, q.progress / 60, q.def.target / 60)
-                    } else {
-                        stringResource(R.string.profile_quest_progress, q.progress, q.def.target)
-                    }
-                    Text(label, style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.profile_quest_reward, q.def.rewardXp.toInt()), style = MaterialTheme.typography.bodySmall)
-                }
-                Button(onClick = onClaim, enabled = q.done && !q.claimed) {
-                    Text(stringResource(if (q.claimed) R.string.profile_claimed else R.string.profile_claim))
-                }
-            }
-        }
     }
 }
 

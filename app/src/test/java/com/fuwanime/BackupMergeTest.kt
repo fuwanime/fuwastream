@@ -4,7 +4,6 @@ import com.fuwanime.data.backup.mergeDaily
 import com.fuwanime.data.backup.mergeHistory
 import com.fuwanime.data.backup.mergeNovelProgress
 import com.fuwanime.data.backup.mergeProfile
-import com.fuwanime.data.backup.mergeQuests
 import com.fuwanime.data.backup.newBorders
 import com.fuwanime.data.backup.newCounted
 import com.fuwanime.data.backup.mergePreferences
@@ -14,7 +13,6 @@ import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.CountedEntity
 import com.fuwanime.data.local.NovelProgressEntity
 import com.fuwanime.data.local.ProfileEntity
-import com.fuwanime.data.local.QuestEntity
 import com.fuwanime.data.local.ContentPreferenceEntity
 import com.fuwanime.data.local.FavoriteEntity
 import com.fuwanime.data.local.SearchHistoryEntity
@@ -94,12 +92,6 @@ class BackupMergeTest {
         assertEquals(0L, mergeProfile(null, ProfileEntity("n", -50, null))!!.xp)
     }
 
-    @Test fun questClaimedStaysClaimedAndProgressMax() {
-        val local = listOf(QuestEntity("q1", 5, 1), QuestEntity("q2", 2, 0))
-        val backup = listOf(QuestEntity("q1", 3, 0), QuestEntity("q2", 4, 1), QuestEntity("q3", -1, 0))
-        assertEquals(listOf(QuestEntity("q2", 4, 1), QuestEntity("q3", 0, 0)), mergeQuests(local, backup))
-    }
-
     @Test fun countedAndBordersAreUnions() {
         assertEquals(listOf(CountedEntity("b")), newCounted(listOf(CountedEntity("a")), listOf(CountedEntity("a"), CountedEntity("b"))))
         assertEquals(listOf(BorderEntity("ocean")), newBorders(listOf(BorderEntity("gold")), listOf(BorderEntity("gold"), BorderEntity("ocean"), BorderEntity("bogus"))))
@@ -112,10 +104,7 @@ class BackupMergeTest {
         val merged = mergeProfile(ProfileEntity("", 5, null), huge)!!
         assertEquals(Triple(10_000_000L, 64, null), Triple(merged.xp, merged.name.length, merged.equippedBorder))
         assertEquals("gold", mergeProfile(ProfileEntity("a", 5, null), ProfileEntity("b", 1, "gold"))!!.equippedBorder)
-    }
-
-    @Test fun importedQuestProgressIsCappedAtTheTarget() {
-        val out = mergeQuests(emptyList(), listOf(QuestEntity("watch_episodes", Int.MAX_VALUE, 0), QuestEntity("mystery", Int.MAX_VALUE, 0)))
-        assertEquals(listOf(5, 1_000_000), out.map { it.progress })
+        // A supporter border from the Trakteer claim is a known border too and survives a merge.
+        assertEquals("supporter", mergeProfile(ProfileEntity("a", 5, null), ProfileEntity("b", 1, "supporter"))!!.equippedBorder)
     }
 }

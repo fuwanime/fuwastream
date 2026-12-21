@@ -6,7 +6,6 @@ import com.fuwanime.data.backup.BackupFile
 import com.fuwanime.data.backup.mergeDaily
 import com.fuwanime.data.backup.mergeNovelProgress
 import com.fuwanime.data.backup.mergeProfile
-import com.fuwanime.data.backup.mergeQuests
 import com.fuwanime.data.backup.newBorders
 import com.fuwanime.data.backup.newCounted
 import com.fuwanime.data.local.BorderEntity
@@ -15,7 +14,6 @@ import com.fuwanime.data.local.LibraryUpdateEntity
 import com.fuwanime.data.local.NovelProgressEntity
 import com.fuwanime.data.local.PROFILE_OWNER_GUEST
 import com.fuwanime.data.local.ProfileEntity
-import com.fuwanime.data.local.QuestEntity
 import com.fuwanime.data.backup.mergeHistory
 import com.fuwanime.data.backup.mergeMangaHistory
 import com.fuwanime.data.backup.mergePreferences
@@ -292,7 +290,6 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
         updateDao.clear()
         bookmarks.clear()
         profile.clearProfile()
-        profile.clearQuests()
         profile.clearCounted()
         profile.clearBorders()
     }
@@ -311,7 +308,6 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
         val playbackBookmarks: List<PlaybackBookmarkEntity> = emptyList(),
         val novelProgress: List<NovelProgressEntity> = emptyList(),
         val profile: ProfileEntity? = null,
-        val quests: List<QuestEntity> = emptyList(),
         val countedItems: List<CountedEntity> = emptyList(),
         val borders: List<BorderEntity> = emptyList(),
     )
@@ -321,7 +317,7 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
         Snapshot(
             favorites.allFavorites(), history.all(), daily.all(), searches.all(), mangaFavorites.all(), mangaHistory.all(), preferences.all(),
             db.collectionListDao().lists(), db.collectionListDao().allItems(), db.savedSearchFilterDao().all(), bookmarks.all(),
-            db.novelProgressDao().all(), profile.profile(owner), profile.quests(owner), profile.allCounted(owner), profile.allBorders(owner),
+            db.novelProgressDao().all(), profile.profile(owner), profile.allCounted(owner), profile.allBorders(owner),
         )
     }
 
@@ -391,13 +387,12 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
         restoreProgress(file, owner)
     }
 
-    /** Novel progress, XP, quests, counted items and borders for [owner]; the profile row must exist before it is merged. */
+    /** Novel progress, XP, counted items and borders for [owner]; the profile row must exist before it is merged. */
     private suspend fun restoreProgress(file: BackupFile, owner: String) {
         val novels = db.novelProgressDao()
         novels.upsertAll(mergeNovelProgress(novels.all(), file.novelProgress))
         profile.ensureProfile(owner)
         mergeProfile(profile.profile(owner), file.profile, owner)?.let { profile.upsertProfile(it) }
-        profile.upsertQuests(mergeQuests(profile.quests(owner), file.quests, owner))
         profile.insertCounted(newCounted(profile.allCounted(owner), file.countedItems).map { it.copy(owner = owner) })
         profile.insertBorders(newBorders(profile.allBorders(owner), file.borders).map { it.copy(owner = owner) })
     }

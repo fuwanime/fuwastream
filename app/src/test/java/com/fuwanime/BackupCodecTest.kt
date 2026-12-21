@@ -11,7 +11,6 @@ import com.fuwanime.data.local.BorderEntity
 import com.fuwanime.data.local.CountedEntity
 import com.fuwanime.data.local.NovelProgressEntity
 import com.fuwanime.data.local.ProfileEntity
-import com.fuwanime.data.local.QuestEntity
 import com.fuwanime.data.local.ContentPreferenceEntity
 import com.fuwanime.data.local.CollectionItemEntity
 import com.fuwanime.data.local.CollectionListEntity
@@ -45,7 +44,6 @@ class BackupCodecTest {
         playbackBookmarks = listOf(PlaybackBookmarkEntity(id = 5, mediaType = "ANIME", contentId = "a", episodeId = "a-1", positionMs = 900, label = "Momen 00:00", coverUrl = "t", createdAt = 14)),
         novelProgress = listOf(NovelProgressEntity("n1", "Novel", "c", 4, "Ch 4", 15)),
         profile = ProfileEntity("Pino", 900, "gold"),
-        quests = listOf(QuestEntity("q1", 3, 1)),
         countedItems = listOf(CountedEntity("ep-1")),
         borders = listOf(BorderEntity("gold")),
     )
@@ -157,9 +155,16 @@ class BackupCodecTest {
         val f = (BackupCodec.decode(v4) as BackupResult.Ok).file
         assertEquals(emptyList<NovelProgressEntity>(), f.novelProgress)
         assertEquals(null, f.profile)
-        assertEquals(emptyList<QuestEntity>(), f.quests)
         assertEquals(emptyList<CountedEntity>(), f.countedItems)
         assertEquals(emptyList<BorderEntity>(), f.borders)
+    }
+
+    /** Backups written while quests existed still carry a "quests" array; Moshi skips it and the rest restores. */
+    @Test fun olderBackupWithQuestsFieldStillDecodes() {
+        val v5 = """{"format":5,"app":"fuwanime","createdAt":1,"favorites":[],"history":[],"watchDaily":[],"searches":[],"settings":[],"quests":[{"id":"watch_episodes","progress":5,"claimed":1}],"countedItems":[{"key":"ep:1","owner":"guest"}],"profile":{"name":"Pino","xp":700,"equippedBorder":"gold","owner":"guest"}}"""
+        val f = (BackupCodec.decode(v5) as BackupResult.Ok).file
+        assertEquals(700L, f.profile!!.xp)
+        assertEquals(listOf(CountedEntity("ep:1")), f.countedItems)
     }
 
     @Test fun formatSixIsTooNew() =

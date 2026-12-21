@@ -101,7 +101,6 @@ class BackupRepository(
             playbackBookmarks = snap.playbackBookmarks,
             novelProgress = snap.novelProgress,
             profile = snap.profile,
-            quests = snap.quests,
             countedItems = snap.countedItems,
             borders = snap.borders,
             settings = settings.exportSettings(),

@@ -130,7 +130,7 @@ fun qrExportFile(file: BackupFile): BackupFile? {
     val empty = file.favorites.isEmpty() && file.history.isEmpty() && file.mangaFavorites.isEmpty() &&
         file.mangaHistory.isEmpty() && file.collectionLists.isEmpty() && file.savedSearchFilters.isEmpty() &&
         file.playbackBookmarks.isEmpty() && file.contentPreferences.isEmpty() && file.novelProgress.isEmpty() &&
-        file.borders.isEmpty() && file.quests.none { it.progress > 0 || it.claimed != 0 } &&
+        file.borders.isEmpty() &&
         file.profile.let { it == null || (it.xp == 0L && it.name.isBlank() && it.equippedBorder == null) }
     return if (empty) null else file.copy(countedItems = emptyList())
 }
