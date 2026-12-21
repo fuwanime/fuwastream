@@ -1,13 +1,25 @@
+import { timingSafeEqual } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { pool } from "../db/pool.js";
-import { buildLeaderboard, periodStart, TRAKTEER_PAGE_URL, type LeaderboardRow } from "../lib/trakteer.js";
+import { buildLeaderboard, parseWebhookTip, periodStart, TRAKTEER_PAGE_URL, type LeaderboardRow } from "../lib/trakteer.js";
 import { LEADERBOARD_SYNC_INTERVAL_MS, readCreatorRow, syncTrakteerOnce } from "../lib/trakteerSync.js";
 
 const leaderboardQuerySchema = z.object({
   period: z.enum(["all", "month", "week"]).default("all"),
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
+
+const webhookBodySchema = z.object({ type: z.string().optional() }).passthrough();
+
+/** Constant-time comparison of the dashboard webhook token sent as `X-Webhook-Token`. */
+function webhookTokenMatches(provided: string | string[] | undefined, expected: string): boolean {
+  const token = Array.isArray(provided) ? provided[0] : provided;
+  if (!token || !expected) return false;
+  const a = Buffer.from(token);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * Public Trakteer leaderboard for the app. Reads the cached rows in Postgres (kept fresh by the background sync);
@@ -63,6 +75,48 @@ export async function donateRoutes(app: FastifyInstance) {
     } catch (err) {
       request.log.error({ err }, "Leaderboard request failed");
       return reply.code(500).send({ error: "leaderboard_failed" });
+    }
+  });
+
+  /**
+   * Official Trakteer dashboard webhook (Integrasi -> Webhook). Trakteer sends the configured token in
+   * `X-Webhook-Token`; a finished tip is stored once by its transaction id, so the periodic public-API sync and the
+   * webhook can both see the same rows. Event types other than "new-tip-success" are acknowledged and ignored.
+   */
+  app.post("/api/v1/donate/trakteer-webhook", async (request, reply) => {
+    const expected = process.env.TRAKTEER_WEBHOOK_TOKEN ?? "";
+    if (!expected) return reply.code(503).send({ error: "webhook_not_configured" });
+    if (!webhookTokenMatches(request.headers["x-webhook-token"], expected)) {
+      return reply.code(401).send({ error: "unauthorized" });
+    }
+    const parsed = webhookBodySchema.safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_payload" });
+    if (parsed.data.type && parsed.data.type !== "new-tip-success") {
+      return { ok: true, ignored: true };
+    }
+    const tip = parseWebhookTip(request.body, Date.now());
+    if (!tip) return reply.code(400).send({ error: "invalid_payload" });
+
+    try {
+      const creator = tip.unitPrice > 0 ? null : await readCreatorRow(pool);
+      const res = await pool.query(
+        `INSERT INTO trakteer_supports (id, supporter_name, is_anonym, quantity, unit_name, unit_price, message, created_at)
+         VALUES ($1, $2, FALSE, $3, $4, $5, $6, $7)
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          tip.id,
+          tip.supporterName,
+          tip.quantity,
+          tip.unitName || creator?.unitName || "unit",
+          tip.unitPrice > 0 ? tip.unitPrice : creator?.unitPrice ?? 0,
+          tip.message,
+          new Date(tip.createdAt).toISOString(),
+        ]
+      );
+      return { ok: true, inserted: res.rowCount ?? 0 };
+    } catch (err) {
+      request.log.error({ err }, "Trakteer webhook failed");
+      return reply.code(500).send({ error: "webhook_failed" });
     }
   });
 }

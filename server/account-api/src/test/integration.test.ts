@@ -359,6 +359,74 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     await pool.query("DELETE FROM trakteer_supports WHERE id = ANY($1::text[])", [[`it_${suffix}_1`, `it_${suffix}_2`]]);
   });
 
+  await t.test("trakteer webhook stores a tip once and requires the dashboard token", async () => {
+    const prev = process.env.TRAKTEER_WEBHOOK_TOKEN;
+    try {
+      delete process.env.TRAKTEER_WEBHOOK_TOKEN;
+      const unconfigured = await app.inject({
+        method: "POST",
+        url: "/api/v1/donate/trakteer-webhook",
+        payload: { type: "new-tip-success" },
+      });
+      assert.equal(unconfigured.statusCode, 503);
+
+      process.env.TRAKTEER_WEBHOOK_TOKEN = "wh-token-test-123";
+      const denied = await app.inject({
+        method: "POST",
+        url: "/api/v1/donate/trakteer-webhook",
+        headers: { "x-webhook-token": "wrong" },
+        payload: { type: "new-tip-success", transaction_id: "x" },
+      });
+      assert.equal(denied.statusCode, 401);
+
+      const tipId = `wh_${suffix}`;
+      const payload = {
+        type: "new-tip-success",
+        transaction_id: tipId,
+        supporter_name: `Webhook_${suffix}`,
+        unit: "Cendol",
+        quantity: 3,
+        price: 15000,
+        supporter_message: "hai",
+      };
+      const first = await app.inject({
+        method: "POST",
+        url: "/api/v1/donate/trakteer-webhook",
+        headers: { "x-webhook-token": "wh-token-test-123" },
+        payload,
+      });
+      assert.equal(first.statusCode, 200);
+      assert.equal(first.json().inserted, 1);
+      const second = await app.inject({
+        method: "POST",
+        url: "/api/v1/donate/trakteer-webhook",
+        headers: { "x-webhook-token": "wh-token-test-123" },
+        payload,
+      });
+      assert.equal(second.statusCode, 200);
+      assert.equal(second.json().inserted, 0);
+
+      const stored = await pool.query("SELECT supporter_name, quantity, unit_price FROM trakteer_supports WHERE id = $1", [tipId]);
+      assert.equal(stored.rowCount, 1);
+      assert.equal(stored.rows[0].supporter_name, `Webhook_${suffix}`);
+      assert.equal(stored.rows[0].unit_price, 5000);
+
+      const other = await app.inject({
+        method: "POST",
+        url: "/api/v1/donate/trakteer-webhook",
+        headers: { "x-webhook-token": "wh-token-test-123" },
+        payload: { type: "support-reply", transaction_id: `${tipId}-x` },
+      });
+      assert.equal(other.statusCode, 200);
+      assert.equal(other.json().ignored, true);
+
+      await pool.query("DELETE FROM trakteer_supports WHERE id = $1", [tipId]);
+    } finally {
+      if (prev === undefined) delete process.env.TRAKTEER_WEBHOOK_TOKEN;
+      else process.env.TRAKTEER_WEBHOOK_TOKEN = prev;
+    }
+  });
+
   await t.test("register without email succeeds and allows username login", async () => {
     const uNoEmail = `noemail_${suffix}`;
     const pw = "NoEmailPass123!";

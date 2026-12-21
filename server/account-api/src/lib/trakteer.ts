@@ -122,6 +122,55 @@ export function mapSupportEntry(raw: unknown): SupportEntry | null {
   return { id, supporterName, isAnonym: rec.is_anonym === true, quantity, unitName, message, createdAt };
 }
 
+/** Rupiah from a number or Trakteer's formatted string ("Rp 5.000"); anything unreadable becomes 0. */
+export function parseRupiah(value: unknown): number {
+  if (typeof value === "number") return Number.isFinite(value) && value > 0 ? Math.round(value) : 0;
+  if (typeof value === "string") {
+    const digits = value.replace(/[^0-9]/g, "");
+    if (!digits) return 0;
+    const n = Number.parseInt(digits, 10);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  return 0;
+}
+
+export interface WebhookTip {
+  id: string;
+  supporterName: string;
+  quantity: number;
+  unitName: string;
+  unitPrice: number;
+  message: string | null;
+  createdAt: number;
+}
+
+/**
+ * Maps a Trakteer webhook payload (the official dashboard webhook: transaction_id/order_id, supporter_name, unit,
+ * quantity, price, supporter_message, created_at, type "new-tip-success") to a support row. `price` is the total
+ * rupiah of the tip, so the per-unit price is price / quantity. Null when the payload lacks an id or quantity.
+ */
+export function parseWebhookTip(raw: unknown, now: number): WebhookTip | null {
+  const rec = asRecord(raw);
+  if (!rec) return null;
+  const pickId = [rec.transaction_id, rec.order_id, rec.id].find((v): v is string => typeof v === "string" && v.trim() !== "");
+  if (!pickId) return null;
+  const quantity = parseQuantity(rec.quantity) || 1;
+  const total = parseRupiah(rec.price);
+  const rawName = typeof rec.supporter_name === "string" ? rec.supporter_name.trim() : "";
+  const message = typeof rec.supporter_message === "string" ? rec.supporter_message.slice(0, 500) : null;
+  const unitName = typeof rec.unit === "string" ? rec.unit.slice(0, 40) : "";
+  const createdAt = parseTrakteerDate(rec.created_at) ?? now;
+  return {
+    id: pickId.trim(),
+    supporterName: (rawName || "Anonim").slice(0, 80),
+    quantity,
+    unitName,
+    unitPrice: total > 0 ? Math.round(total / quantity) : 0,
+    message,
+    createdAt,
+  };
+}
+
 /** Start of the period window (epoch ms); null means "all time". Months start at 00:00 WIB, weeks are the last 7 days. */
 export function periodStart(period: LeaderboardPeriod, now: number): number | null {
   if (period === "all") return null;
