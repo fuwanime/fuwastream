@@ -7,7 +7,9 @@ import {
   mapSupportEntry,
   parseCreatorSummary,
   parseQuantity,
+  parseRupiah,
   parseTrakteerDate,
+  parseWebhookTip,
   periodStart,
   type SupportEntry,
 } from "../lib/trakteer.js";
@@ -127,6 +129,47 @@ test("period starts: all-time has none, weeks look back 7 days, months start at 
   assert.equal(periodStart("month", now), Date.UTC(2026, 11, 1, 0, 0, 0) - 7 * 60 * 60 * 1000);
   // 00:30 WIB on the 1st is still the 31st in UTC; the month has already rolled over in Jakarta.
   assert.equal(periodStart("month", Date.UTC(2026, 11, 31, 17, 30, 0)), Date.UTC(2026, 11, 31, 17, 0, 0));
+});
+
+test("webhook tips parse from the dashboard payload formats", () => {
+  const now = Date.UTC(2026, 11, 20, 10, 0, 0);
+  const tip = parseWebhookTip(
+    {
+      type: "new-tip-success",
+      transaction_id: "trx-1",
+      supporter_name: "Singint",
+      supporter_message: "Lanjutkan!",
+      unit: "Cendol",
+      quantity: 4,
+      price: 20000,
+      net_amount: 19000,
+      created_at: "2026-12-20 09:00:00",
+    },
+    now
+  );
+  assert.deepEqual(tip, {
+    id: "trx-1",
+    supporterName: "Singint",
+    quantity: 4,
+    unitName: "Cendol",
+    unitPrice: 5000,
+    message: "Lanjutkan!",
+    createdAt: Date.UTC(2026, 11, 20, 2, 0, 0),
+  });
+
+  const stringPrice = parseWebhookTip({ order_id: "o-2", supporter_name: "Mikii", unit: "Cendol", quantity: 2, price: "Rp 10.000" }, now);
+  assert.equal(stringPrice?.id, "o-2");
+  assert.equal(stringPrice?.unitPrice, 5000);
+  assert.equal(stringPrice?.createdAt, now);
+
+  assert.equal(parseWebhookTip({ supporter_name: "x", quantity: 1, price: 5000 }, now), null);
+  const blank = parseWebhookTip({ id: "i-3", supporter_name: "  ", quantity: 0, price: "Rp 5.000" }, now);
+  assert.equal(blank?.quantity, 1);
+  assert.equal(blank?.unitPrice, 5000);
+  assert.equal(blank?.supporterName, "Anonim");
+  assert.equal(parseRupiah("Rp 105.000"), 105000);
+  assert.equal(parseRupiah(5000), 5000);
+  assert.equal(parseRupiah("abc"), 0);
 });
 
 test("TrakteerClient fetches the summary and paginated support history", async () => {
