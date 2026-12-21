@@ -179,7 +179,7 @@ internal object Routes {
     const val SOURCE_STATUS = "source_status"
     const val STORAGE = "storage"
     const val MANGA_DETAIL = "manga/{mangaId}?from={from}&src={src}"
-    /** "Lihat semua" page of the Beranda "Segera Hadir" shelf. */
+    /** "See all" page of the home screen "Coming Soon" shelf. */
     const val UPCOMING = "upcoming"
     /** AniList-only detail page for titles the streaming sources do not have yet. */
     const val UPCOMING_DETAIL = "upcoming/{anilistId}"
