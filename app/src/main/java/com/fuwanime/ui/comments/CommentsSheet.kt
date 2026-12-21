@@ -1,6 +1,7 @@
 package com.fuwanime.ui.comments
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +13,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -38,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +56,7 @@ import com.fuwanime.data.account.AccountAuthStore
 import com.fuwanime.data.account.AccountResult
 import com.fuwanime.data.comments.COMMENT_MAX_LENGTH
 import com.fuwanime.data.comments.CommentDto
+import com.fuwanime.ui.donate.donorInitials
 import com.fuwanime.util.fuwaViewModel
 import java.text.DateFormat
 import java.util.Date
@@ -356,21 +361,39 @@ private fun CommentRow(
     onDelete: (CommentDto) -> Unit,
     onReport: (CommentDto) -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = if (indented) 24.dp else 0.dp),
+    if (c.deleted) {
+        Text(
+            stringResource(R.string.comments_deleted_placeholder),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth().padding(start = if (indented) 46.dp else 0.dp),
+        )
+        return
+    }
+    val displayName = c.user?.displayName.orEmpty()
+    // Initials avatar on the left, like the donor list; profile pictures stay device-local.
+    Row(
+        Modifier.fillMaxWidth().padding(start = if (indented) 24.dp else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (c.deleted) {
+        Box(
+            Modifier
+                .size(if (indented) 28.dp else 36.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
-                stringResource(R.string.comments_deleted_placeholder),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                donorInitials(displayName),
+                style = if (indented) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
-        } else {
+        }
+        Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    c.user?.displayName.orEmpty(),
+                    displayName,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

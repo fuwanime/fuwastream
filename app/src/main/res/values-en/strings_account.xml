@@ -44,5 +44,16 @@
     <string name="account_password_reset_done">Password reset. Save your new recovery code and sign in again.</string>
     <string name="account_field_email_optional">Email (optional)</string>
     <string name="account_register_privacy_note">By creating an account, you agree to the FuwaStream Privacy Policy. Passwords are stored as one-way hashes and you can delete your account anytime.</string>
+    <string name="account_action_change_username">Change Username</string>
+    <string name="account_username_dialog_title">Change Username</string>
+    <string name="account_username_field">New username</string>
+    <string name="account_username_hint">3–32 characters: letters, digits, dot, underscore, dash</string>
+    <string name="account_username_changed">Username updated. You can change it again in 7 days.</string>
+    <string name="account_username_cooldown_until">Username can be changed again on %1$s.</string>
+    <string name="account_err_username_length">Username must be 3–32 characters.</string>
+    <string name="account_err_username_chars">Only letters, digits, dot, underscore and dash are allowed.</string>
+    <string name="account_err_username_same">That is already your username.</string>
+    <string name="account_err_username_taken">That username is already taken.</string>
+    <string name="account_err_username_cooldown">Usernames can only be changed once every 7 days.</string>
 </resources>
 

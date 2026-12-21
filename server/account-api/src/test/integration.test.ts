@@ -657,6 +657,95 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     }
   });
 
+  await t.test("username change enforces validation, uniqueness and a 7-day cooldown", async () => {
+    const uSuffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 10_000)}`;
+    const nameA = `rename_a_${uSuffix}`;
+    const nameB = `rename_b_${uSuffix}`;
+    const nameNew = `renamed_${uSuffix}`;
+    const nameNext = `renamed2_${uSuffix}`;
+    const makeAccount = async (username: string) => {
+      const id = (
+        await pool.query<{ id: string }>(`INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id`, [
+          username,
+          "scrypt:00:00",
+        ])
+      ).rows[0].id;
+      const sid = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO user_sessions (user_id, token_hash, device_name, expires_at)
+           VALUES ($1, $2, 'Device-Rename', now() + interval '1 day') RETURNING id`,
+          [id, hashToken(generateRefreshToken())]
+        )
+      ).rows[0].id;
+      return { id, token: await signAccessToken(id, sid) };
+    };
+    const a = await makeAccount(nameA);
+    const b = await makeAccount(nameB);
+    const patch = (token: string, username: unknown) =>
+      app.inject({
+        method: "PATCH",
+        url: "/api/v1/auth/username",
+        headers: { authorization: `Bearer ${token}` },
+        payload: { username },
+      });
+    try {
+      assert.equal(
+        (await app.inject({ method: "PATCH", url: "/api/v1/auth/username", payload: { username: nameNew } })).statusCode,
+        401
+      );
+      for (const bad of ["ab", "bad name", "x".repeat(33), "emoji😀"]) {
+        assert.equal((await patch(a.token, bad)).statusCode, 400);
+      }
+      const same = await patch(a.token, nameA);
+      assert.equal(same.statusCode, 400);
+      assert.equal(same.json().error, "username_unchanged");
+
+      // Taken names are rejected case-insensitively without consuming the cooldown.
+      const taken = await patch(a.token, nameB.toUpperCase());
+      assert.equal(taken.statusCode, 409);
+      assert.equal(taken.json().error, "username_taken");
+
+      const before = Date.now();
+      const ok = await patch(a.token, nameNew);
+      assert.equal(ok.statusCode, 200);
+      assert.equal(ok.json().user.username, nameNew);
+      const nextAt = ok.json().user.usernameNextChangeAt as number;
+      assert.ok(nextAt >= before + 7 * 86_400_000 - 60_000 && nextAt <= before + 7 * 86_400_000 + 60_000);
+
+      const me = await app.inject({ method: "GET", url: "/api/v1/auth/me", headers: { authorization: `Bearer ${a.token}` } });
+      assert.equal(me.json().username, nameNew);
+      assert.equal(me.json().usernameNextChangeAt, nextAt);
+
+      const cooling = await patch(a.token, nameNext);
+      assert.equal(cooling.statusCode, 429);
+      assert.equal(cooling.json().error, "username_cooldown");
+      assert.equal(cooling.json().nextChangeAt, nextAt);
+
+      // The freed old name can be claimed by another account.
+      const claim = await patch(b.token, nameA);
+      assert.equal(claim.statusCode, 200);
+      assert.equal(claim.json().user.username, nameA);
+
+      // Once the window has passed the first account may rename again.
+      await pool.query("UPDATE users SET username_changed_at = now() - interval '8 days' WHERE id = $1", [a.id]);
+      const again = await patch(a.token, nameNext);
+      assert.equal(again.statusCode, 200);
+      assert.equal(again.json().user.username, nameNext);
+
+      // Comments show the new username right away (they join users live).
+      const posted = await app.inject({
+        method: "POST",
+        url: "/api/v1/comments",
+        headers: { authorization: `Bearer ${a.token}` },
+        payload: { kind: "anime_series", key: `rename_${uSuffix}`, body: "halo" },
+      });
+      assert.equal(posted.statusCode, 201);
+      assert.equal(posted.json().user.username, nameNext);
+    } finally {
+      await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[a.id, b.id]]);
+    }
+  });
+
   await t.test("register without email succeeds and allows username login", async () => {
     const uNoEmail = `noemail_${suffix}`;
     const pw = "NoEmailPass123!";

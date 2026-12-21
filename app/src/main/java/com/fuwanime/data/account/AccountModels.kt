@@ -8,7 +8,15 @@ data class AccountUser(
     val username: String,
     val email: String? = null,
     val createdAt: Long,
+    /** Epoch ms when the 7-day rename cooldown ends, or null when the username has never been changed. */
+    val usernameNextChangeAt: Long? = null,
 )
+
+@JsonClass(generateAdapter = true)
+data class ChangeUsernameRequest(val username: String)
+
+@JsonClass(generateAdapter = true)
+data class ChangeUsernameResponse(val user: AccountUser)
 
 @JsonClass(generateAdapter = true)
 data class SettingSyncSnapshot(

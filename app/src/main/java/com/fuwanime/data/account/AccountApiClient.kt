@@ -42,6 +42,8 @@ class AccountApiClient(
     private val pushRespAdapter = moshi.adapter(SyncPushResponse::class.java)
     private val pullRespAdapter = moshi.adapter(SyncPullResponse::class.java)
     private val changePwAdapter = moshi.adapter(ChangePasswordRequest::class.java)
+    private val changeUsernameAdapter = moshi.adapter(ChangeUsernameRequest::class.java)
+    private val changeUsernameRespAdapter = moshi.adapter(ChangeUsernameResponse::class.java)
     private val pwConfirmAdapter = moshi.adapter(PasswordConfirmRequest::class.java)
     private val recoveryRespAdapter = moshi.adapter(RecoveryCodeResponse::class.java)
     private val resetReqAdapter = moshi.adapter(ResetPasswordRequest::class.java)
@@ -183,6 +185,20 @@ class AccountApiClient(
                 else AccountResult.Error(resp.code, parseError(resp))
             }
         }.getOrElse { AccountResult.Error(0, it.message ?: "Network error") }
+    }
+
+    suspend fun changeUsername(newUsername: String): AccountResult<AccountUser> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val body = changeUsernameAdapter.toJson(ChangeUsernameRequest(newUsername)).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/auth/username")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .patch(body)
+            .build()
+        when (val res = execute(authedClient, req, changeUsernameRespAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.user)
+            is AccountResult.Error -> res
+        }
     }
 
     suspend fun regenerateRecoveryCode(password: String): AccountResult<String> = withContext(Dispatchers.IO) {

@@ -48,6 +48,14 @@ class AccountAuthStore(
         }
     }
 
+    /** Replaces the cached account details, e.g. after a username change. */
+    fun updateUser(user: AccountUser) {
+        synchronized(lock) {
+            val cur = _state.value ?: return
+            save(cur.copy(user = user))
+        }
+    }
+
     fun updateSyncMetadata(
         timestamp: Long,
         knownKeys: Map<String, List<String>>,

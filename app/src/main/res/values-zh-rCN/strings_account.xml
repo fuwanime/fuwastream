@@ -44,5 +44,16 @@
     <string name="account_password_reset_done">密码已重置，请保存新的恢复码后重新登录。</string>
     <string name="account_field_email_optional">邮箱（可选）</string>
     <string name="account_register_privacy_note">创建账号即表示你同意 FuwaStream 隐私政策。密码以单向哈希保存，账号可随时删除。</string>
+    <string name="account_action_change_username">修改用户名</string>
+    <string name="account_username_dialog_title">修改用户名</string>
+    <string name="account_username_field">新用户名</string>
+    <string name="account_username_hint">3–32 个字符：字母、数字、点、下划线、连字符</string>
+    <string name="account_username_changed">用户名已更新，7 天后可再次修改。</string>
+    <string name="account_username_cooldown_until">用户名可再次修改的日期：%1$s。</string>
+    <string name="account_err_username_length">用户名长度必须为 3–32 个字符。</string>
+    <string name="account_err_username_chars">仅允许字母、数字、点、下划线和连字符。</string>
+    <string name="account_err_username_same">这就是你当前的用户名。</string>
+    <string name="account_err_username_taken">该用户名已被其他账号使用。</string>
+    <string name="account_err_username_cooldown">用户名每 7 天只能修改一次。</string>
 </resources>
 

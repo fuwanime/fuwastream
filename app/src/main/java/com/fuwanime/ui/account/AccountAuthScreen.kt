@@ -86,8 +86,12 @@ import com.fuwanime.R
 import com.fuwanime.data.account.AccountAuthState
 import com.fuwanime.data.account.AccountResult
 import com.fuwanime.data.account.AccountSyncWorker
+import com.fuwanime.data.account.AccountUser
 import com.fuwanime.data.account.SessionInfo
 import com.fuwanime.data.account.SyncState
+import com.fuwanime.data.account.UsernameIssue
+import com.fuwanime.data.account.usernameCooldownRemainingMs
+import com.fuwanime.data.account.usernameIssue
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.launch
@@ -547,6 +551,7 @@ fun AccountManageCard(modifier: Modifier = Modifier) {
     var sessions by remember { mutableStateOf<List<SessionInfo>>(emptyList()) }
     var loadingSessions by remember { mutableStateOf(false) }
     var showChangePassword by rememberSaveable { mutableStateOf(false) }
+    var showChangeUsername by rememberSaveable { mutableStateOf(false) }
     var showRegenRecovery by rememberSaveable { mutableStateOf(false) }
     var regeneratedCode by rememberSaveable { mutableStateOf<String?>(null) }
     var showDeleteAccount by rememberSaveable { mutableStateOf(false) }
@@ -645,6 +650,9 @@ fun AccountManageCard(modifier: Modifier = Modifier) {
                 TextButton(onClick = { showChangePassword = true }) {
                     Text(stringResource(R.string.account_action_change_password))
                 }
+                TextButton(onClick = { showChangeUsername = true }) {
+                    Text(stringResource(R.string.account_action_change_username))
+                }
                 TextButton(onClick = { showRegenRecovery = true }) {
                     Text(stringResource(R.string.account_action_regen_recovery))
                 }
@@ -713,6 +721,18 @@ fun AccountManageCard(modifier: Modifier = Modifier) {
             onChanged = {
                 showChangePassword = false
                 Toast.makeText(context, context.getString(R.string.account_password_changed), Toast.LENGTH_SHORT).show()
+            },
+        )
+    }
+
+    if (showChangeUsername) {
+        ChangeUsernameDialog(
+            user = currentAuth.user,
+            onDismiss = { showChangeUsername = false },
+            onChanged = { user ->
+                container.accountAuthStore.updateUser(user)
+                showChangeUsername = false
+                Toast.makeText(context, context.getString(R.string.account_username_changed), Toast.LENGTH_SHORT).show()
             },
         )
     }
@@ -945,6 +965,98 @@ private fun ChangePasswordDialog(
                 },
             ) {
                 Text(stringResource(R.string.account_action_change_password))
+            }
+        },
+    )
+}
+
+@Composable
+private fun ChangeUsernameDialog(
+    user: AccountUser,
+    onDismiss: () -> Unit,
+    onChanged: (AccountUser) -> Unit,
+) {
+    val context = LocalContext.current
+    val container = (context.applicationContext as FuwaApp).container
+    val scope = rememberCoroutineScope()
+    var username by rememberSaveable { mutableStateOf(user.username) }
+    var busy by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    val coolingDown = usernameCooldownRemainingMs(user.usernameNextChangeAt, System.currentTimeMillis()) > 0L
+    val cooldownDate = remember(user.usernameNextChangeAt) {
+        user.usernameNextChangeAt?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) }
+    }
+    val lengthErr = stringResource(R.string.account_err_username_length)
+    val charsErr = stringResource(R.string.account_err_username_chars)
+    val sameErr = stringResource(R.string.account_err_username_same)
+    val takenErr = stringResource(R.string.account_err_username_taken)
+    val cooldownErr = stringResource(R.string.account_err_username_cooldown)
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.account_username_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (coolingDown && cooldownDate != null) {
+                    Text(
+                        stringResource(R.string.account_username_cooldown_until, cooldownDate),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (errorMsg != null) {
+                    Text(errorMsg.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { username = it.take(32); errorMsg = null },
+                    label = { Text(stringResource(R.string.account_username_field)) },
+                    supportingText = { Text(stringResource(R.string.account_username_hint)) },
+                    singleLine = true,
+                    enabled = !busy && !coolingDown,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.watch_close)) }
+        },
+        confirmButton = {
+            Button(
+                enabled = !busy && !coolingDown,
+                onClick = {
+                    when (usernameIssue(username, user.username)) {
+                        UsernameIssue.LENGTH -> {
+                            errorMsg = lengthErr
+                            return@Button
+                        }
+                        UsernameIssue.CHARS -> {
+                            errorMsg = charsErr
+                            return@Button
+                        }
+                        UsernameIssue.SAME -> {
+                            errorMsg = sameErr
+                            return@Button
+                        }
+                        null -> Unit
+                    }
+                    busy = true
+                    scope.launch {
+                        val res = container.accountApiClient.changeUsername(username.trim())
+                        busy = false
+                        when (res) {
+                            is AccountResult.Ok -> onChanged(res.data)
+                            is AccountResult.Error -> errorMsg = when (res.code) {
+                                409 -> takenErr
+                                429 -> cooldownErr
+                                400 -> charsErr
+                                else -> res.message
+                            }
+                        }
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.account_action_change_username))
             }
         },
     )

@@ -44,5 +44,16 @@
     <string name="account_password_reset_done">Kata sandi berhasil direset. Simpan kode pemulihan barumu lalu masuk kembali.</string>
     <string name="account_field_email_optional">Email (opsional)</string>
     <string name="account_register_privacy_note">Dengan membuat akun, kamu menyetujui Kebijakan Privasi FuwaStream. Kata sandi disimpan dalam bentuk hash satu arah dan akun dapat dihapus kapan saja.</string>
+    <string name="account_action_change_username">Ubah Username</string>
+    <string name="account_username_dialog_title">Ubah Username</string>
+    <string name="account_username_field">Username baru</string>
+    <string name="account_username_hint">3–32 karakter: huruf, angka, titik, garis bawah, strip</string>
+    <string name="account_username_changed">Username diperbarui. Bisa diubah lagi 7 hari lagi.</string>
+    <string name="account_username_cooldown_until">Username bisa diubah lagi pada %1$s.</string>
+    <string name="account_err_username_length">Username harus 3–32 karakter.</string>
+    <string name="account_err_username_chars">Hanya huruf, angka, titik, garis bawah, dan strip yang diizinkan.</string>
+    <string name="account_err_username_same">Itu username kamu sekarang.</string>
+    <string name="account_err_username_taken">Username sudah dipakai akun lain.</string>
+    <string name="account_err_username_cooldown">Username hanya bisa diubah sekali setiap 7 hari.</string>
 </resources>
 

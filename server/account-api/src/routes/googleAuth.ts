@@ -4,6 +4,7 @@ import { z } from "zod";
 import { pool } from "../db/pool.js";
 import { generateRefreshToken, hashToken, signAccessToken } from "../lib/crypto.js";
 import { createRateLimiter } from "../lib/rateLimit.js";
+import { usernameNextChangeAt } from "../lib/username.js";
 
 const REFRESH_TTL_DAYS = 30;
 const STATE_TTL_MS = 10 * 60_000;
@@ -57,18 +58,26 @@ function sanitizeUsernameBase(raw: string): string {
 }
 
 async function createOrLinkGoogleUser(sub: string, email: string | null, emailVerified: boolean, displayName: string) {
-  const existingSub = await pool.query<{ id: string; username: string; email: string | null; created_at: Date }>(
-    `SELECT id, username, email, created_at FROM users WHERE google_sub = $1 LIMIT 1`,
-    [sub]
-  );
+  const existingSub = await pool.query<{
+    id: string;
+    username: string;
+    email: string | null;
+    created_at: Date;
+    username_changed_at: Date | null;
+  }>(`SELECT id, username, email, created_at, username_changed_at FROM users WHERE google_sub = $1 LIMIT 1`, [sub]);
   if (existingSub.rows[0]) return existingSub.rows[0];
 
   const normalizedEmail = email && email.trim().length > 0 ? email.trim().toLowerCase() : null;
   if (normalizedEmail && emailVerified) {
-    const existingEmail = await pool.query<{ id: string; username: string; email: string | null; created_at: Date }>(
-      `SELECT id, username, email, created_at FROM users WHERE email IS NOT NULL AND LOWER(email) = $1 LIMIT 1`,
-      [normalizedEmail]
-    );
+    const existingEmail = await pool.query<{
+      id: string;
+      username: string;
+      email: string | null;
+      created_at: Date;
+      username_changed_at: Date | null;
+    }>(`SELECT id, username, email, created_at, username_changed_at FROM users WHERE email IS NOT NULL AND LOWER(email) = $1 LIMIT 1`, [
+      normalizedEmail,
+    ]);
     if (existingEmail.rows[0]) {
       await pool.query(`UPDATE users SET google_sub = $1 WHERE id = $2`, [sub, existingEmail.rows[0].id]);
       return existingEmail.rows[0];
@@ -80,10 +89,16 @@ async function createOrLinkGoogleUser(sub: string, email: string | null, emailVe
     const candidate =
       attempt === 0 ? base : `${base.slice(0, 20)}_${crypto.randomInt(1000, 9999)}`;
     try {
-      const inserted = await pool.query<{ id: string; username: string; email: string | null; created_at: Date }>(
+      const inserted = await pool.query<{
+        id: string;
+        username: string;
+        email: string | null;
+        created_at: Date;
+        username_changed_at: Date | null;
+      }>(
         `INSERT INTO users (username, email, password_hash, google_sub)
          VALUES ($1, $2, NULL, $3)
-         RETURNING id, username, email, created_at`,
+         RETURNING id, username, email, created_at, username_changed_at`,
         [candidate, normalizedEmail, sub]
       );
       return inserted.rows[0];
@@ -270,10 +285,15 @@ export async function googleAuthRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(401).send({ error: "invalid_code", message: "Google login code expired or invalid" });
     }
 
-    const { rows } = await pool.query<{ id: string; username: string; email: string | null; created_at: Date }>(
-      `SELECT id, username, email, created_at FROM users WHERE id = $1 LIMIT 1`,
-      [entry.userId]
-    );
+    const { rows } = await pool.query<{
+      id: string;
+      username: string;
+      email: string | null;
+      created_at: Date;
+      username_changed_at: Date | null;
+    }>(`SELECT id, username, email, created_at, username_changed_at FROM users WHERE id = $1 LIMIT 1`, [
+      entry.userId,
+    ]);
     const user = rows[0];
     if (!user) {
       return reply.code(401).send({ error: "invalid_user", message: "Account not found" });
@@ -297,6 +317,7 @@ export async function googleAuthRoutes(app: FastifyInstance): Promise<void> {
         username: user.username,
         email: user.email,
         createdAt: user.created_at.getTime(),
+        usernameNextChangeAt: usernameNextChangeAt(user.username_changed_at),
       },
       accessToken,
       refreshToken,
