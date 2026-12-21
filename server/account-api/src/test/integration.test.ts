@@ -605,7 +605,7 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
       assert.equal(limited.json().error, "rate_limited");
       process.env.COMMENTS_MIN_INTERVAL_MS = "0";
 
-      // Only the author can delete; the row stays as a placeholder so replies keep their place.
+      // Only the author can delete; the comment (and its replies) are removed for good.
       assert.equal(
         (await app.inject({ method: "DELETE", url: `/api/v1/comments/${root.id}`, headers: auth(viewerTok) })).statusCode,
         404
@@ -614,12 +614,9 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
       assert.equal(del.statusCode, 200);
       assert.equal(del.json().ok, true);
       const afterDel = await app.inject({ method: "GET", url: query() });
-      const deleted = (afterDel.json().items as Array<{ id: string; deleted: boolean; body: string; user: unknown }>).find(
-        (i) => i.id === root.id
-      )!;
-      assert.equal(deleted.deleted, true);
-      assert.equal(deleted.body, "");
-      assert.equal(deleted.user, null);
+      const remaining = afterDel.json().items as Array<{ id: string; body: string; user: unknown }>;
+      assert.deepEqual(remaining.map((i) => i.id), [secondId]);
+      assert.equal((await pool.query("SELECT COUNT(*)::int AS n FROM comments WHERE id = ANY($1::uuid[])", [[root.id, reply.id]])).rows[0].n, 0);
       assert.equal(
         (await app.inject({ method: "DELETE", url: `/api/v1/comments/${root.id}`, headers: auth(authorTok) })).statusCode,
         404

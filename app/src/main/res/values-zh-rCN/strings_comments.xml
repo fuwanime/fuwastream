@@ -10,7 +10,9 @@
     <string name="comments_cancel_reply">取消回复</string>
     <string name="comments_delete">删除</string>
     <string name="comments_report">举报</string>
-    <string name="comments_deleted_placeholder">[评论已删除]</string>
+    <string name="comments_delete_confirm_title">删除评论？</string>
+    <string name="comments_delete_confirm_body">确定要删除这条评论吗？评论将被永久删除且无法恢复。</string>
+    <string name="comments_cancel">取消</string>
     <string name="comments_load_more">加载更多</string>
     <string name="comments_loading_more">加载中…</string>
     <string name="comments_posted">评论已发送</string>

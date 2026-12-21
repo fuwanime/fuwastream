@@ -39,10 +39,13 @@ data class CommentDto(
     val parentId: String? = null,
     val body: String = "",
     val createdAt: Long = 0L,
-    val deleted: Boolean = false,
     val mine: Boolean = false,
     val user: CommentUser? = null,
 )
+
+/** Removes a deleted comment and any replies the server cascaded away with it. */
+fun withoutComment(items: List<CommentDto>, id: String): List<CommentDto> =
+    items.filterNot { it.id == id || it.parentId == id }
 
 @JsonClass(generateAdapter = true)
 data class CommentsPage(

@@ -10,7 +10,9 @@
     <string name="comments_cancel_reply">Batal membalas</string>
     <string name="comments_delete">Hapus</string>
     <string name="comments_report">Laporkan</string>
-    <string name="comments_deleted_placeholder">[Komentar dihapus]</string>
+    <string name="comments_delete_confirm_title">Hapus komentar?</string>
+    <string name="comments_delete_confirm_body">Apakah kamu yakin ingin menghapus komentar ini? Komentar akan hilang permanen dan tidak bisa dikembalikan.</string>
+    <string name="comments_cancel">Batal</string>
     <string name="comments_load_more">Muat lebih banyak</string>
     <string name="comments_loading_more">Memuat…</string>
     <string name="comments_posted">Komentar dikirim</string>

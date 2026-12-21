@@ -7,6 +7,7 @@ import com.fuwanime.data.comments.chapterCommentKey
 import com.fuwanime.data.comments.episodeCommentKey
 import com.fuwanime.data.comments.resolveAvatarUrl
 import com.fuwanime.data.comments.seriesCommentKey
+import com.fuwanime.data.comments.withoutComment
 import com.fuwanime.ui.comments.groupComments
 import com.squareup.moshi.Moshi
 import org.junit.Assert.assertEquals
@@ -49,15 +50,26 @@ class CommentsTest {
     }
 
     @Test fun commentPageParsesTheServerJson() {
-        val json = """{"items":[{"id":"c1","parentId":null,"body":"hai","createdAt":1766000000000,"deleted":false,"mine":true,"user":{"username":"ciel","name":"Pino","avatarUrl":"/api/v1/avatars/u1?v=5"}},{"id":"c2","body":"","createdAt":1,"deleted":true,"mine":false,"user":null}],"hasMore":true,"nextCursor":"2026-12-21 07:00:00.123456+00|c1"}"""
+        val json = """{"items":[{"id":"c1","parentId":null,"body":"hai","createdAt":1766000000000,"mine":true,"user":{"username":"ciel","name":"Pino","avatarUrl":"/api/v1/avatars/u1?v=5"}},{"id":"c2","parentId":"c1","body":"balas","createdAt":1766000000001,"mine":false,"user":{"username":"viewer"}}],"hasMore":true,"nextCursor":"2026-12-21 07:00:00.123456+00|c1"}"""
         val page = Moshi.Builder().build().adapter(CommentsPage::class.java).fromJson(json)!!
         assertEquals(2, page.items.size)
         assertEquals("Pino", page.items[0].user?.displayName)
         assertEquals("/api/v1/avatars/u1?v=5", page.items[0].user?.avatarUrl)
         assertEquals(true, page.items[0].mine)
-        assertEquals(true, page.items[1].deleted)
-        assertEquals(null, page.items[1].user)
+        assertEquals("c1", page.items[1].parentId)
+        assertEquals("viewer", page.items[1].user?.displayName)
         assertEquals(true, page.hasMore)
+    }
+
+    @Test fun deletingDropsTheCommentAndItsReplies() {
+        val root = CommentDto("r1", null, "root")
+        val reply = CommentDto("p1", "r1", "reply")
+        val other = CommentDto("r2", null, "other")
+        val otherReply = CommentDto("p2", "r2", "other reply")
+        val items = listOf(root, reply, other, otherReply)
+        assertEquals(listOf("r2", "p2"), withoutComment(items, "r1").map { it.id })
+        assertEquals(listOf("r1", "r2", "p2"), withoutComment(items, "p1").map { it.id })
+        assertEquals(items, withoutComment(items, "missing"))
     }
 
     @Test fun avatarUrlsResolveAgainstTheServerBase() {

@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +64,7 @@ import com.fuwanime.data.account.AccountResult
 import com.fuwanime.data.comments.COMMENT_MAX_LENGTH
 import com.fuwanime.data.comments.CommentDto
 import com.fuwanime.data.comments.resolveAvatarUrl
+import com.fuwanime.data.comments.withoutComment
 import com.fuwanime.ui.donate.donorInitials
 import com.fuwanime.util.fuwaViewModel
 import java.text.DateFormat
@@ -206,9 +209,7 @@ class CommentsViewModel(
         viewModelScope.launch {
             when (api.deleteComment(id)) {
                 is AccountResult.Ok -> {
-                    _state.update { st ->
-                        st.copy(items = st.items.map { if (it.id == id) it.copy(deleted = true, body = "", mine = false, user = null) else it })
-                    }
+                    _state.update { st -> st.copy(items = withoutComment(st.items, id)) }
                     _events.tryEmit(CommentEvent.Deleted)
                 }
                 is AccountResult.Error -> _events.tryEmit(CommentEvent.DeleteFailed)
@@ -261,6 +262,7 @@ private fun CommentsContent(vm: CommentsViewModel, onClose: (() -> Unit)?, modif
     val context = LocalContext.current
     var text by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<CommentDto?>(null) }
+    var pendingDelete by remember { mutableStateOf<CommentDto?>(null) }
 
     LaunchedEffect(vm) {
         vm.events.collect { ev -> Toast.makeText(context, context.getString(ev.messageRes), Toast.LENGTH_SHORT).show() }
@@ -297,9 +299,9 @@ private fun CommentsContent(vm: CommentsViewModel, onClose: (() -> Unit)?, modif
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(groupComments(s.items), key = { it.root.id }) { thread ->
-                    CommentRow(thread.root, avatarUrl = resolveAvatarUrl(vm.serverBaseUrl(), thread.root.user?.avatarUrl), onReply = { replyTo = it }, onDelete = { vm.delete(it.id) }, onReport = { vm.report(it.id) })
+                    CommentRow(thread.root, avatarUrl = resolveAvatarUrl(vm.serverBaseUrl(), thread.root.user?.avatarUrl), onReply = { replyTo = it }, onDelete = { pendingDelete = it }, onReport = { vm.report(it.id) })
                     thread.replies.forEach { reply ->
-                        CommentRow(reply, indented = true, avatarUrl = resolveAvatarUrl(vm.serverBaseUrl(), reply.user?.avatarUrl), onReply = { replyTo = it }, onDelete = { vm.delete(it.id) }, onReport = { vm.report(it.id) })
+                        CommentRow(reply, indented = true, avatarUrl = resolveAvatarUrl(vm.serverBaseUrl(), reply.user?.avatarUrl), onReply = { replyTo = it }, onDelete = { pendingDelete = it }, onReport = { vm.report(it.id) })
                     }
                 }
                 if (s.hasMore) {
@@ -360,6 +362,26 @@ private fun CommentsContent(vm: CommentsViewModel, onClose: (() -> Unit)?, modif
             }
         }
     }
+
+    pendingDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.comments_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.comments_delete_confirm_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.delete(target.id)
+                        pendingDelete = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.comments_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.comments_cancel)) }
+            },
+        )
+    }
 }
 
 @Composable
@@ -371,17 +393,8 @@ private fun CommentRow(
     onDelete: (CommentDto) -> Unit,
     onReport: (CommentDto) -> Unit,
 ) {
-    if (c.deleted) {
-        Text(
-            stringResource(R.string.comments_deleted_placeholder),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxWidth().padding(start = if (indented) 46.dp else 0.dp),
-        )
-        return
-    }
     val displayName = c.user?.displayName.orEmpty()
-    // Initials avatar on the left, like the donor list; profile pictures stay device-local.
+    // Uploaded photo over the initials circle on the left, like the donor list.
     Row(
         Modifier.fillMaxWidth().padding(start = if (indented) 24.dp else 0.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),

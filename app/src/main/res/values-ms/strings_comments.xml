@@ -10,7 +10,9 @@
     <string name="comments_cancel_reply">Batal balas</string>
     <string name="comments_delete">Padam</string>
     <string name="comments_report">Laporkan</string>
-    <string name="comments_deleted_placeholder">[Komen dipadam]</string>
+    <string name="comments_delete_confirm_title">Padam komen?</string>
+    <string name="comments_delete_confirm_body">Adakah anda pasti mahu memadam komen ini? Komen akan dipadam kekal dan tidak boleh dikembalikan.</string>
+    <string name="comments_cancel">Batal</string>
     <string name="comments_load_more">Muat lebih banyak</string>
     <string name="comments_loading_more">Memuatkan…</string>
     <string name="comments_posted">Komen dihantar</string>

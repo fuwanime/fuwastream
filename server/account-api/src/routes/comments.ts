@@ -81,7 +81,6 @@ interface CommentRow {
   user_id: string;
   username: string;
   display_name: string | null;
-  deleted: boolean;
   created_ms: string;
   cursor_ts: string;
   avatar_updated_at: Date | null;
@@ -106,7 +105,6 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
       `SELECT c.id, c.parent_id, c.body, c.user_id, u.username,
               NULLIF(sr.payload->>'name', '') AS display_name,
               av.updated_at AS avatar_updated_at,
-              (c.deleted_at IS NOT NULL) AS deleted,
               ROUND(EXTRACT(EPOCH FROM c.created_at) * 1000)::bigint AS created_ms,
               c.created_at::text AS cursor_ts
          FROM comments c
@@ -114,7 +112,7 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
          LEFT JOIN sync_records sr
            ON sr.user_id = c.user_id AND sr.entity_type = 'user_profile' AND sr.entity_key = 'profile'
          LEFT JOIN user_avatars av ON av.user_id = c.user_id
-        WHERE c.target_kind = $1 AND c.target_key = $2
+        WHERE c.target_kind = $1 AND c.target_key = $2 AND c.deleted_at IS NULL
           AND ($3::timestamptz IS NULL OR (c.created_at, c.id) < ($3::timestamptz, $4::uuid))
         ORDER BY c.created_at DESC, c.id DESC
         LIMIT $5`,
@@ -128,11 +126,10 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
       items: page.map((r) => ({
         id: r.id,
         parentId: r.parent_id,
-        body: r.deleted ? "" : r.body,
+        body: r.body,
         createdAt: Number(r.created_ms),
-        deleted: r.deleted,
-        mine: !r.deleted && viewer !== null && r.user_id === viewer,
-        user: r.deleted ? null : { username: r.username, name: r.display_name, avatarUrl: avatarPath(r.user_id, r.avatar_updated_at) },
+        mine: viewer !== null && r.user_id === viewer,
+        user: { username: r.username, name: r.display_name, avatarUrl: avatarPath(r.user_id, r.avatar_updated_at) },
       })),
       hasMore,
       nextCursor: hasMore && last ? `${last.cursor_ts}|${last.id}` : null,
@@ -205,15 +202,11 @@ export async function commentRoutes(app: FastifyInstance): Promise<void> {
     });
   });
 
-  /** Soft-deletes the caller's own comment; the row stays so replies keep their place. */
+  /** Hard-deletes the caller's own comment; replies under it are removed by the ON DELETE CASCADE. */
   app.delete("/api/v1/comments/:id", { preHandler: requireAuth }, async (request, reply) => {
     const id = (request.params as { id?: string }).id ?? "";
     if (!UUID_RE.test(id)) return reply.code(400).send({ error: "invalid_id" });
-    const res = await pool.query(
-      `UPDATE comments SET deleted_at = now(), updated_at = now(), body = ''
-        WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-      [id, request.auth!.userId]
-    );
+    const res = await pool.query(`DELETE FROM comments WHERE id = $1 AND user_id = $2`, [id, request.auth!.userId]);
     if (!res.rowCount) return reply.code(404).send({ error: "not_found" });
     return { ok: true };
   });
