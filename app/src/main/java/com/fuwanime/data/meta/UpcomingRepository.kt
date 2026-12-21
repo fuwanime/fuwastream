@@ -1,7 +1,7 @@
 package com.fuwanime.data.meta
 
 import com.fuwanime.data.Anime
-import com.fuwanime.data.SeasonEntry
+import java.util.Locale
 
 /** Sentinel-id prefix routing items that exist only on AniList (no streaming source episodes yet). */
 const val UPCOMING_ID_PREFIX = "al-up:"
@@ -28,8 +28,8 @@ fun stripHtml(html: String?): String {
 fun fuzzyDateText(date: FuzzyDate?): String {
     val year = date?.year ?: return ""
     val parts = mutableListOf(year.toString())
-    date.month?.let { parts.add("%02d".format(it)) }
-    if (date.day != null) date.day.let { parts.add("%02d".format(it)) }
+    date.month?.let { parts.add("%02d".format(Locale.US, it)) }
+    if (date.day != null) date.day.let { parts.add("%02d".format(Locale.US, it)) }
     return parts.joinToString("-")
 }
 
@@ -82,39 +82,6 @@ fun relatedAnime(edge: AniListRelationEdge, currentAnilistId: Int?): Anime? {
         status = if (node.status.equals("NOT_YET_RELEASED", true)) "UPCOMING" else node.status.orEmpty(),
         airedStart = fuzzyDateText(node.startDate),
     )
-}
-
-/** "PREQUEL" -> "Prequel", "SIDE_STORY" -> "Side story". */
-fun relationLabel(relationType: String?): String = relationType?.trim()
-    ?.lowercase()?.replace('_', ' ')
-    ?.replaceFirstChar { it.titlecase() } ?: ""
-
-/** Season & Terkait rows for the AniList detail page: related anime first (dated, in airing order), self at the front. */
-fun upcomingSeasons(m: AniListMedia): List<SeasonEntry> {
-    val currentId = m.id
-    val others = m.relations?.edges.orEmpty().mapNotNull { relatedAnime(it, currentId) }.distinctBy { it.id }
-    if (others.isEmpty()) return emptyList()
-    val self = Anime(
-        id = upcomingId(currentId),
-        title = m.title.romaji ?: m.title.english.orEmpty(),
-        poster = m.coverImage?.extraLarge ?: m.coverImage?.large.orEmpty(),
-        cover = m.coverImage?.extraLarge ?: m.coverImage?.large.orEmpty(),
-        type = m.format.orEmpty(),
-        status = if (m.status.equals("NOT_YET_RELEASED", true)) "UPCOMING" else m.status.orEmpty(),
-        airedStart = fuzzyDateText(m.startDate),
-    )
-    val labels: Map<Int, String> = m.relations?.edges.orEmpty().mapNotNull { e ->
-        val id = e.node?.id ?: return@mapNotNull null
-        id to relationLabel(e.relationType)
-    }.toMap()
-    // Stable sort: undated entries keep the source order at the end.
-    val related = others.filter { it.airedStart.isNotBlank() }.sortedBy { it.airedStart } +
-        others.filter { it.airedStart.isBlank() }
-    val entries = related.map { entry ->
-        val key = entry.id.removePrefix(UPCOMING_ID_PREFIX).toIntOrNull()
-        SeasonEntry(entry, key?.let { labels[it] } ?: "")
-    }
-    return listOf(SeasonEntry(self, "")) + entries
 }
 
 /**
