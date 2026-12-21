@@ -36,7 +36,7 @@ private const val MEDIA_FIELDS = "id idMal format status seasonYear startDate{ye
 const val SEARCH_QUERY = "query(\$s:String){Page(perPage:6){media(search:\$s,type:ANIME){$MEDIA_FIELDS}}}"
 const val BY_ID_QUERY = "query(\$id:Int){Media(id:\$id,type:ANIME){$MEDIA_FIELDS}}"
 
-/** Beranda "Segera Hadir" shelf: the most popular not-yet-released anime. */
+/** Home screen "Coming Soon" shelf: the most popular not-yet-released anime. */
 const val UPCOMING_QUERY = "query(\$limit:Int){Page(perPage:\$limit){media(status:NOT_YET_RELEASED,type:ANIME,sort:POPULARITY_DESC,isAdult:false){$MEDIA_FIELDS}}}"
 
 @JsonClass(generateAdapter = true)

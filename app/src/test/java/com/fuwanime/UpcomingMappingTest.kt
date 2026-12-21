@@ -9,12 +9,10 @@ import com.fuwanime.data.meta.FuzzyDate
 import com.fuwanime.data.meta.UPCOMING_ID_PREFIX
 import com.fuwanime.data.meta.anilistIdOf
 import com.fuwanime.data.meta.fuzzyDateText
-import com.fuwanime.data.meta.relationLabel
 import com.fuwanime.data.meta.relatedAnime
 import com.fuwanime.data.meta.stripHtml
 import com.fuwanime.data.meta.upcomingAnime
 import com.fuwanime.data.meta.upcomingId
-import com.fuwanime.data.meta.upcomingSeasons
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -95,23 +93,4 @@ class UpcomingMappingTest {
         assertEquals(UPCOMING_ID_PREFIX + 2, relatedAnime(prequel, 1)?.id)
     }
 
-    @Test
-    fun `seasons list self first with relation labels`() {
-        val m = media(id = 7).copy(
-            relations = com.fuwanime.data.meta.AniListRelations(
-                edges = listOf(
-                    AniListRelationEdge("PREQUEL", AniListRelationNode(id = 1, type = "ANIME", startDate = FuzzyDate(2025), title = AniListTitle("S1"))),
-                    AniListRelationEdge("SEQUEL", AniListRelationNode(id = 2, type = "ANIME", startDate = FuzzyDate(2028), title = AniListTitle("S3"))),
-                ),
-            ),
-        )
-        val seasons = upcomingSeasons(m)
-        assertEquals(3, seasons.size)
-        assertEquals(UPCOMING_ID_PREFIX + 7, seasons.first().anime.id)
-        assertEquals("Prequel", relationLabel("PREQUEL"))
-        assertTrue(seasons.drop(1).all { it.label.isNotBlank() })
-        // Dated related entries sort by airing date.
-        assertEquals("S1", seasons[1].anime.title)
-        assertEquals("S3", seasons[2].anime.title)
-    }
 }

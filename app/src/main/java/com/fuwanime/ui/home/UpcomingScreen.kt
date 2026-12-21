@@ -53,7 +53,7 @@ data class UpcomingAllUiState(
     val failed: Boolean = false,
 )
 
-/** "Lihat semua" page behind the Beranda "Segera Hadir" shelf. */
+/** "See all" page behind the home screen "Coming Soon" shelf. */
 class UpcomingAllViewModel(private val upcoming: UpcomingRepository) : ViewModel() {
 
     private val _state = MutableStateFlow(UpcomingAllUiState())
@@ -66,7 +66,10 @@ class UpcomingAllViewModel(private val upcoming: UpcomingRepository) : ViewModel
         viewModelScope.launch {
             val items = upcoming.popular(UPCOMING_PAGE_SIZE)
             _state.update {
-                if (items.isEmpty()) it.copy(loading = false, failed = true) else it.copy(loading = false, items = items)
+                if (items.isEmpty()) {
+                    // A failed/empty refresh must not wipe an already-shown grid; only flag failure when nothing loaded yet.
+                    it.copy(loading = false, failed = it.items.isEmpty())
+                } else it.copy(loading = false, items = items)
             }
         }
     }

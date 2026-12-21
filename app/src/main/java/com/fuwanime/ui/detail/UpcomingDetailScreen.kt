@@ -64,7 +64,6 @@ import com.fuwanime.data.matchKey
 import com.fuwanime.data.searchQuery
 import com.fuwanime.data.SortOrder
 import com.fuwanime.data.meta.upcomingAnime
-import com.fuwanime.data.meta.upcomingSeasons
 import com.fuwanime.ui.components.ErrorState
 import com.fuwanime.ui.components.NetImage
 import com.fuwanime.ui.components.PosterRow
