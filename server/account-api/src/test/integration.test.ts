@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildApp } from "../app.js";
 import { cleanupExpiredSessions, pool, runMigrations } from "../db/pool.js";
+import { generateRefreshToken, hashToken, signAccessToken } from "../lib/crypto.js";
 
 const hasDb = Boolean(process.env.DATABASE_URL);
 
@@ -452,6 +453,207 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     } finally {
       if (prev === undefined) delete process.env.TRAKTEER_WEBHOOK_TOKEN;
       else process.env.TRAKTEER_WEBHOOK_TOKEN = prev;
+    }
+  });
+
+  await t.test("comments: guests read, signed-in accounts write, paginate, reply, delete and report", async () => {
+    const prevMin = process.env.COMMENTS_MIN_INTERVAL_MS;
+    process.env.COMMENTS_MIN_INTERVAL_MS = "0";
+    const authorName = `author_${suffix}`;
+    const viewerName = `viewer_${suffix}`;
+    // Users and sessions are inserted directly: registering through the API would trip the auth endpoint's
+    // per-IP rate limit for the tests that follow.
+    const makeUser = async (username: string): Promise<string> => {
+      const userId = (
+        await pool.query<{ id: string }>(`INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id`, [
+          username,
+          "scrypt:00:00",
+        ])
+      ).rows[0].id;
+      const sessionId = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO user_sessions (user_id, token_hash, device_name, expires_at)
+           VALUES ($1, $2, 'Device-Test', now() + interval '1 day') RETURNING id`,
+          [userId, hashToken(generateRefreshToken())]
+        )
+      ).rows[0].id;
+      return signAccessToken(userId, sessionId);
+    };
+    const authorTok = await makeUser(authorName);
+    const viewerTok = await makeUser(viewerName);
+    const auth = (t: string) => ({ authorization: `Bearer ${t}` });
+    const key = `Frieren #${suffix}`;
+    const query = (extra = "") =>
+      `/api/v1/comments?kind=anime_series&key=${encodeURIComponent(key)}&limit=10${extra}`;
+
+    try {
+      // Validation + auth walls.
+      assert.equal((await app.inject({ method: "GET", url: query() })).statusCode, 200);
+      assert.equal((await app.inject({ method: "GET", url: "/api/v1/comments?kind=bogus&key=x" })).statusCode, 400);
+      assert.equal((await app.inject({ method: "GET", url: "/api/v1/comments?kind=anime_series" })).statusCode, 400);
+      assert.equal(
+        (await app.inject({ method: "POST", url: "/api/v1/comments", payload: { kind: "anime_series", key, body: "hi" } })).statusCode,
+        401
+      );
+      assert.equal(
+        (await app.inject({ method: "POST", url: "/api/v1/comments", headers: auth(authorTok), payload: { kind: "anime_series", key, body: "   " } })).statusCode,
+        400
+      );
+
+      // Guest view starts empty.
+      const empty = await app.inject({ method: "GET", url: query() });
+      assert.deepEqual(empty.json().items, []);
+
+      // Author posts a root comment; body is trimmed and the key is normalised.
+      const first = await app.inject({
+        method: "POST",
+        url: "/api/v1/comments",
+        headers: auth(authorTok),
+        payload: { kind: "anime_series", key: `  ${key.toUpperCase()} `, body: "  Komentar pertama  " },
+      });
+      assert.equal(first.statusCode, 201);
+      const root = first.json();
+      assert.equal(root.body, "Komentar pertama");
+      assert.equal(root.mine, true);
+      assert.equal(root.user.username, authorName);
+      assert.equal(root.parentId, null);
+
+      // Viewer replies (one level deep).
+      const replyRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/comments",
+        headers: auth(viewerTok),
+        payload: { kind: "anime_series", key, body: "Balasan viewer", parentId: root.id },
+      });
+      assert.equal(replyRes.statusCode, 201);
+      const reply = replyRes.json();
+      assert.equal(reply.parentId, root.id);
+
+      // Nested replies and cross-thread parents are rejected.
+      const nested = await app.inject({
+        method: "POST",
+        url: "/api/v1/comments",
+        headers: auth(authorTok),
+        payload: { kind: "anime_series", key, body: "terlalu dalam", parentId: reply.id },
+      });
+      assert.equal(nested.statusCode, 400);
+      assert.equal(nested.json().error, "nesting_too_deep");
+      const mismatch = await app.inject({
+        method: "POST",
+        url: "/api/v1/comments",
+        headers: auth(authorTok),
+        payload: { kind: "anime_episode", key, body: "beda thread", parentId: root.id },
+      });
+      assert.equal(mismatch.statusCode, 400);
+      assert.equal(mismatch.json().error, "parent_mismatch");
+
+      // Author posts a second root comment after the reply so pagination has three rows.
+      const second = await app.inject({
+        method: "POST",
+        url: "/api/v1/comments",
+        headers: auth(authorTok),
+        payload: { kind: "anime_series", key, body: "Komentar kedua" },
+      });
+      assert.equal(second.statusCode, 201);
+      const secondId = second.json().id as string;
+
+      // Guest list: newest first, `mine` false, user names present.
+      const guestList = await app.inject({ method: "GET", url: query() });
+      assert.equal(guestList.statusCode, 200);
+      const items = guestList.json().items as Array<{ id: string; mine: boolean; user: { username: string } }>;
+      assert.equal(items.length, 3);
+      assert.equal(items[0].id, secondId);
+      assert.ok(items.every((i) => i.mine === false));
+      assert.equal(items.find((i) => i.id === root.id)!.user.username, authorName);
+
+      // With the author's token only their own comments are marked mine.
+      const authorList = await app.inject({ method: "GET", url: query(), headers: auth(authorTok) });
+      const authorItems = authorList.json().items as Array<{ id: string; mine: boolean }>;
+      assert.equal(authorItems.find((i) => i.id === root.id)!.mine, true);
+      assert.equal(authorItems.find((i) => i.id === reply.id)!.mine, false);
+
+      // Cursor pagination walks the thread without gaps or duplicates.
+      const page1 = await app.inject({ method: "GET", url: `/api/v1/comments?kind=anime_series&key=${encodeURIComponent(key)}&limit=2` });
+      assert.equal(page1.json().items.length, 2);
+      assert.equal(page1.json().hasMore, true);
+      const cursor = page1.json().nextCursor as string;
+      assert.ok(cursor);
+      const page2 = await app.inject({
+        method: "GET",
+        url: `/api/v1/comments?kind=anime_series&key=${encodeURIComponent(key)}&limit=2&cursor=${encodeURIComponent(cursor)}`,
+      });
+      assert.equal(page2.statusCode, 200);
+      assert.deepEqual(
+        [...page1.json().items, ...page2.json().items].map((i: { id: string }) => i.id),
+        [secondId, reply.id, root.id]
+      );
+      assert.equal(page2.json().hasMore, false);
+      assert.equal(
+        (await app.inject({ method: "GET", url: `/api/v1/comments?kind=anime_series&key=x&cursor=nope` })).statusCode,
+        400
+      );
+
+      // Short gap between two comments from the same account is rate limited.
+      process.env.COMMENTS_MIN_INTERVAL_MS = "5000";
+      const limited = await app.inject({
+        method: "POST",
+        url: "/api/v1/comments",
+        headers: auth(authorTok),
+        payload: { kind: "anime_series", key, body: "spam" },
+      });
+      assert.equal(limited.statusCode, 429);
+      assert.equal(limited.json().error, "rate_limited");
+      process.env.COMMENTS_MIN_INTERVAL_MS = "0";
+
+      // Only the author can delete; the row stays as a placeholder so replies keep their place.
+      assert.equal(
+        (await app.inject({ method: "DELETE", url: `/api/v1/comments/${root.id}`, headers: auth(viewerTok) })).statusCode,
+        404
+      );
+      const del = await app.inject({ method: "DELETE", url: `/api/v1/comments/${root.id}`, headers: auth(authorTok) });
+      assert.equal(del.statusCode, 200);
+      assert.equal(del.json().ok, true);
+      const afterDel = await app.inject({ method: "GET", url: query() });
+      const deleted = (afterDel.json().items as Array<{ id: string; deleted: boolean; body: string; user: unknown }>).find(
+        (i) => i.id === root.id
+      )!;
+      assert.equal(deleted.deleted, true);
+      assert.equal(deleted.body, "");
+      assert.equal(deleted.user, null);
+      assert.equal(
+        (await app.inject({ method: "DELETE", url: `/api/v1/comments/${root.id}`, headers: auth(authorTok) })).statusCode,
+        404
+      );
+
+      // Reports: one per account and comment, idempotent, signed-in only.
+      assert.equal(
+        (await app.inject({ method: "POST", url: `/api/v1/comments/${secondId}/report`, payload: {} })).statusCode,
+        401
+      );
+      const rep1 = await app.inject({
+        method: "POST",
+        url: `/api/v1/comments/${secondId}/report`,
+        headers: auth(viewerTok),
+        payload: { reason: "spam" },
+      });
+      assert.equal(rep1.statusCode, 200);
+      const rep2 = await app.inject({
+        method: "POST",
+        url: `/api/v1/comments/${secondId}/report`,
+        headers: auth(viewerTok),
+        payload: { reason: "spam" },
+      });
+      assert.equal(rep2.statusCode, 200);
+      assert.equal(
+        (await app.inject({ method: "POST", url: "/api/v1/comments/00000000-0000-0000-0000-000000000000/report", headers: auth(viewerTok), payload: {} })).statusCode,
+        404
+      );
+      const reported = await pool.query("SELECT COUNT(*)::int AS n FROM comment_reports WHERE comment_id = $1", [secondId]);
+      assert.equal(reported.rows[0].n, 1);
+    } finally {
+      if (prevMin === undefined) delete process.env.COMMENTS_MIN_INTERVAL_MS;
+      else process.env.COMMENTS_MIN_INTERVAL_MS = prevMin;
+      await pool.query("DELETE FROM users WHERE username = ANY($1::text[])", [[authorName, viewerName]]);
     }
   });
 

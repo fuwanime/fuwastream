@@ -1,0 +1,24 @@
+<resources>
+    <string name="comments_title">Comments</string>
+    <string name="comments_empty">No comments yet. Be the first!</string>
+    <string name="comments_error">Couldn\'t load comments.</string>
+    <string name="comments_login_required">Sign in to your FuwaStream account to join the comments (Profile → Account).</string>
+    <string name="comments_hint">Write a comment…</string>
+    <string name="comments_send_cd">Send comment</string>
+    <string name="comments_reply">Reply</string>
+    <string name="comments_replying">Replying to %1$s</string>
+    <string name="comments_cancel_reply">Cancel reply</string>
+    <string name="comments_delete">Delete</string>
+    <string name="comments_report">Report</string>
+    <string name="comments_deleted_placeholder">[Comment deleted]</string>
+    <string name="comments_load_more">Load more</string>
+    <string name="comments_loading_more">Loading…</string>
+    <string name="comments_posted">Comment posted</string>
+    <string name="comments_post_failed">Couldn\'t post the comment. Try again.</string>
+    <string name="comments_rate_limited">Too fast. Wait a moment before commenting again.</string>
+    <string name="comments_deleted">Comment deleted</string>
+    <string name="comments_delete_failed">Couldn\'t delete the comment.</string>
+    <string name="comments_reported">Report sent. Thanks.</string>
+    <string name="comments_report_failed">Couldn\'t send the report.</string>
+    <string name="comments_close">Close comments</string>
+</resources>

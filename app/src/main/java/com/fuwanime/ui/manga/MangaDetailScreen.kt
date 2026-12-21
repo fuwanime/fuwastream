@@ -40,6 +40,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import com.fuwanime.data.local.MangaDownloadEntity
 import com.fuwanime.data.local.MangaDownloadState
+import com.fuwanime.data.comments.CommentKind
+import com.fuwanime.data.comments.seriesCommentKey
+import com.fuwanime.ui.comments.CommentsSheet
 import com.fuwanime.data.manga.MangaDownloadRepository
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
@@ -76,6 +79,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
@@ -362,6 +366,7 @@ fun MangaDetailRoute(mangaId: String, origin: String?, source: String = "", onBa
     var collectionOpen by rememberSaveable { mutableStateOf(false) }
     var notificationOpen by rememberSaveable { mutableStateOf(false) }
     var addToListOpen by rememberSaveable { mutableStateOf(false) }
+    var commentsOpen by rememberSaveable { mutableStateOf(false) }
 
     val mangaSeed by rememberAnimeSeed(state.manga?.coverUrl)
     AnimeTheme(mangaSeed) {
@@ -614,6 +619,20 @@ fun MangaDetailRoute(mangaId: String, origin: String?, source: String = "", onBa
         ) {
             Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.mine_back), tint = Color.White)
         }
+        if (state.manga != null) {
+            IconButton(
+                onClick = { commentsOpen = true },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(8.dp)
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(ImageScrim.copy(alpha = 0.58f)),
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.Chat, stringResource(R.string.comments_title), tint = Color.White)
+            }
+        }
     }
     if (collectionOpen) {
         MangaCollectionDialog(
@@ -641,6 +660,9 @@ fun MangaDetailRoute(mangaId: String, origin: String?, source: String = "", onBa
             onCreate = vm::createListAndAdd,
             onDismiss = { addToListOpen = false },
         )
+    }
+    if (commentsOpen && state.manga != null) {
+        CommentsSheet(CommentKind.MANGA_SERIES, seriesCommentKey(state.manga!!.title)) { commentsOpen = false }
     }
     }
 }

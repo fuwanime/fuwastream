@@ -1,6 +1,11 @@
 package com.fuwanime.data.account
 
 import android.os.Build
+import com.fuwanime.data.comments.CommentAck
+import com.fuwanime.data.comments.CommentDto
+import com.fuwanime.data.comments.CommentsPage
+import com.fuwanime.data.comments.PostCommentRequest
+import com.fuwanime.data.comments.ReportCommentRequest
 import com.squareup.moshi.Moshi
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +46,11 @@ class AccountApiClient(
     private val recoveryRespAdapter = moshi.adapter(RecoveryCodeResponse::class.java)
     private val resetReqAdapter = moshi.adapter(ResetPasswordRequest::class.java)
     private val resetRespAdapter = moshi.adapter(ResetPasswordResponse::class.java)
+    private val commentsPageAdapter = moshi.adapter(CommentsPage::class.java)
+    private val postCommentAdapter = moshi.adapter(PostCommentRequest::class.java)
+    private val commentDtoAdapter = moshi.adapter(CommentDto::class.java)
+    private val commentAckAdapter = moshi.adapter(CommentAck::class.java)
+    private val reportCommentAdapter = moshi.adapter(ReportCommentRequest::class.java)
     private val errAdapter = moshi.adapter(ApiErrorResponse::class.java)
 
     private val rawClient: OkHttpClient = baseHttpClient.newBuilder().build()
@@ -248,6 +258,69 @@ class AccountApiClient(
             .build()
         execute(authedClient, req, pullRespAdapter)
     }
+
+    /** Thread comments on a public list; when signed in the token lets the server mark own comments with `mine`. */
+    suspend fun listComments(
+        kind: String,
+        key: String,
+        cursor: String? = null,
+        limit: Int = 30,
+    ): AccountResult<CommentsPage> = withContext(Dispatchers.IO) {
+        val auth = authStore.current()
+        val query = buildString {
+            append("kind=").append(queryParam(kind))
+            append("&key=").append(queryParam(key))
+            append("&limit=").append(limit)
+            if (!cursor.isNullOrBlank()) append("&cursor=").append(queryParam(cursor))
+        }
+        val req = Request.Builder()
+            .url("${baseUrl(auth?.serverUrl)}/api/v1/comments?$query")
+            .apply { if (auth != null) header("Authorization", "Bearer ${auth.accessToken}") }
+            .get()
+            .build()
+        execute(if (auth != null) authedClient else rawClient, req, commentsPageAdapter)
+    }
+
+    suspend fun postComment(kind: String, key: String, body: String, parentId: String? = null): AccountResult<CommentDto> =
+        withContext(Dispatchers.IO) {
+            val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+            val payload = postCommentAdapter.toJson(PostCommentRequest(kind, key, body.trim(), parentId)).toRequestBody(jsonMediaType)
+            val req = Request.Builder()
+                .url("${baseUrl(auth.serverUrl)}/api/v1/comments")
+                .header("Authorization", "Bearer ${auth.accessToken}")
+                .post(payload)
+                .build()
+            execute(authedClient, req, commentDtoAdapter)
+        }
+
+    suspend fun deleteComment(id: String): AccountResult<Unit> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/comments/${queryParam(id)}")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .delete()
+            .build()
+        when (val res = execute(authedClient, req, commentAckAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(Unit)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun reportComment(id: String): AccountResult<Unit> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val payload = reportCommentAdapter.toJson(ReportCommentRequest(null)).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${baseUrl(auth.serverUrl)}/api/v1/comments/${queryParam(id)}/report")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .post(payload)
+            .build()
+        when (val res = execute(authedClient, req, commentAckAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(Unit)
+            is AccountResult.Error -> res
+        }
+    }
+
+    private fun queryParam(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
 
     private fun <T> execute(
         client: OkHttpClient,

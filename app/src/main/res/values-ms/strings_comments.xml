@@ -1,0 +1,24 @@
+<resources>
+    <string name="comments_title">Komen</string>
+    <string name="comments_empty">Belum ada komen. Jadilah yang pertama!</string>
+    <string name="comments_error">Gagal memuat komen.</string>
+    <string name="comments_login_required">Log masuk ke akaun FuwaStream dahulu untuk ikut berkomen (Profil → Akaun).</string>
+    <string name="comments_hint">Tulis komen…</string>
+    <string name="comments_send_cd">Hantar komen</string>
+    <string name="comments_reply">Balas</string>
+    <string name="comments_replying">Membalas %1$s</string>
+    <string name="comments_cancel_reply">Batal balas</string>
+    <string name="comments_delete">Padam</string>
+    <string name="comments_report">Laporkan</string>
+    <string name="comments_deleted_placeholder">[Komen dipadam]</string>
+    <string name="comments_load_more">Muat lebih banyak</string>
+    <string name="comments_loading_more">Memuatkan…</string>
+    <string name="comments_posted">Komen dihantar</string>
+    <string name="comments_post_failed">Gagal menghantar komen. Cuba lagi.</string>
+    <string name="comments_rate_limited">Terlalu pantas. Tunggu sebentar sebelum berkomen lagi.</string>
+    <string name="comments_deleted">Komen dipadam</string>
+    <string name="comments_delete_failed">Gagal memadam komen.</string>
+    <string name="comments_reported">Laporan dihantar. Terima kasih.</string>
+    <string name="comments_report_failed">Gagal menghantar laporan.</string>
+    <string name="comments_close">Tutup komen</string>
+</resources>

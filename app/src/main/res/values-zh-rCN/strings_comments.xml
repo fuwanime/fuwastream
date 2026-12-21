@@ -1,0 +1,24 @@
+<resources>
+    <string name="comments_title">评论</string>
+    <string name="comments_empty">还没有评论，来抢沙发吧！</string>
+    <string name="comments_error">无法加载评论。</string>
+    <string name="comments_login_required">请先登录 FuwaStream 账号后再参与评论（个人资料 → 账号）。</string>
+    <string name="comments_hint">写评论…</string>
+    <string name="comments_send_cd">发送评论</string>
+    <string name="comments_reply">回复</string>
+    <string name="comments_replying">回复 %1$s</string>
+    <string name="comments_cancel_reply">取消回复</string>
+    <string name="comments_delete">删除</string>
+    <string name="comments_report">举报</string>
+    <string name="comments_deleted_placeholder">[评论已删除]</string>
+    <string name="comments_load_more">加载更多</string>
+    <string name="comments_loading_more">加载中…</string>
+    <string name="comments_posted">评论已发送</string>
+    <string name="comments_post_failed">评论发送失败，请重试。</string>
+    <string name="comments_rate_limited">太快了，请稍等片刻再评论。</string>
+    <string name="comments_deleted">评论已删除</string>
+    <string name="comments_delete_failed">删除评论失败。</string>
+    <string name="comments_reported">举报已提交，感谢。</string>
+    <string name="comments_report_failed">举报提交失败。</string>
+    <string name="comments_close">关闭评论</string>
+</resources>
