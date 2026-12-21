@@ -46,4 +46,12 @@
     <string name="profile_border_clear_custom">Hapus border kustom</string>
     <string name="profile_mode_guest">Mode tamu · level tersimpan di HP ini</string>
     <string name="profile_mode_account">Tersimpan di akun %1$s</string>
+    <string name="profile_border_supporter">Supporter</string>
+    <string name="profile_supporter_claim">Klaim border Supporter</string>
+    <string name="profile_supporter_dialog_title">Klaim border Supporter</string>
+    <string name="profile_supporter_dialog_desc">Masukkan nama yang kamu pakai saat mendukung di Trakteer, sama seperti yang tampil di papan Top Donatur.</string>
+    <string name="profile_supporter_name_hint">Nama pendukung di Trakteer</string>
+    <string name="profile_supporter_claimed">Border Supporter aktif! Terima kasih sudah mendukung FuwaStream.</string>
+    <string name="profile_supporter_not_found">Nama itu belum ada di daftar pendukung Trakteer.</string>
+    <string name="profile_supporter_error">Gagal memeriksa daftar pendukung. Coba lagi.</string>
 </resources>

@@ -111,6 +111,14 @@ class ProfileRepository(
     }
 
     /**
+     * Unlocks the Trakteer supporter border for the current owner once the server confirms the name is on the public
+     * support history. Idempotent: a repeated claim only touches the existing row.
+     */
+    suspend fun unlockSupporterBorder() {
+        dao.grantBorder(BorderEntity(ProfileRules.BORDER_SUPPORTER, owner()))
+    }
+
+    /**
      * The only path that turns playing time into XP and quest progress: one XP per
      * [ProfileRules.WATCH_XP_INTERVAL_MS], and the watch-time quest in whole seconds.
      */

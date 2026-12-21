@@ -512,6 +512,7 @@ private fun FuwaNavHostBody(
                                     nobarAvailable = nobarHost != null,
                                     onJoinNobar = { code -> navScope.launch { joinNobarRoom(code) } },
                                     loadPublicRooms = { container.nobarSession.publicRooms() },
+                                    onOpenLeaderboard = { nav.navigate(Routes.LEADERBOARD) },
                                 )
                                 }
                             } }

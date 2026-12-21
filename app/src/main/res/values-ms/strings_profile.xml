@@ -46,4 +46,12 @@
     <string name="profile_border_clear_custom">Buang bingkai tersuai</string>
     <string name="profile_mode_guest">Mod tetamu · level disimpan di telefon ini</string>
     <string name="profile_mode_account">Disimpan dalam akaun %1$s</string>
+    <string name="profile_border_supporter">Penyokong</string>
+    <string name="profile_supporter_claim">Tuntut bingkai Penyokong</string>
+    <string name="profile_supporter_dialog_title">Tuntut bingkai Penyokong</string>
+    <string name="profile_supporter_dialog_desc">Masukkan nama yang anda guna semasa menyokong di Trakteer, seperti yang dipaparkan di papan Penyokong Teratas.</string>
+    <string name="profile_supporter_name_hint">Nama penyokong di Trakteer</string>
+    <string name="profile_supporter_claimed">Bingkai Penyokong aktif! Terima kasih kerana menyokong FuwaStream.</string>
+    <string name="profile_supporter_not_found">Nama itu belum ada dalam senarai penyokong Trakteer.</string>
+    <string name="profile_supporter_error">Gagal menyemak senarai penyokong. Cuba lagi.</string>
 </resources>

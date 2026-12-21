@@ -22,6 +22,8 @@ object ProfileRules {
     const val BORDER_SAKURA = "sakura"
     const val BORDER_OCEAN = "ocean"
     const val BORDER_GOLD = "gold"
+    /** Unlocked by claiming a Trakteer supporter name (see ProfileRepository.unlockSupporterBorder). */
+    const val BORDER_SUPPORTER = "supporter"
 
     /** One XP per this much real playing time. */
     const val WATCH_XP_INTERVAL_MS = 5_000L
@@ -50,6 +52,7 @@ object ProfileRules {
         BorderDef(BORDER_SAKURA, 0xFFF48FB1),
         BorderDef(BORDER_OCEAN, 0xFF4FC3F7, 0xFF1E88E5, Rarity.RARE),
         BorderDef(BORDER_GOLD, 0xFFFFC107, 0xFFFF6F00, Rarity.EPIC),
+        BorderDef(BORDER_SUPPORTER, 0xFFFF6B6B, 0xFFFFD93D, Rarity.EPIC),
     )
 
     val quests = listOf(

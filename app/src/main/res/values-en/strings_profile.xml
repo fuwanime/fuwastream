@@ -46,4 +46,12 @@
     <string name="profile_border_clear_custom">Remove custom border</string>
     <string name="profile_mode_guest">Guest mode · level saved on this phone</string>
     <string name="profile_mode_account">Saved to account %1$s</string>
+    <string name="profile_border_supporter">Supporter</string>
+    <string name="profile_supporter_claim">Claim Supporter border</string>
+    <string name="profile_supporter_dialog_title">Claim Supporter border</string>
+    <string name="profile_supporter_dialog_desc">Enter the name you used when supporting on Trakteer, the same one shown on the Top Supporters board.</string>
+    <string name="profile_supporter_name_hint">Trakteer supporter name</string>
+    <string name="profile_supporter_claimed">Supporter border equipped! Thanks for supporting FuwaStream.</string>
+    <string name="profile_supporter_not_found">That name is not on the Trakteer supporter list yet.</string>
+    <string name="profile_supporter_error">Couldn\'t check the supporter list. Try again.</string>
 </resources>

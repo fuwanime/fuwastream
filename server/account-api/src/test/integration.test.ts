@@ -359,6 +359,34 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     await pool.query("DELETE FROM trakteer_supports WHERE id = ANY($1::text[])", [[`it_${suffix}_1`, `it_${suffix}_2`]]);
   });
 
+  await t.test("supporter check matches names case-insensitively", async () => {
+    const donor = `CaseDonor_${suffix}`;
+    await pool.query(
+      `INSERT INTO trakteer_supports (id, supporter_name, is_anonym, quantity, unit_name, unit_price, message, created_at)
+       VALUES ($1, $2, FALSE, 2, 'Cendol', 5000, NULL, now()) ON CONFLICT (id) DO NOTHING`,
+      [`sc_${suffix}`, donor]
+    );
+    const yes = await app.inject({
+      method: "GET",
+      url: `/api/v1/donate/supporter?name=${encodeURIComponent(donor.toLowerCase())}`,
+    });
+    assert.equal(yes.statusCode, 200);
+    assert.equal(yes.json().eligible, true);
+    assert.equal(yes.json().amount, 10000);
+
+    const no = await app.inject({
+      method: "GET",
+      url: `/api/v1/donate/supporter?name=${encodeURIComponent(`Nobody_${suffix}`)}`,
+    });
+    assert.equal(no.statusCode, 200);
+    assert.equal(no.json().eligible, false);
+
+    const bad = await app.inject({ method: "GET", url: "/api/v1/donate/supporter" });
+    assert.equal(bad.statusCode, 400);
+
+    await pool.query("DELETE FROM trakteer_supports WHERE id = $1", [`sc_${suffix}`]);
+  });
+
   await t.test("trakteer webhook stores a tip once and requires the dashboard token", async () => {
     const prev = process.env.TRAKTEER_WEBHOOK_TOKEN;
     try {

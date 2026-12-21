@@ -46,4 +46,12 @@
     <string name="profile_border_clear_custom">移除自定义边框</string>
     <string name="profile_mode_guest">访客模式 · 等级仅保存在此手机</string>
     <string name="profile_mode_account">已保存到账号 %1$s</string>
+    <string name="profile_border_supporter">支持者</string>
+    <string name="profile_supporter_claim">领取支持者边框</string>
+    <string name="profile_supporter_dialog_title">领取支持者边框</string>
+    <string name="profile_supporter_dialog_desc">输入你在 Trakteer 支持时使用的名字，与捐赠榜显示的一致。</string>
+    <string name="profile_supporter_name_hint">Trakteer 支持者名字</string>
+    <string name="profile_supporter_claimed">支持者边框已启用！感谢你支持 FuwaStream。</string>
+    <string name="profile_supporter_not_found">名单中还没有这个名字。</string>
+    <string name="profile_supporter_error">无法检查支持者名单，请重试。</string>
 </resources>

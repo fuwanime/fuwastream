@@ -38,3 +38,11 @@ data class LeaderboardDonor(
     val supports: Int,
     val lastAt: Long? = null,
 )
+
+/** Reply of GET /api/v1/donate/supporter: whether [name] (case-insensitive) has ever tipped the creator. */
+@JsonClass(generateAdapter = true)
+data class SupporterCheck(
+    val name: String,
+    val eligible: Boolean,
+    val amount: Long = 0,
+)

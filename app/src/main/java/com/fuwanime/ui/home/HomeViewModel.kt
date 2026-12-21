@@ -1,7 +1,9 @@
 package com.fuwanime.ui.home
 
 import com.fuwanime.util.UiText
+import com.fuwanime.data.account.AccountResult
 import com.fuwanime.data.backup.BackupRepository
+import com.fuwanime.data.donate.LeaderboardApi
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fuwanime.data.Anime
@@ -107,7 +109,28 @@ class HomeViewModel(
     private val mangaRepository: MangaRepository,
     private val installer: AppInstaller? = null,
     private val upcomingRepository: UpcomingRepository? = null,
+    private val leaderboard: LeaderboardApi? = null,
 ) : ViewModel() {
+
+    /** Live Trakteer goal for the Beranda bar; null before the first fetch or when the creator has no active goal. */
+    data class HomeGoal(val title: String, val collected: Long, val target: Long)
+
+    private val _goal = MutableStateFlow<HomeGoal?>(null)
+    val goal: StateFlow<HomeGoal?> = _goal.asStateFlow()
+    private var goalFetchedAt = 0L
+
+    /** Reloads the goal at most every [GOAL_TTL_MS]; failures keep the last value and allow an immediate retry. */
+    fun refreshGoal() {
+        val api = leaderboard ?: return
+        if (System.currentTimeMillis() - goalFetchedAt < GOAL_TTL_MS && _goal.value != null) return
+        goalFetchedAt = System.currentTimeMillis()
+        viewModelScope.launch {
+            when (val result = api.fetch("all")) {
+                is AccountResult.Ok -> _goal.value = result.data.goal?.let { HomeGoal(it.title, it.collected, it.target) }
+                is AccountResult.Error -> goalFetchedAt = 0L
+            }
+        }
+    }
 
     /** A fresh install (nothing watched or saved) gets one offer to restore a backup file. */
     val showRestorePrompt: StateFlow<Boolean> =
@@ -251,10 +274,12 @@ class HomeViewModel(
         // Capture the previous visit before overwriting it; this drives the update summary.
         lastHomeOpen.value = settingsStore.lastHomeOpen()
         settingsStore.markHomeOpened()
+        refreshGoal()
     }
 
     init {
         loadMangaReleases()
+        refreshGoal()
         viewModelScope.launch {
             // Last saved feed first, so Beranda draws at once; the network load below replaces it.
             val cached = loader.fetch(cacheOnly = true)
@@ -279,6 +304,8 @@ class HomeViewModel(
     fun refresh() {
         load(refreshing = true)
         loadMangaReleases()
+        goalFetchedAt = 0L
+        refreshGoal()
     }
 
     private fun loadMangaReleases() = viewModelScope.launch {
@@ -310,6 +337,7 @@ class HomeViewModel(
 
     private companion object {
         const val AUTO_RETRIES = 3
+        const val GOAL_TTL_MS = 2 * 60 * 1000L
     }
 }
 

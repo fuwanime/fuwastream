@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
@@ -39,6 +40,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -70,6 +72,9 @@ import com.fuwanime.data.ProfileRepository
 import com.fuwanime.data.ProfileRules
 import com.fuwanime.data.ProfileUi
 import com.fuwanime.data.QuestUi
+import com.fuwanime.data.account.AccountResult
+import com.fuwanime.data.donate.LeaderboardApi
+import com.fuwanime.data.donate.SupporterCheck
 import com.fuwanime.util.fuwaViewModel
 import com.fuwanime.ui.motion.LocalReduceMotion
 import kotlinx.coroutines.flow.Flow
@@ -78,7 +83,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class ProfileViewModel(private val repo: ProfileRepository) : ViewModel() {
+class ProfileViewModel(private val repo: ProfileRepository, private val leaderboard: LeaderboardApi) : ViewModel() {
     val ui: StateFlow<ProfileUi?> = repo.observe().stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val levelUps: Flow<Int> = repo.levelUps
 
@@ -87,6 +92,16 @@ class ProfileViewModel(private val repo: ProfileRepository) : ViewModel() {
     fun claim(questId: String, onResult: (Claimed?) -> Unit) = viewModelScope.launch { onResult(repo.claim(questId)) }
 
     fun equip(borderId: String?, onResult: (Boolean) -> Unit) = viewModelScope.launch { onResult(repo.setEquippedBorder(borderId)) }
+
+    /** Asks the server whether [name] has tipped on Trakteer; a match unlocks and equips the Supporter border. */
+    fun claimSupporter(name: String, onResult: (AccountResult<SupporterCheck>) -> Unit) = viewModelScope.launch {
+        val result = leaderboard.checkSupporter(name)
+        if (result is AccountResult.Ok && result.data.eligible) {
+            repo.unlockSupporterBorder()
+            repo.setEquippedBorder(ProfileRules.BORDER_SUPPORTER)
+        }
+        onResult(result)
+    }
 }
 
 @StringRes
@@ -114,13 +129,14 @@ private fun questRes(id: String): Int = when (id) {
 internal fun borderRes(id: String): Int = when (id) {
     ProfileRules.BORDER_SAKURA -> R.string.profile_border_sakura
     ProfileRules.BORDER_OCEAN -> R.string.profile_border_ocean
+    ProfileRules.BORDER_SUPPORTER -> R.string.profile_border_supporter
     else -> R.string.profile_border_gold
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileRoute(onBack: () -> Unit) {
-    val vm: ProfileViewModel = fuwaViewModel { c, _ -> ProfileViewModel(c.profileRepository) }
+    val vm: ProfileViewModel = fuwaViewModel { c, _ -> ProfileViewModel(c.profileRepository, c.leaderboardApi) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -166,6 +182,9 @@ fun ProfileRoute(onBack: () -> Unit) {
     ) { padding ->
         val p = ui ?: return@Scaffold
         var editing by remember { mutableStateOf(false) }
+        var showSupporterDialog by remember { mutableStateOf(false) }
+        var supporterName by remember { mutableStateOf("") }
+        var supporterBusy by remember { mutableStateOf(false) }
         val displayName = p.name.ifBlank { stringResource(R.string.profile_default_name) }
         LazyColumn(
             Modifier.readableWidth(),
@@ -198,6 +217,20 @@ fun ProfileRoute(onBack: () -> Unit) {
                 }
             }
             item { Text(stringResource(R.string.profile_borders_header), style = MaterialTheme.typography.titleMedium) }
+            if (ProfileRules.BORDER_SUPPORTER !in p.unlockedBorders) {
+                item(key = "supporterClaim") {
+                    OutlinedButton(
+                        onClick = {
+                            supporterName = p.name.ifBlank { accountAuth?.user?.username.orEmpty() }
+                            showSupporterDialog = true
+                        },
+                    ) {
+                        Icon(Icons.Rounded.Favorite, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.profile_supporter_claim))
+                    }
+                }
+            }
             item {
                 val isCustomEquipped = p.equippedBorder == ProfileRepository.CUSTOM_BORDER_ID && !p.customBorderPath.isNullOrBlank()
                 @OptIn(ExperimentalLayoutApi::class)
@@ -265,6 +298,27 @@ fun ProfileRoute(onBack: () -> Unit) {
             }
         }
         if (editing) NameDialog(p.name, onDismiss = { editing = false }) { vm.rename(it); editing = false }
+        if (showSupporterDialog) {
+            SupporterDialog(
+                initial = supporterName,
+                busy = supporterBusy,
+                onDismiss = { if (!supporterBusy) showSupporterDialog = false },
+                onClaim = { input ->
+                    supporterBusy = true
+                    vm.claimSupporter(input) { result ->
+                        supporterBusy = false
+                        when {
+                            result is AccountResult.Ok && result.data.eligible -> {
+                                showSupporterDialog = false
+                                say(res.getString(R.string.profile_supporter_claimed))
+                            }
+                            result is AccountResult.Ok -> say(res.getString(R.string.profile_supporter_not_found))
+                            else -> say(res.getString(R.string.profile_supporter_error))
+                        }
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -369,5 +423,32 @@ private fun NameDialog(current: String, onDismiss: () -> Unit, onSave: (String) 
         },
         confirmButton = { TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.profile_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.mine_cancel)) } },
+    )
+}
+
+/** Asks for the name shown on Trakteer so [ProfileViewModel.claimSupporter] can verify it with the server. */
+@Composable
+private fun SupporterDialog(initial: String, busy: Boolean, onDismiss: () -> Unit, onClaim: (String) -> Unit) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.profile_supporter_dialog_title)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.profile_supporter_dialog_desc), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.size(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(80) },
+                    label = { Text(stringResource(R.string.profile_supporter_name_hint)) },
+                    singleLine = true,
+                    enabled = !busy,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onClaim(text) }, enabled = !busy && text.isNotBlank()) { Text(stringResource(R.string.profile_claim)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.mine_cancel)) } },
     )
 }

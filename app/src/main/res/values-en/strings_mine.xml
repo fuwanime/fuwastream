@@ -334,6 +334,7 @@
     <string name="leaderboard_retry">Try again</string>
     <string name="leaderboard_refresh">Refresh</string>
     <string name="leaderboard_support_cta">Support via Trakteer</string>
+    <string name="home_goal_open">See top supporters</string>
     <string name="nobar_title">Watch party</string>
     <string name="nobar_home_subtitle">Join a room by code straight from Home</string>
     <string name="nobar_create">Create room</string>

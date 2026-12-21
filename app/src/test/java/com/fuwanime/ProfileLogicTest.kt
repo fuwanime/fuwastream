@@ -175,6 +175,22 @@ class ProfileLogicTest {
         })
     }
 
+    @Test fun supporterBorderUnlocksForTheCurrentOwnerOnly() = runBlocking {
+        val owner = MutableStateFlow(PROFILE_OWNER_GUEST)
+        val scoped = ProfileRepository(db, owner = { owner.value }, ownerFlow = owner)
+        assertFalse(scoped.setEquippedBorder(ProfileRules.BORDER_SUPPORTER))
+
+        owner.value = profileOwnerFor("u1")
+        scoped.unlockSupporterBorder()
+        assertTrue(ProfileRules.BORDER_SUPPORTER in scoped.observe().first().unlockedBorders)
+        assertTrue(scoped.setEquippedBorder(ProfileRules.BORDER_SUPPORTER))
+        assertEquals(ProfileRules.BORDER_SUPPORTER, scoped.observe().first().equippedBorder)
+
+        owner.value = PROFILE_OWNER_GUEST
+        assertTrue(scoped.observe().first().unlockedBorders.isEmpty())
+        assertFalse(scoped.setEquippedBorder(ProfileRules.BORDER_SUPPORTER))
+    }
+
     @Test fun claimsAndBordersAreSeparatePerAccount() = runBlocking {
         val owner = MutableStateFlow(profileOwnerFor("u1"))
         val scoped = ProfileRepository(db, owner = { owner.value }, ownerFlow = owner)

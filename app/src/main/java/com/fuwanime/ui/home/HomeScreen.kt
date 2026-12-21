@@ -1,5 +1,7 @@
 package com.fuwanime.ui.home
 import com.fuwanime.ui.components.FuwaLinearProgress
+import com.fuwanime.ui.donate.formatRupiah
+import com.fuwanime.ui.donate.goalProgress
 
 import androidx.activity.compose.ReportDrawnWhen
 import com.fuwanime.R
@@ -54,6 +56,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
@@ -108,6 +111,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -158,15 +162,17 @@ fun HomeRoute(
     nobarAvailable: Boolean = false,
     onJoinNobar: (String) -> Unit = {},
     loadPublicRooms: suspend () -> List<com.fuwanime.data.nobar.PublicRoom> = { emptyList() },
+    onOpenLeaderboard: () -> Unit = {},
 ) {
     val vm: HomeViewModel = fuwaViewModel { c, _ ->
         HomeViewModel(
             c.animeRepository, c.libraryRepository, c.updateRepository, c.settingsStore,
             c.networkStatus, c.backupRepository, c.mangaLibrary, c.mangaRepository, c.appInstaller,
-            c.upcomingRepository,
+            c.upcomingRepository, c.leaderboardApi,
         )
     }
     val state by vm.state.collectAsStateWithLifecycle()
+    val goal by vm.goal.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
     val install by vm.install.collectAsStateWithLifecycle()
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { vm.onPermissionResult() }
@@ -204,6 +210,8 @@ fun HomeRoute(
             nobarAvailable = nobarAvailable,
             onJoinNobar = onJoinNobar,
             loadPublicRooms = loadPublicRooms,
+            goal = goal,
+            onOpenLeaderboard = onOpenLeaderboard,
         )
         FuwaSnackbarHost(
             snackbar,
@@ -235,6 +243,8 @@ private fun HomeScreen(
     nobarAvailable: Boolean = false,
     onJoinNobar: (String) -> Unit = {},
     loadPublicRooms: suspend () -> List<com.fuwanime.data.nobar.PublicRoom> = { emptyList() },
+    goal: HomeViewModel.HomeGoal? = null,
+    onOpenLeaderboard: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val feed = state.feed
@@ -269,6 +279,10 @@ private fun HomeScreen(
                 }
                 showRestore -> item(key = "restoreBanner") { RestoreBanner(onRestore, onDismissRestore) }
                 state.updates.total > 0 -> item(key = "updatesSummary") { UpdatesSummary(state.updates) }
+            }
+
+            if (goal != null) {
+                item(key = "home-goal") { HomeGoalCard(goal, onOpenLeaderboard) }
             }
 
             if (feed.error != null && feed.popular.isEmpty()) {
@@ -426,6 +440,78 @@ private fun HomeScreen(
             },
             loadPublicRooms = loadPublicRooms,
         )
+    }
+}
+
+/** Live Trakteer goal bar: title, progress and the rupiah pair; tapping opens the Top Donatur leaderboard. */
+@Composable
+private fun HomeGoalCard(goal: HomeViewModel.HomeGoal, onClick: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = RoundedCornerShape(16.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Favorite,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = goal.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                FuwaLinearProgress(
+                    progress = { goalProgress(goal.collected, goal.target) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(
+                            R.string.leaderboard_goal_progress,
+                            formatRupiah(goal.collected, locale),
+                            formatRupiah(goal.target, locale),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(R.string.home_goal_open),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
     }
 }
 

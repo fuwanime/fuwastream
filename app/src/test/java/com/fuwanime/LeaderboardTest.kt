@@ -81,6 +81,21 @@ class LeaderboardTest {
         assertEquals(503, (res as AccountResult.Error).code)
     }
 
+    @Test fun supporterCheckEncodesTheNameAndReadsEligibility() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"name":"Singint","eligible":true,"amount":50000}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"name":"Nobody","eligible":false}"""))
+        val api = LeaderboardApi(http, serverUrl = { server.url("/").toString() })
+
+        val yes = api.checkSupporter("  Singint ") as AccountResult.Ok
+        assertTrue(yes.data.eligible)
+        assertEquals(50000L, yes.data.amount)
+        assertEquals("/api/v1/donate/supporter?name=Singint", server.takeRequest().path)
+
+        val no = api.checkSupporter("Nobody") as AccountResult.Ok
+        assertTrue(!no.data.eligible)
+        assertEquals(0L, no.data.amount)
+    }
+
     @Test fun initialsRupiahAndGoalProgress() {
         assertEquals("AA", donorInitials("Aku atming kau member"))
         assertEquals("S", donorInitials("  singint "))

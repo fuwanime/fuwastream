@@ -12,6 +12,8 @@ const leaderboardQuerySchema = z.object({
 
 const webhookBodySchema = z.object({ type: z.string().optional() }).passthrough();
 
+const supporterQuerySchema = z.object({ name: z.string().trim().min(1).max(80) });
+
 /** Constant-time comparison of the dashboard webhook token sent as `X-Webhook-Token`. */
 function webhookTokenMatches(provided: string | string[] | undefined, expected: string): boolean {
   const token = Array.isArray(provided) ? provided[0] : provided;
@@ -75,6 +77,30 @@ export async function donateRoutes(app: FastifyInstance) {
     } catch (err) {
       request.log.error({ err }, "Leaderboard request failed");
       return reply.code(500).send({ error: "leaderboard_failed" });
+    }
+  });
+
+  /**
+   * Whether a supporter name (as shown on Trakteer, case-insensitive) has tipped at least once: lets the app unlock
+   * the Supporter profile border for people who supported FuwaStream. Only aggregates public support-history rows.
+   */
+  app.get("/api/v1/donate/supporter", async (request, reply) => {
+    const parsed = supporterQuerySchema.safeParse(request.query ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: "invalid_query" });
+    try {
+      const res = await pool.query(
+        `SELECT COALESCE(SUM(quantity * unit_price), 0)::bigint AS amount, COUNT(*)::int AS supports
+         FROM trakteer_supports
+         WHERE lower(supporter_name) = lower($1)`,
+        [parsed.data.name]
+      );
+      const row = res.rows[0];
+      const eligible = Number(row?.supports ?? 0) > 0;
+      reply.header("Cache-Control", "public, max-age=60");
+      return { name: parsed.data.name, eligible, amount: eligible ? Number(row.amount) : 0 };
+    } catch (err) {
+      request.log.error({ err }, "Supporter check failed");
+      return reply.code(500).send({ error: "supporter_check_failed" });
     }
   });
 
