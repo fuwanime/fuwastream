@@ -182,8 +182,10 @@ internal object Routes {
     const val PICKS_DETAIL = "picks_detail/{slug}"
     const val PICKS_PUBLISH = "picks_publish"
     const val PICKS_EDIT = "picks_edit/{slug}"
+    const val PICKS_DEEP_LINK = "picks_link/{slug}"
     fun picksDetail(slug: String) = "picks_detail/${Uri.encode(slug)}"
     fun picksEdit(slug: String) = "picks_edit/${Uri.encode(slug)}"
+    fun picksDeepLink(slug: String) = "picks_link/${Uri.encode(slug)}"
     const val LEGAL = "legal/{type}"
     const val SOURCE_STATUS = "source_status"
     const val STORAGE = "storage"
@@ -409,6 +411,7 @@ private fun FuwaNavHostBody(
             is LaunchTarget.Episode -> nav.navigate(Routes.player(target.animeId, target.episodeId, target.number))
             is LaunchTarget.MangaChapter -> nav.navigate(Routes.mangaReader(target.mangaId, target.chapterId))
             is LaunchTarget.Nobar -> joinNobarRoom(target.code)
+            is LaunchTarget.Picks -> nav.navigate(Routes.picksDeepLink(target.slug))
         }
         onInitialTargetConsumed()
     }
@@ -807,6 +810,20 @@ private fun FuwaNavHostBody(
                                     onBack = { nav.popBackStack() },
                                     onDone = { nav.popBackStack() },
                                     onOpenPublished = { slug -> nav.navigate(Routes.picksDetail(slug)) },
+                                )
+                            }
+                        }
+                        composable(
+                            Routes.PICKS_DEEP_LINK,
+                            arguments = listOf(navArgument("slug") { type = NavType.StringType; defaultValue = "" }),
+                        ) { entry ->
+                            val slug = entry.arguments?.getString("slug").orEmpty()
+                            Scoped {
+                                PicksDetailRoute(
+                                    slug = slug,
+                                    onBack = { nav.popBackStack() },
+                                    onEdit = { target -> nav.navigate(Routes.picksEdit(target)) },
+                                    fallbackUrl = com.fuwanime.data.community.picksShareUrl(slug),
                                 )
                             }
                         }

@@ -3,9 +3,12 @@ package com.fuwanime
 import android.content.Intent
 import com.fuwanime.ui.navigation.LaunchTarget
 import com.fuwanime.ui.navigation.isFreshLaunch
+import com.fuwanime.ui.navigation.isPicksHostUrl
+import com.fuwanime.ui.navigation.parseLaunchTarget
+import com.fuwanime.ui.navigation.parsePicksLink
+import com.fuwanime.ui.navigation.pickBrowserPackage
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import com.fuwanime.ui.navigation.parseLaunchTarget
 import com.fuwanime.ui.navigation.resumeRoute
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -34,4 +37,39 @@ class LaunchTargetTest {
     @Test fun freshLaunch_appliesTarget() = assertTrue(isFreshLaunch(restored = false, flags = 0))
     @Test fun restoredState_skipsTarget() = assertFalse(isFreshLaunch(restored = true, flags = 0))
     @Test fun fromRecents_skipsTarget() = assertFalse(isFreshLaunch(restored = false, flags = Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY))
+
+    @Test fun picksLinkParsesSlug() {
+        assertEquals("best-fantasy-ab12", parsePicksLink("https://stream.fuwanime.cyou/picks/best-fantasy-ab12"))
+        assertEquals("best-fantasy-ab12", parsePicksLink("https://stream.fuwanime.cyou/picks/best-fantasy-ab12/"))
+        assertEquals("best-fantasy-ab12", parsePicksLink("https://stream.fuwanime.cyou/picks/best-fantasy-ab12?utm=x"))
+        assertEquals("best-fantasy-ab12", parsePicksLink("https://stream.fuwanime.cyou/picks/best-fantasy-ab12/#top"))
+        assertEquals("s-list-1234", parsePicksLink("  https://STREAM.fuwanime.cyou/picks/s-list-1234  "))
+    }
+
+    @Test fun browserFallbackNeverPicksTheAppItself() {
+        assertEquals(
+            "com.heytap.browser",
+            pickBrowserPackage("com.fuwanime.app.debug", listOf("com.fuwanime.app.debug", "com.heytap.browser")),
+        )
+        assertEquals(
+            "com.android.chrome",
+            pickBrowserPackage("com.fuwanime.app", listOf("com.android.chrome", "com.heytap.browser")),
+        )
+        assertNull(pickBrowserPackage("com.fuwanime.app.debug", listOf("com.fuwanime.app.debug")))
+    }
+
+    @Test fun picksLinkRejectsMalformedOrForeignUrls() {
+        assertNull(parsePicksLink(null))
+        assertNull(parsePicksLink(""))
+        assertNull(parsePicksLink("http://stream.fuwanime.cyou/picks/best-fantasy-ab12"))
+        assertNull(parsePicksLink("https://evil.example/picks/best-fantasy-ab12"))
+        assertNull(parsePicksLink("https://stream.fuwanime.cyou/picks/"))
+        assertNull(parsePicksLink("https://stream.fuwanime.cyou/picks/Best-Fantasy-ab12"))
+        assertNull(parsePicksLink("https://stream.fuwanime.cyou/picks/a/b"))
+        assertNull(parsePicksLink("https://stream.fuwanime.cyou/picks/-abc-1234"))
+        assertNull(parsePicksLink("https://stream.fuwanime.cyou/picks/" + "a".repeat(81)))
+        assertTrue(isPicksHostUrl("https://stream.fuwanime.cyou/picks/"))
+        assertFalse(isPicksHostUrl("https://stream.fuwanime.cyou/anime/x"))
+        assertFalse(isPicksHostUrl(null))
+    }
 }

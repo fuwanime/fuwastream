@@ -56,8 +56,11 @@ import com.fuwanime.ui.navigation.Shortcuts
 import com.fuwanime.ui.navigation.TAB_EXPLORE_SEARCH
 import com.fuwanime.ui.navigation.TAB_SCHEDULE
 import com.fuwanime.ui.navigation.isFreshLaunch
+import com.fuwanime.ui.navigation.isPicksHostUrl
 import com.fuwanime.ui.navigation.parseLaunchTarget
 import com.fuwanime.ui.navigation.parseNobarLink
+import com.fuwanime.ui.navigation.parsePicksLink
+import com.fuwanime.ui.navigation.openInBrowser
 import com.fuwanime.ui.player.LocalPipController
 import com.fuwanime.ui.player.PipController
 import com.fuwanime.ui.theme.FuwaTheme
@@ -76,11 +79,20 @@ class MainActivity : ComponentActivity() {
     /** Where a notification, shortcut or widget tap wants to land; consumed once by the nav host. */
     private val pendingTarget = mutableStateOf<LaunchTarget?>(null)
 
-    private fun Intent.launchTarget() = parseNobarLink(dataString)?.let { LaunchTarget.Nobar(it) } ?: parseLaunchTarget(
-        getStringExtra(EXTRA_OPEN_ANIME_ID), getStringExtra(EXTRA_OPEN_TAB), getStringExtra(EXTRA_RESUME_EPISODE_ID),
-        getStringExtra(EXTRA_OPEN_MANGA_ID),
-        getStringExtra(EXTRA_OPEN_EPISODE_ID), getStringExtra(EXTRA_OPEN_EPISODE_NUMBER), getStringExtra(EXTRA_OPEN_CHAPTER_ID),
-    )
+    private fun Intent.launchTarget(): LaunchTarget? {
+        parseNobarLink(dataString)?.let { return LaunchTarget.Nobar(it) }
+        if (isPicksHostUrl(dataString)) {
+            parsePicksLink(dataString)?.let { return LaunchTarget.Picks(it) }
+            // Malformed picks App Link: hand it back to the browser instead of showing a broken screen.
+            dataString?.let { openInBrowser(this@MainActivity, it) }
+            return null
+        }
+        return parseLaunchTarget(
+            getStringExtra(EXTRA_OPEN_ANIME_ID), getStringExtra(EXTRA_OPEN_TAB), getStringExtra(EXTRA_RESUME_EPISODE_ID),
+            getStringExtra(EXTRA_OPEN_MANGA_ID),
+            getStringExtra(EXTRA_OPEN_EPISODE_ID), getStringExtra(EXTRA_OPEN_EPISODE_NUMBER), getStringExtra(EXTRA_OPEN_CHAPTER_ID),
+        )
+    }
 
     override fun attachBaseContext(base: Context) = super.attachBaseContext(localizedContext(base))
 

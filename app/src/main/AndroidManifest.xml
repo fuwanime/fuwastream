@@ -14,6 +14,15 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- Needed on Android 11+ so the Picks deep-link fallback can resolve an external browser. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:name=".FuwaApp"
         android:allowBackup="true"
@@ -59,6 +68,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="fuwastream" android:host="nobar" />
+            </intent-filter>
+            <!-- Fuwa Picks share links: https://stream.fuwanime.cyou/picks/<slug> (App Links, verified via assetlinks.json). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="stream.fuwanime.cyou" android:pathPrefix="/picks/" />
             </intent-filter>
         </activity>
 

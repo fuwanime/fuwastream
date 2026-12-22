@@ -15,12 +15,37 @@ sealed interface LaunchTarget {
     data class Episode(val animeId: String, val episodeId: String, val number: String) : LaunchTarget
     data class MangaChapter(val mangaId: String, val chapterId: String) : LaunchTarget
     data class Nobar(val code: String) : LaunchTarget
+    data class Picks(val slug: String) : LaunchTarget
 }
+
+private const val PICKS_HOST_URL_PREFIX = "https://stream.fuwanime.cyou/picks/"
+private val PICKS_SLUG_REGEX = Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+/** Whether [uri] is an https FuwaStream Picks App Link (host + `/picks/` prefix). */
+fun isPicksHostUrl(uri: String?): Boolean =
+    uri?.trim()?.startsWith(PICKS_HOST_URL_PREFIX, ignoreCase = true) == true
 
 /** The room code of a `fuwastream://nobar/CODE` link, or null for any other or malformed link. */
 fun parseNobarLink(uri: String?): String? {
     val rest = uri?.removePrefix("fuwastream://nobar/")?.takeIf { it != uri } ?: return null
     return com.fuwanime.data.nobar.RoomCode.normalize(rest.trimEnd('/'))
+}
+
+/** The list slug of a `https://stream.fuwanime.cyou/picks/<slug>` link, or null when malformed. */
+fun parsePicksLink(uri: String?): String? {
+    val raw = uri?.trim() ?: return null
+    if (!raw.startsWith(PICKS_HOST_URL_PREFIX, ignoreCase = true)) return null
+    val rest = raw.substring(PICKS_HOST_URL_PREFIX.length)
+    val slug = rest.substringBefore('?').substringBefore('#').trimEnd('/')
+    return slug.takeIf { it.length in 1..80 && PICKS_SLUG_REGEX.matches(it) }
+}
+
+/** Picks an external browser package from ACTION_VIEW candidates, never our own App Link handler. */
+fun pickBrowserPackage(ownPackage: String, candidates: List<String>): String? {
+    val external = candidates.filter { it != ownPackage }.distinct()
+    return external.firstOrNull { it.contains("chrome", ignoreCase = true) }
+        ?: external.firstOrNull { it.contains("browser", ignoreCase = true) }
+        ?: external.firstOrNull()
 }
 
 const val TAB_EXPLORE_SEARCH = "explore_search"

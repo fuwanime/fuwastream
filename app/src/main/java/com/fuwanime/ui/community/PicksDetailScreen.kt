@@ -74,6 +74,7 @@ import com.fuwanime.ui.components.FuwaSnackbarHost
 import com.fuwanime.ui.components.MessageState
 import com.fuwanime.ui.components.NetImage
 import com.fuwanime.ui.components.readableWidth
+import com.fuwanime.ui.navigation.openInBrowser
 import com.fuwanime.util.fuwaViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -249,7 +250,7 @@ class PicksDetailViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PicksDetailRoute(slug: String, onBack: () -> Unit, onEdit: (String) -> Unit) {
+fun PicksDetailRoute(slug: String, onBack: () -> Unit, onEdit: (String) -> Unit, fallbackUrl: String? = null) {
     val vm: PicksDetailViewModel = fuwaViewModel { c, _ ->
         PicksDetailViewModel(c.accountApiClient, c.accountAuthStore, slug)
     }
@@ -268,6 +269,13 @@ fun PicksDetailRoute(slug: String, onBack: () -> Unit, onEdit: (String) -> Unit)
     LifecycleResumeEffect(Unit) {
         vm.refreshSilently()
         onPauseOrDispose { }
+    }
+    // Deep-linked lists that don't resolve (deleted/private/unknown slug) fall back to the web page.
+    LaunchedEffect(state.failed, fallbackUrl) {
+        if (state.failed && fallbackUrl != null) {
+            openInBrowser(context, fallbackUrl)
+            onBack()
+        }
     }
 
     Scaffold(
