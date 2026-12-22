@@ -17,6 +17,8 @@ interface PendingState {
   port?: number;
   deviceName: string;
   expiresAt: number;
+  /** Web flow only: admin login restricts the callback to ADMIN_EMAILS and redirects to /admin. */
+  adminOnly?: boolean;
 }
 
 interface PendingExchange {
@@ -160,12 +162,13 @@ export async function googleAuthRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(503).send({ error: "google_not_configured", message: "Google login is not configured" });
     }
 
-    const q = request.query as { platform?: string; port?: string; deviceName?: string };
+    const q = request.query as { platform?: string; port?: string; deviceName?: string; mode?: string };
     const platform =
       q.platform === "desktop" ? "desktop" : q.platform === "android" ? "android" : q.platform === "web" ? "web" : null;
     if (!platform) {
       return reply.code(400).send({ error: "invalid_platform", message: "platform must be android, desktop or web" });
     }
+    const adminOnly = platform === "web" && q.mode === "admin";
 
     let port: number | undefined;
     if (platform === "desktop") {
@@ -176,11 +179,12 @@ export async function googleAuthRoutes(app: FastifyInstance): Promise<void> {
       port = parsedPort;
     }
 
-    const fallbackDevice = platform === "desktop" ? "FuwaStream Desktop" : platform === "web" ? "FuwaStream Admin Web" : "Android";
+    const fallbackDevice =
+      platform === "desktop" ? "FuwaStream Desktop" : platform === "web" ? (adminOnly ? "FuwaStream Admin Web" : "FuwaStream Web") : "Android";
     const deviceName = (q.deviceName ?? fallbackDevice).trim().slice(0, 80);
     pruneExpired(pendingStates);
     const state = crypto.randomBytes(32).toString("hex");
-    pendingStates.set(state, { platform, port, deviceName, expiresAt: Date.now() + STATE_TTL_MS });
+    pendingStates.set(state, { platform, port, deviceName, adminOnly, expiresAt: Date.now() + STATE_TTL_MS });
 
     const params = new URLSearchParams({
       client_id: cfg.clientId,
@@ -254,23 +258,37 @@ export async function googleAuthRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(502).type("text/plain").send("Google profile missing subject id.");
     }
 
-    // Web admin login: Google only, allowed emails only (non-admin Google accounts never get a session/code).
+    // Web login: admin mode is Google-only + allowlisted email (/admin); normal mode signs into the web client (/akun).
     if (pending.platform === "web") {
       const webBase = (process.env.WEB_BASE_URL?.trim() || "https://stream.fuwanime.cyou").replace(/\/+$/, "");
       const email = profile.email?.trim().toLowerCase() ?? "";
-      if (!profile.email_verified || !isAdminEmail(email)) {
-        return reply.redirect(`${webBase}/admin?error=not_admin`);
+      if (pending.adminOnly) {
+        if (!profile.email_verified || !isAdminEmail(email)) {
+          return reply.redirect(`${webBase}/admin?error=not_admin`);
+        }
+        const adminUser = await createOrLinkGoogleUser(profile.sub, email, true, profile.name ?? "");
+        pruneExpired(exchangeCodes);
+        const adminCode = crypto.randomBytes(32).toString("hex");
+        exchangeCodes.set(adminCode, {
+          userId: adminUser.id,
+          deviceName: "FuwaStream Admin Web",
+          expiresAt: Date.now() + EXCHANGE_TTL_MS,
+          adminOnly: true,
+        });
+        return reply.redirect(`${webBase}/admin?code=${encodeURIComponent(adminCode)}`);
       }
-      const adminUser = await createOrLinkGoogleUser(profile.sub, email, true, profile.name ?? "");
+      if (!profile.email_verified || !email) {
+        return reply.redirect(`${webBase}/akun?error=google_email`);
+      }
+      const webUser = await createOrLinkGoogleUser(profile.sub, email, true, profile.name ?? "");
       pruneExpired(exchangeCodes);
-      const adminCode = crypto.randomBytes(32).toString("hex");
-      exchangeCodes.set(adminCode, {
-        userId: adminUser.id,
-        deviceName: "FuwaStream Admin Web",
+      const webCode = crypto.randomBytes(32).toString("hex");
+      exchangeCodes.set(webCode, {
+        userId: webUser.id,
+        deviceName: pending.deviceName,
         expiresAt: Date.now() + EXCHANGE_TTL_MS,
-        adminOnly: true,
       });
-      return reply.redirect(`${webBase}/admin?code=${encodeURIComponent(adminCode)}`);
+      return reply.redirect(`${webBase}/akun?code=${encodeURIComponent(webCode)}`);
     }
 
     const user = await createOrLinkGoogleUser(
