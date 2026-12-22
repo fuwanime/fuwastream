@@ -202,9 +202,14 @@ Lists saved by the caller, newest save first: cursor `<savedAtMs>|<listId>`. Lis
   `following` requires auth → 401; cursor `<created_at text>|<id>`). Explicit events only:
   `published_collection`, `liked_collection`, `followed_user`; list events require the list to be public+published,
   actor requires `is_public && show_activity`, follow events hide when the target profile is private.
-- Admin: `GET /api/v1/community/admin/overview` (auth + `ADMIN_USER_IDS`) → metrics (pendingReports, publicLists,
-  newLists7d, wecu, likes7d, saves7d, follows7d, visitsTotal, visits7d) + topLists. The web dashboard lives at
-  `/admin` (noindex) and talks to the API only through the same-origin allowlisted proxy `/api/admin/proxy`.
+- Admin: `GET /api/v1/community/admin/overview` (auth + admin allowlist) → metrics (pendingReports, publicLists,
+  newLists7d, wecu, likes7d, saves7d, follows7d, visitsTotal, visits7d) + topLists. Admin = Google-authenticated
+  account (`users.google_sub IS NOT NULL`) whose verified email is in `ADMIN_EMAILS` (default
+  `fuwanimereal@gmail.com`); password-only accounts are never admin. Web admin login is Google-only:
+  `/api/v1/auth/google/start?platform=web` → Google OAuth → callback rejects non-allowlisted emails with
+  `/admin?error=not_admin` (no session/code created) or redirects allowed admins to `/admin?code=...`, which the
+  dashboard exchanges via `/api/admin/proxy` → `/api/v1/auth/google/exchange` (admin-only code, 403 if no longer admin).
+  The dashboard lives at `/admin` (noindex) and talks to the API only through the same-origin allowlisted proxy.
 
 ## Open decisions (tracked in prd-revisions.md)
 
