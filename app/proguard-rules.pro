@@ -21,6 +21,10 @@
 
 # MangaDex DTOs (@JsonClass): keep so generated Moshi adapters resolve after R8.
 -keep class com.fuwanime.data.manga.** { *; }
+# Account, comments and community DTOs (@JsonClass): keep models + generated adapters after R8.
+-keep class com.fuwanime.data.account.** { *; }
+-keep class com.fuwanime.data.comments.** { *; }
+-keep class com.fuwanime.data.community.** { *; }
 
 # Rust core: JNA loads the library and reflects on the generated UniFFI bindings; RustCore is found by name (NativeCore).
 -keep class com.sun.jna.** { *; }
