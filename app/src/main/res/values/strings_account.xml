@@ -12,7 +12,7 @@
     <string name="account_action_login">Masuk &amp; Sinkronkan</string>
     <string name="account_action_google_login">Masuk dengan Google</string>
     <string name="account_action_register">Buat Akun</string>
-    <string name="account_action_sync_now">Sinkronkan Sekarang</string>
+    <string name="account_status_auto_sync">Sinkron otomatis aktif</string>
     <string name="account_action_logout">Keluar</string>
     <string name="account_status_syncing">Menyinkronkan data…</string>
     <string name="account_status_synced">Tersinkron</string>

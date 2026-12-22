@@ -22,9 +22,13 @@ import com.fuwanime.data.remote.RemoteSourcesStore
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import com.fuwanime.desktop.store.DesktopSyncStatus
 
 /** Everything the screens share, built once per run. */
 class AppGraph(dataDir: File) {
@@ -64,6 +68,22 @@ class AppGraph(dataDir: File) {
     val update = mutableStateOf<Update?>(null)
 
     init {
+        // Auto sync: debounce local edits, pull periodically while the app runs, and sync once at startup.
+        library.onChanged = {
+            if (accountStore.state != null && accountSync.status != DesktopSyncStatus.Syncing) {
+                debouncedSync?.cancel()
+                debouncedSync = scope.launch {
+                    delay(AUTO_SYNC_DEBOUNCE_MS)
+                    if (accountStore.state != null && accountSync.status != DesktopSyncStatus.Syncing) accountSync.syncNow()
+                }
+            }
+        }
+        scope.launch {
+            while (isActive) {
+                delay(AUTO_SYNC_INTERVAL_MS)
+                if (accountStore.state != null) accountSync.syncNow()
+            }
+        }
         scope.launch {
             val config = CoreConfigHolder.config
             update.value = updateFor(runCatching { GitHubApi.latest() }.getOrNull(), config.versionName, config.updaterEnabled && config.versionCode > 0, config.updateRepo)
@@ -72,6 +92,7 @@ class AppGraph(dataDir: File) {
             scope.launch { accountSync.syncNow() }
         }
     }
+    private var debouncedSync: Job? = null
     val repository: AnimeRepository = stack.repository
 
     fun playerDeps(savePosition: (Long, Long) -> Unit) = PlayerDeps(
@@ -82,4 +103,9 @@ class AppGraph(dataDir: File) {
         preferredQuality = { library.preferredQuality },
         savePosition = savePosition,
     )
+
+    private companion object {
+        const val AUTO_SYNC_DEBOUNCE_MS = 1_500L
+        const val AUTO_SYNC_INTERVAL_MS = 10 * 60_000L
+    }
 }

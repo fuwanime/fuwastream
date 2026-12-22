@@ -12,7 +12,7 @@
     <string name="account_action_login">登录并同步</string>
     <string name="account_action_google_login">使用 Google 登录</string>
     <string name="account_action_register">创建账号</string>
-    <string name="account_action_sync_now">立即同步</string>
+    <string name="account_status_auto_sync">自动同步已开启</string>
     <string name="account_action_logout">退出登录</string>
     <string name="account_status_syncing">正在同步数据…</string>
     <string name="account_status_synced">已同步</string>

@@ -39,10 +39,14 @@ class Library(private val store: StateStore, private val now: () -> Long = Syste
     var tree by mutableStateOf(store.load())
         private set
 
+    /** Local mutations (history, favorites, settings, import) notify the sync coordinator for auto sync. */
+    var onChanged: (() -> Unit)? = null
+
     /** The screens always get the new state; a failed write (full disk, locked file) is retried by the next change. */
     private fun commit(next: BackupTree) {
         tree = next
         runCatching { store.save(next) }
+        onChanged?.invoke()
     }
 
     // ---- history ----

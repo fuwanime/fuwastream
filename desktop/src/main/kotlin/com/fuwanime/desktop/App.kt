@@ -242,9 +242,6 @@ private fun Settings(graph: AppGraph, listState: androidx.compose.foundation.laz
                     if (res is CoreAccountOutcome.Error) accountError = res.message
                 }
             },
-            onAccountSync = {
-                graph.scope.launch { graph.accountSync.syncNow() }
-            },
             onAccountLogout = {
                 recoveryCode = null
                 accountError = null

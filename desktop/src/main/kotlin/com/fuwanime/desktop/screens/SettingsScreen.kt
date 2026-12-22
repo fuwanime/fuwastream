@@ -40,7 +40,9 @@ import com.fuwanime.desktop.res.account_action_google_login
 import com.fuwanime.desktop.res.account_action_login
 import com.fuwanime.desktop.res.account_action_logout
 import com.fuwanime.desktop.res.account_action_register
-import com.fuwanime.desktop.res.account_action_sync_now
+import com.fuwanime.desktop.res.account_status_auto_sync
+import com.fuwanime.desktop.res.account_status_synced
+import com.fuwanime.desktop.res.account_status_syncing
 import com.fuwanime.desktop.res.account_field_email_optional
 import com.fuwanime.desktop.res.account_field_identifier
 import com.fuwanime.desktop.res.account_field_password
@@ -123,7 +125,6 @@ class SettingsActions(
     val onAccountLogin: (String, String) -> Unit = { _, _ -> },
     val onAccountRegister: (String, String, String) -> Unit = { _, _, _ -> },
     val onAccountGoogleLogin: () -> Unit = {},
-    val onAccountSync: () -> Unit = {},
     val onAccountLogout: () -> Unit = {},
     val onDismissRecoveryCode: () -> Unit = {},
 )
@@ -169,6 +170,7 @@ fun SettingsContent(view: SettingsView, actions: SettingsActions = SettingsActio
                     if (acc.syncStatusText.isNotBlank()) {
                         Text(acc.syncStatusText, color = Fuwa.text2, fontSize = 13.sp, style = MaterialTheme.typography.bodySmall)
                     }
+                    Text(stringResource(Res.string.account_status_auto_sync), color = Fuwa.text2, fontSize = 13.sp, style = MaterialTheme.typography.bodySmall)
                     if (acc.recoveryCode != null) {
                         Column(
                             Modifier
@@ -183,10 +185,7 @@ fun SettingsContent(view: SettingsView, actions: SettingsActions = SettingsActio
                             QuietPill("OK", onPanel = true, onClick = actions.onDismissRecoveryCode)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PrimaryPill(stringResource(Res.string.account_action_sync_now), onClick = actions.onAccountSync)
-                        QuietPill(stringResource(Res.string.account_action_logout), onPanel = true, onClick = actions.onAccountLogout)
-                    }
+                    QuietPill(stringResource(Res.string.account_action_logout), onPanel = true, onClick = actions.onAccountLogout)
                 } else {
                     var registerMode by remember { mutableStateOf(false) }
                     var identifier by remember { mutableStateOf("") }

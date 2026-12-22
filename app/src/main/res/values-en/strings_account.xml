@@ -12,7 +12,7 @@
     <string name="account_action_login">Sign In &amp; Sync</string>
     <string name="account_action_google_login">Continue with Google</string>
     <string name="account_action_register">Create Account</string>
-    <string name="account_action_sync_now">Sync Now</string>
+    <string name="account_status_auto_sync">Auto sync is on</string>
     <string name="account_action_logout">Sign Out</string>
     <string name="account_status_syncing">Syncing data…</string>
     <string name="account_status_synced">Synced</string>

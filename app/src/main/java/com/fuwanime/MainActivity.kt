@@ -257,6 +257,7 @@ class MainActivity : ComponentActivity() {
         else if (appLock.onStarted(SystemClock.elapsedRealtime(), pip.isInPip.value) && !appLock.authenticating) promptTick.intValue++
         Shortcuts.publishFixed(this)
         AppUpdateWorker.runNow(this)
+        com.fuwanime.data.account.AccountSyncWorker.enqueueIfStale(this@MainActivity)
         // Gated by its own 6 h TTL, so a long-lived process still picks up a kill switch.
         (application as FuwaApp).container.let { c -> c.appScope.launch { c.remoteSources.refresh() } }
         (application as FuwaApp).container.refreshHomeSurfaces()

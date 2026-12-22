@@ -30,20 +30,35 @@ class AccountSyncWorker(
     companion object {
         private const val PERIODIC_NAME = "account-sync-periodic"
         private const val ONE_TIME_NAME = "account-sync-now"
+        private const val PERIODIC_INTERVAL_HOURS = 1L
+        private const val STALE_AFTER_MS = 5 * 60_000L
+        private const val AUTO_PREFS = "account_sync_auto"
 
         private val connectedConstraint = Constraints.Builder()
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
         fun schedulePeriodic(context: Context) {
-            val req = PeriodicWorkRequestBuilder<AccountSyncWorker>(6, TimeUnit.HOURS)
+            val req = PeriodicWorkRequestBuilder<AccountSyncWorker>(PERIODIC_INTERVAL_HOURS, TimeUnit.HOURS)
                 .setConstraints(connectedConstraint)
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 PERIODIC_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.UPDATE,
                 req,
             )
+        }
+
+        /** Auto sync on app foreground, throttled so returning to the app repeatedly does not spam the server. */
+        fun enqueueIfStale(context: Context, minIntervalMs: Long = STALE_AFTER_MS) {
+            val app = context.applicationContext as FuwaApp
+            if (app.container.accountAuthStore.current() == null) return
+            val prefs = app.getSharedPreferences(AUTO_PREFS, Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            val last = prefs.getLong("last_enqueued_at", 0L)
+            if (last > 0L && now >= last && now - last < minIntervalMs) return
+            prefs.edit().putLong("last_enqueued_at", now).apply()
+            enqueueNow(context)
         }
 
         fun enqueueNow(context: Context) {
