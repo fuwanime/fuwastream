@@ -6,13 +6,21 @@ import com.fuwanime.data.comments.CommentDto
 import com.fuwanime.data.comments.CommentsPage
 import com.fuwanime.data.comments.PostCommentRequest
 import com.fuwanime.data.comments.ReportCommentRequest
+import com.fuwanime.data.community.ActivityPage
 import com.fuwanime.data.community.CommunityAck
 import com.fuwanime.data.community.CommunityList
 import com.fuwanime.data.community.CommunityListResponse
 import com.fuwanime.data.community.CommunityPage
 import com.fuwanime.data.community.CreateListRequest
+import com.fuwanime.data.community.FollowPage
+import com.fuwanime.data.community.FollowResponse
 import com.fuwanime.data.community.LikeResponse
+import com.fuwanime.data.community.ListAnalytics
 import com.fuwanime.data.community.PICKS_SORT_TRENDING
+import com.fuwanime.data.community.ProfileSettingsRequest
+import com.fuwanime.data.community.ProfileSettingsResponse
+import com.fuwanime.data.community.PublicProfile
+import com.fuwanime.data.community.PublicProfileResponse
 import com.fuwanime.data.community.ReplaceItemsRequest
 import com.fuwanime.data.community.ReportListRequest
 import com.fuwanime.data.community.SaveResponse
@@ -78,6 +86,13 @@ class AccountApiClient(
     private val saveResponseAdapter = moshi.adapter(SaveResponse::class.java)
     private val communityAckAdapter = moshi.adapter(CommunityAck::class.java)
     private val reportListAdapter = moshi.adapter(ReportListRequest::class.java)
+    private val publicProfileAdapter = moshi.adapter(PublicProfileResponse::class.java)
+    private val profileSettingsAdapter = moshi.adapter(ProfileSettingsResponse::class.java)
+    private val profileSettingsRequestAdapter = moshi.adapter(ProfileSettingsRequest::class.java)
+    private val followResponseAdapter = moshi.adapter(FollowResponse::class.java)
+    private val followPageAdapter = moshi.adapter(FollowPage::class.java)
+    private val activityPageAdapter = moshi.adapter(ActivityPage::class.java)
+    private val listAnalyticsAdapter = moshi.adapter(ListAnalytics::class.java)
     private val errAdapter = moshi.adapter(ApiErrorResponse::class.java)
 
     private val rawClient: OkHttpClient = baseHttpClient.newBuilder().build()
@@ -557,6 +572,73 @@ class AccountApiClient(
             .get()
             .build()
         execute(authedClient, req, communityPageAdapter)
+    }
+
+    private fun communityUserUrl(path: String, vararg segments: String): HttpUrl =
+        (communityBase().trimEnd('/') + path).toHttpUrl().newBuilder().apply {
+            segments.forEach { addPathSegment(it) }
+        }.build()
+
+    suspend fun communityProfile(username: String): AccountResult<PublicProfile> = withContext(Dispatchers.IO) {
+        val url = communityUserUrl("/api/v1/community/profiles", username)
+        val req = Request.Builder().url(url).optionalAuth().get().build()
+        when (val res = execute(rawClient, req, publicProfileAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.profile)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun communityMyProfileSettings(): AccountResult<com.fuwanime.data.community.ProfileSettings> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = communityUrl("/api/v1/community/me/profile")
+        val req = Request.Builder().url(url).header("Authorization", "Bearer ${auth.accessToken}").get().build()
+        when (val res = execute(authedClient, req, profileSettingsAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.profile)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun updateCommunityProfileSettings(request: ProfileSettingsRequest): AccountResult<com.fuwanime.data.community.ProfileSettings> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = communityUrl("/api/v1/community/profiles/me")
+        val body = profileSettingsRequestAdapter.toJson(request).toRequestBody(jsonMediaType)
+        val req = Request.Builder().url(url).header("Authorization", "Bearer ${auth.accessToken}").post(body).build()
+        when (val res = execute(authedClient, req, profileSettingsAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.profile)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun followCommunityProfile(username: String, follow: Boolean): AccountResult<FollowResponse> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = communityUserUrl("/api/v1/community/profiles", username, "follow")
+        val builder = Request.Builder().url(url).header("Authorization", "Bearer ${auth.accessToken}")
+        val req = (if (follow) builder.post(EMPTY_BODY) else builder.delete()).build()
+        execute(authedClient, req, followResponseAdapter)
+    }
+
+    suspend fun communityFollows(username: String, kind: String, cursor: String? = null, limit: Int = 20): AccountResult<FollowPage> = withContext(Dispatchers.IO) {
+        val url = communityUserUrl("/api/v1/community/profiles", username, kind).newBuilder()
+        url.addQueryParameter("limit", limit.toString())
+        if (!cursor.isNullOrBlank()) url.addQueryParameter("cursor", cursor)
+        val req = Request.Builder().url(url.build()).optionalAuth().get().build()
+        execute(rawClient, req, followPageAdapter)
+    }
+
+    suspend fun communityActivityFeed(scope: String, cursor: String? = null, limit: Int = 20): AccountResult<ActivityPage> = withContext(Dispatchers.IO) {
+        val url = communityUrl(
+            "/api/v1/community/feed",
+            mapOf("scope" to scope, "cursor" to cursor, "limit" to limit.toString()),
+        )
+        val req = Request.Builder().url(url).optionalAuth().get().build()
+        execute(rawClient, req, activityPageAdapter)
+    }
+
+    suspend fun communityListAnalytics(id: String): AccountResult<ListAnalytics> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = communityUserUrl("/api/v1/community/lists", id, "analytics")
+        val req = Request.Builder().url(url).header("Authorization", "Bearer ${auth.accessToken}").get().build()
+        execute(authedClient, req, listAnalyticsAdapter)
     }
 
     private companion object {

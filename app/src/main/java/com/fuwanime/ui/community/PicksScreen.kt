@@ -34,6 +34,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -184,7 +185,7 @@ class PicksViewModel(private val api: AccountApiClient, private val authStore: A
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PicksRoute(onBack: () -> Unit, onOpenDetail: (String) -> Unit, onPublish: () -> Unit) {
+fun PicksRoute(onBack: () -> Unit, onOpenDetail: (String) -> Unit, onPublish: () -> Unit, onOpenFeed: () -> Unit = {}) {
     val vm: PicksViewModel = fuwaViewModel { c, _ -> PicksViewModel(c.accountApiClient, c.accountAuthStore) }
     val state by vm.state.collectAsStateWithLifecycle()
     val loggedIn by vm.loggedIn.collectAsStateWithLifecycle()
@@ -202,6 +203,7 @@ fun PicksRoute(onBack: () -> Unit, onOpenDetail: (String) -> Unit, onPublish: ()
                     }
                 },
                 actions = {
+                    TextButton(onClick = onOpenFeed) { Text(stringResource(R.string.picks_feed)) }
                     IconButton(onClick = {
                         if (loggedIn) onPublish() else scope.launch { snackbar.showSnackbar(loginMessage) }
                     }) {

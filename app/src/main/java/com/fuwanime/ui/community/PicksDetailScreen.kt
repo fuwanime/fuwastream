@@ -65,6 +65,7 @@ import com.fuwanime.data.account.AccountResult
 import com.fuwanime.data.comments.resolveAvatarUrl
 import com.fuwanime.data.community.CommunityItem
 import com.fuwanime.data.community.CommunityList
+import com.fuwanime.data.community.ListAnalytics
 import com.fuwanime.data.community.PICKS_REPORT_REASONS
 import com.fuwanime.data.community.PICKS_VISIBILITY_PRIVATE
 import com.fuwanime.data.community.ReportListRequest
@@ -96,6 +97,7 @@ class PicksDetailViewModel(
 ) : ViewModel() {
     data class UiState(
         val list: CommunityList? = null,
+        val analytics: ListAnalytics? = null,
         val loading: Boolean = true,
         val failed: Boolean = false,
         val busy: Boolean = false,
@@ -117,8 +119,20 @@ class PicksDetailViewModel(
         _state.update { it.copy(loading = true, failed = false) }
         viewModelScope.launch {
             when (val res = api.communityDetail(slug)) {
-                is AccountResult.Ok -> _state.update { it.copy(loading = false, failed = false, list = res.data) }
+                is AccountResult.Ok -> {
+                    _state.update { it.copy(loading = false, failed = false, list = res.data) }
+                    if (res.data.version != null) loadAnalytics(res.data.id)
+                }
                 is AccountResult.Error -> _state.update { it.copy(loading = false, failed = true) }
+            }
+        }
+    }
+
+    private fun loadAnalytics(id: String) {
+        viewModelScope.launch {
+            when (val res = api.communityListAnalytics(id)) {
+                is AccountResult.Ok -> _state.update { it.copy(analytics = res.data) }
+                is AccountResult.Error -> Unit
             }
         }
     }
@@ -250,7 +264,7 @@ class PicksDetailViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PicksDetailRoute(slug: String, onBack: () -> Unit, onEdit: (String) -> Unit, fallbackUrl: String? = null) {
+fun PicksDetailRoute(slug: String, onBack: () -> Unit, onEdit: (String) -> Unit, fallbackUrl: String? = null, onOpenProfile: (String) -> Unit = {}) {
     val vm: PicksDetailViewModel = fuwaViewModel { c, _ ->
         PicksDetailViewModel(c.accountApiClient, c.accountAuthStore, slug)
     }
@@ -305,10 +319,12 @@ fun PicksDetailRoute(slug: String, onBack: () -> Unit, onEdit: (String) -> Unit,
             }
             else -> PicksDetailContent(
                 list = list,
+                analytics = state.analytics,
                 busy = state.busy,
                 baseUrl = vm.serverBaseUrl(),
                 onBack = onBack,
                 onEdit = { onEdit(list.slug) },
+                onOpenProfile = onOpenProfile,
                 onLike = vm::toggleLike,
                 onSave = vm::toggleSave,
                 onReport = vm::report,
@@ -323,10 +339,12 @@ fun PicksDetailRoute(slug: String, onBack: () -> Unit, onEdit: (String) -> Unit,
 @Composable
 private fun PicksDetailContent(
     list: CommunityList,
+    analytics: ListAnalytics?,
     busy: Boolean,
     baseUrl: String,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onOpenProfile: (String) -> Unit,
     onLike: () -> Unit,
     onSave: () -> Unit,
     onReport: (String) -> Unit,
@@ -362,7 +380,11 @@ private fun PicksDetailContent(
         }
         Text(list.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         list.creator?.let { creator ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().clickable { onOpenProfile(creator.username) },
+            ) {
                 PicksAvatar(
                     name = creator.displayName,
                     avatarUrl = resolveAvatarUrl(baseUrl, creator.avatarUrl),
@@ -418,6 +440,13 @@ private fun PicksDetailContent(
                     Text(stringResource(R.string.picks_report))
                 }
             }
+        }
+        if (owner && analytics != null) {
+            Text(
+                stringResource(R.string.picks_owner_views, analytics.totalVisits, analytics.visits7d),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
         Text(
             stringResource(R.string.picks_items_count, list.items.size.takeIf { it > 0 } ?: list.itemCount),

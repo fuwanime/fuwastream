@@ -155,6 +155,10 @@ import com.fuwanime.ui.detail.TrailerPlayerRoute
 import com.fuwanime.ui.donate.LeaderboardRoute
 import com.fuwanime.ui.schedule.ScheduleRoute
 import com.fuwanime.ui.profile.ProfileRoute
+import com.fuwanime.ui.community.CommunityFeedRoute
+import com.fuwanime.ui.community.CommunityFollowsRoute
+import com.fuwanime.ui.community.CommunityProfileRoute
+import com.fuwanime.ui.community.CommunityProfileSettingsRoute
 import com.fuwanime.ui.community.PicksDetailRoute
 import com.fuwanime.ui.community.PicksEditorRoute
 import com.fuwanime.ui.community.PicksRoute
@@ -183,9 +187,15 @@ internal object Routes {
     const val PICKS_PUBLISH = "picks_publish"
     const val PICKS_EDIT = "picks_edit/{slug}"
     const val PICKS_DEEP_LINK = "picks_link/{slug}"
+    const val COMMUNITY_PROFILE = "user_profile/{username}"
+    const val COMMUNITY_FOLLOWS = "user_follows/{username}/{kind}"
+    const val COMMUNITY_FEED = "community_feed"
+    const val COMMUNITY_PROFILE_SETTINGS = "community_profile_settings"
     fun picksDetail(slug: String) = "picks_detail/${Uri.encode(slug)}"
     fun picksEdit(slug: String) = "picks_edit/${Uri.encode(slug)}"
     fun picksDeepLink(slug: String) = "picks_link/${Uri.encode(slug)}"
+    fun communityProfile(username: String) = "user_profile/${Uri.encode(username)}"
+    fun communityFollows(username: String, kind: String) = "user_follows/${Uri.encode(username)}/$kind"
     const val LEGAL = "legal/{type}"
     const val SOURCE_STATUS = "source_status"
     const val STORAGE = "storage"
@@ -772,6 +782,7 @@ private fun FuwaNavHostBody(
                                     onBack = { nav.popBackStack() },
                                     onOpenDetail = { slug -> nav.navigate(Routes.picksDetail(slug)) },
                                     onPublish = { nav.navigate(Routes.PICKS_PUBLISH) },
+                                    onOpenFeed = { nav.navigate(Routes.COMMUNITY_FEED) },
                                 )
                             }
                         }
@@ -784,6 +795,7 @@ private fun FuwaNavHostBody(
                                     slug = entry.arguments?.getString("slug").orEmpty(),
                                     onBack = { nav.popBackStack() },
                                     onEdit = { slug -> nav.navigate(Routes.picksEdit(slug)) },
+                                    onOpenProfile = { username -> nav.navigate(Routes.communityProfile(username)) },
                                 )
                             }
                         }
@@ -824,8 +836,54 @@ private fun FuwaNavHostBody(
                                     onBack = { nav.popBackStack() },
                                     onEdit = { target -> nav.navigate(Routes.picksEdit(target)) },
                                     fallbackUrl = com.fuwanime.data.community.picksShareUrl(slug),
+                                    onOpenProfile = { username -> nav.navigate(Routes.communityProfile(username)) },
                                 )
                             }
+                        }
+                        composable(Routes.COMMUNITY_FEED) {
+                            Scoped {
+                                CommunityFeedRoute(
+                                    onBack = { nav.popBackStack() },
+                                    onOpenList = { slug -> nav.navigate(Routes.picksDetail(slug)) },
+                                    onOpenProfile = { username -> nav.navigate(Routes.communityProfile(username)) },
+                                )
+                            }
+                        }
+                        composable(
+                            Routes.COMMUNITY_PROFILE,
+                            arguments = listOf(navArgument("username") { type = NavType.StringType; defaultValue = "" }),
+                        ) { entry ->
+                            val username = entry.arguments?.getString("username").orEmpty()
+                            Scoped {
+                                CommunityProfileRoute(
+                                    username = username,
+                                    onBack = { nav.popBackStack() },
+                                    onOpenList = { slug -> nav.navigate(Routes.picksDetail(slug)) },
+                                    onOpenFollows = { user, kind -> nav.navigate(Routes.communityFollows(user, kind)) },
+                                    onOpenSettings = { nav.navigate(Routes.COMMUNITY_PROFILE_SETTINGS) },
+                                )
+                            }
+                        }
+                        composable(
+                            Routes.COMMUNITY_FOLLOWS,
+                            arguments = listOf(
+                                navArgument("username") { type = NavType.StringType; defaultValue = "" },
+                                navArgument("kind") { type = NavType.StringType; defaultValue = "followers" },
+                            ),
+                        ) { entry ->
+                            val username = entry.arguments?.getString("username").orEmpty()
+                            val kind = entry.arguments?.getString("kind") ?: "followers"
+                            Scoped {
+                                CommunityFollowsRoute(
+                                    username = username,
+                                    kind = kind,
+                                    onBack = { nav.popBackStack() },
+                                    onOpenProfile = { user -> nav.navigate(Routes.communityProfile(user)) },
+                                )
+                            }
+                        }
+                        composable(Routes.COMMUNITY_PROFILE_SETTINGS) {
+                            Scoped { CommunityProfileSettingsRoute(onBack = { nav.popBackStack() }) }
                         }
                         composable(
                             Routes.LEGAL,
