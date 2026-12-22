@@ -155,6 +155,9 @@ import com.fuwanime.ui.detail.TrailerPlayerRoute
 import com.fuwanime.ui.donate.LeaderboardRoute
 import com.fuwanime.ui.schedule.ScheduleRoute
 import com.fuwanime.ui.profile.ProfileRoute
+import com.fuwanime.ui.community.PicksDetailRoute
+import com.fuwanime.ui.community.PicksEditorRoute
+import com.fuwanime.ui.community.PicksRoute
 import com.fuwanime.ui.settings.SettingsRoute
 import com.fuwanime.ui.stats.StatsRoute
 import com.fuwanime.ui.transfer.QrExportRoute
@@ -175,6 +178,12 @@ internal object Routes {
     const val UPDATES = "updates"
     const val PROFILE = "profile"
     const val LEADERBOARD = "leaderboard"
+    const val PICKS = "picks"
+    const val PICKS_DETAIL = "picks_detail/{slug}"
+    const val PICKS_PUBLISH = "picks_publish"
+    const val PICKS_EDIT = "picks_edit/{slug}"
+    fun picksDetail(slug: String) = "picks_detail/${Uri.encode(slug)}"
+    fun picksEdit(slug: String) = "picks_edit/${Uri.encode(slug)}"
     const val LEGAL = "legal/{type}"
     const val SOURCE_STATUS = "source_status"
     const val STORAGE = "storage"
@@ -744,6 +753,7 @@ private fun FuwaNavHostBody(
                                     onQrSend = { nav.navigate(Routes.QR_EXPORT) },
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
                                     onOpenLeaderboard = { nav.navigate(Routes.LEADERBOARD) },
+                                    onOpenPicks = { nav.navigate(Routes.PICKS) },
                                 )
                             }
                         }
@@ -753,6 +763,53 @@ private fun FuwaNavHostBody(
                         composable(Routes.QR_SCAN) { Scoped { QrScanRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.PROFILE) { Scoped { ProfileRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.LEADERBOARD) { Scoped { LeaderboardRoute(onBack = { nav.popBackStack() }) } }
+                        composable(Routes.PICKS) {
+                            Scoped {
+                                PicksRoute(
+                                    onBack = { nav.popBackStack() },
+                                    onOpenDetail = { slug -> nav.navigate(Routes.picksDetail(slug)) },
+                                    onPublish = { nav.navigate(Routes.PICKS_PUBLISH) },
+                                )
+                            }
+                        }
+                        composable(
+                            Routes.PICKS_DETAIL,
+                            arguments = listOf(navArgument("slug") { type = NavType.StringType; defaultValue = "" }),
+                        ) { entry ->
+                            Scoped {
+                                PicksDetailRoute(
+                                    slug = entry.arguments?.getString("slug").orEmpty(),
+                                    onBack = { nav.popBackStack() },
+                                    onEdit = { slug -> nav.navigate(Routes.picksEdit(slug)) },
+                                )
+                            }
+                        }
+                        composable(Routes.PICKS_PUBLISH) {
+                            Scoped {
+                                PicksEditorRoute(
+                                    editSlug = null,
+                                    onBack = { nav.popBackStack() },
+                                    onDone = { slug ->
+                                        nav.popBackStack()
+                                        if (slug != null) nav.navigate(Routes.picksDetail(slug))
+                                    },
+                                    onOpenPublished = { slug -> nav.navigate(Routes.picksDetail(slug)) },
+                                )
+                            }
+                        }
+                        composable(
+                            Routes.PICKS_EDIT,
+                            arguments = listOf(navArgument("slug") { type = NavType.StringType; defaultValue = "" }),
+                        ) { entry ->
+                            Scoped {
+                                PicksEditorRoute(
+                                    editSlug = entry.arguments?.getString("slug")?.takeIf { it.isNotBlank() },
+                                    onBack = { nav.popBackStack() },
+                                    onDone = { nav.popBackStack() },
+                                    onOpenPublished = { slug -> nav.navigate(Routes.picksDetail(slug)) },
+                                )
+                            }
+                        }
                         composable(
                             Routes.LEGAL,
                             arguments = listOf(navArgument("type") { type = NavType.StringType; defaultValue = "privacy" }),

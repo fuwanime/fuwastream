@@ -6,11 +6,24 @@ import com.fuwanime.data.comments.CommentDto
 import com.fuwanime.data.comments.CommentsPage
 import com.fuwanime.data.comments.PostCommentRequest
 import com.fuwanime.data.comments.ReportCommentRequest
+import com.fuwanime.data.community.CommunityAck
+import com.fuwanime.data.community.CommunityList
+import com.fuwanime.data.community.CommunityListResponse
+import com.fuwanime.data.community.CommunityPage
+import com.fuwanime.data.community.CreateListRequest
+import com.fuwanime.data.community.LikeResponse
+import com.fuwanime.data.community.PICKS_SORT_TRENDING
+import com.fuwanime.data.community.ReplaceItemsRequest
+import com.fuwanime.data.community.ReportListRequest
+import com.fuwanime.data.community.SaveResponse
+import com.fuwanime.data.community.UpdateListRequest
 import com.squareup.moshi.Moshi
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Authenticator
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -56,6 +69,15 @@ class AccountApiClient(
     private val commentDtoAdapter = moshi.adapter(CommentDto::class.java)
     private val commentAckAdapter = moshi.adapter(CommentAck::class.java)
     private val reportCommentAdapter = moshi.adapter(ReportCommentRequest::class.java)
+    private val communityPageAdapter = moshi.adapter(CommunityPage::class.java)
+    private val communityListResponseAdapter = moshi.adapter(CommunityListResponse::class.java)
+    private val createListAdapter = moshi.adapter(CreateListRequest::class.java)
+    private val updateListAdapter = moshi.adapter(UpdateListRequest::class.java)
+    private val replaceItemsAdapter = moshi.adapter(ReplaceItemsRequest::class.java)
+    private val likeResponseAdapter = moshi.adapter(LikeResponse::class.java)
+    private val saveResponseAdapter = moshi.adapter(SaveResponse::class.java)
+    private val communityAckAdapter = moshi.adapter(CommunityAck::class.java)
+    private val reportListAdapter = moshi.adapter(ReportListRequest::class.java)
     private val errAdapter = moshi.adapter(ApiErrorResponse::class.java)
 
     private val rawClient: OkHttpClient = baseHttpClient.newBuilder().build()
@@ -370,6 +392,176 @@ class AccountApiClient(
     }
 
     private fun queryParam(value: String): String = java.net.URLEncoder.encode(value, "UTF-8")
+
+    private fun communityBase(): String = authStore.current()?.serverUrl ?: DEFAULT_ACCOUNT_SERVER_URL
+
+    private fun communityUrl(path: String, params: Map<String, String?> = emptyMap()): HttpUrl {
+        val builder = (communityBase().trimEnd('/') + path).toHttpUrl().newBuilder()
+        for ((key, value) in params) {
+            if (!value.isNullOrBlank()) builder.addQueryParameter(key, value)
+        }
+        return builder.build()
+    }
+
+    private fun Request.Builder.optionalAuth(): Request.Builder = apply {
+        authStore.current()?.let { header("Authorization", "Bearer ${it.accessToken}") }
+    }
+
+    /** Public Fuwa Picks feed; sends the viewer token when signed in so `liked`/`saved` are filled. */
+    suspend fun communityFeed(
+        sort: String = PICKS_SORT_TRENDING,
+        category: String? = null,
+        mediaType: String? = null,
+        query: String? = null,
+        cursor: String? = null,
+        limit: Int = 20,
+    ): AccountResult<CommunityPage> = withContext(Dispatchers.IO) {
+        val url = communityUrl(
+            "/api/v1/community/lists",
+            mapOf(
+                "sort" to sort,
+                "category" to category,
+                "mediaType" to mediaType,
+                "q" to query,
+                "cursor" to cursor,
+                "limit" to limit.toString(),
+            ),
+        )
+        val req = Request.Builder().url(url).optionalAuth().get().build()
+        execute(rawClient, req, communityPageAdapter)
+    }
+
+    /** Public detail by slug; private/hidden lists resolve only with the owner's token. */
+    suspend fun communityDetail(slug: String): AccountResult<CommunityList> = withContext(Dispatchers.IO) {
+        val url = (communityBase().trimEnd('/') + "/api/v1/community/lists").toHttpUrl().newBuilder()
+            .addPathSegment(slug).build()
+        val req = Request.Builder().url(url).optionalAuth().get().build()
+        when (val res = execute(rawClient, req, communityListResponseAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.list)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun publishCommunityList(request: CreateListRequest): AccountResult<CommunityList> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val body = createListAdapter.toJson(request).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url("${communityBase().trimEnd('/')}/api/v1/community/lists")
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .post(body)
+            .build()
+        when (val res = execute(authedClient, req, communityListResponseAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.list)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun updateCommunityList(id: String, request: UpdateListRequest): AccountResult<CommunityList> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = (communityBase().trimEnd('/') + "/api/v1/community/lists").toHttpUrl().newBuilder()
+            .addPathSegment(id).build()
+        val body = updateListAdapter.toJson(request).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .post(body)
+            .build()
+        when (val res = execute(authedClient, req, communityListResponseAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.list)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun replaceCommunityListItems(id: String, request: ReplaceItemsRequest): AccountResult<CommunityList> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = (communityBase().trimEnd('/') + "/api/v1/community/lists").toHttpUrl().newBuilder()
+            .addPathSegment(id).addPathSegment("items").build()
+        val body = replaceItemsAdapter.toJson(request).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .post(body)
+            .build()
+        when (val res = execute(authedClient, req, communityListResponseAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(res.data.list)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun deleteCommunityList(id: String): AccountResult<Unit> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = (communityBase().trimEnd('/') + "/api/v1/community/lists").toHttpUrl().newBuilder()
+            .addPathSegment(id).build()
+        val req = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .delete()
+            .build()
+        when (val res = execute(authedClient, req, communityAckAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(Unit)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun likeCommunityList(id: String, like: Boolean): AccountResult<LikeResponse> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = (communityBase().trimEnd('/') + "/api/v1/community/lists").toHttpUrl().newBuilder()
+            .addPathSegment(id).addPathSegment("like").build()
+        val builder = Request.Builder().url(url).header("Authorization", "Bearer ${auth.accessToken}")
+        val req = (if (like) builder.post(EMPTY_BODY) else builder.delete()).build()
+        execute(authedClient, req, likeResponseAdapter)
+    }
+
+    suspend fun saveCommunityList(id: String, save: Boolean): AccountResult<SaveResponse> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = (communityBase().trimEnd('/') + "/api/v1/community/lists").toHttpUrl().newBuilder()
+            .addPathSegment(id).addPathSegment("save").build()
+        val builder = Request.Builder().url(url).header("Authorization", "Bearer ${auth.accessToken}")
+        val req = (if (save) builder.post(EMPTY_BODY) else builder.delete()).build()
+        execute(authedClient, req, saveResponseAdapter)
+    }
+
+    suspend fun reportCommunityList(id: String, request: ReportListRequest): AccountResult<Unit> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = (communityBase().trimEnd('/') + "/api/v1/community/lists").toHttpUrl().newBuilder()
+            .addPathSegment(id).addPathSegment("report").build()
+        val body = reportListAdapter.toJson(request).toRequestBody(jsonMediaType)
+        val req = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .post(body)
+            .build()
+        when (val res = execute(authedClient, req, communityAckAdapter)) {
+            is AccountResult.Ok -> AccountResult.Ok(Unit)
+            is AccountResult.Error -> res
+        }
+    }
+
+    suspend fun communityMyLists(cursor: String? = null, limit: Int = 20): AccountResult<CommunityPage> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = communityUrl("/api/v1/community/me/lists", mapOf("cursor" to cursor, "limit" to limit.toString()))
+        val req = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .get()
+            .build()
+        execute(authedClient, req, communityPageAdapter)
+    }
+
+    suspend fun communitySavedLists(cursor: String? = null, limit: Int = 20): AccountResult<CommunityPage> = withContext(Dispatchers.IO) {
+        val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+        val url = communityUrl("/api/v1/community/me/saved", mapOf("cursor" to cursor, "limit" to limit.toString()))
+        val req = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer ${auth.accessToken}")
+            .get()
+            .build()
+        execute(authedClient, req, communityPageAdapter)
+    }
+
+    private companion object {
+        val EMPTY_BODY = ByteArray(0).toRequestBody(null)
+    }
 
     private fun <T> execute(
         client: OkHttpClient,

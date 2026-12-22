@@ -317,6 +317,8 @@ class AppContainer(private val app: Application) {
     val accountSyncRepository by lazy {
         com.fuwanime.data.account.AccountSyncRepository(accountAuthStore, accountApiClient, backupRepository)
     }
+    /** Local collection list → published Fuwa Picks list mapping (SharedPreferences, no Room migration). */
+    val publishedListsStore by lazy { com.fuwanime.data.community.PublishedListsStore(app) }
     /** Public Trakteer leaderboard; follows the account server URL when the user signed in to a custom one. */
     val leaderboardApi by lazy {
         com.fuwanime.data.donate.LeaderboardApi(

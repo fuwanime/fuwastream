@@ -63,6 +63,7 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.QrCode2
@@ -190,7 +191,7 @@ class SettingsViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfile: () -> Unit, onOpenSourceStatus: () -> Unit = {}, onOpenStorage: () -> Unit = {}, onQrSend: () -> Unit = {}, onQrReceive: () -> Unit = {}, onOpenLeaderboard: () -> Unit = {}) {
+fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfile: () -> Unit, onOpenSourceStatus: () -> Unit = {}, onOpenStorage: () -> Unit = {}, onQrSend: () -> Unit = {}, onQrReceive: () -> Unit = {}, onOpenLeaderboard: () -> Unit = {}, onOpenPicks: () -> Unit = {}) {
     val vm: SettingsViewModel = fuwaViewModel { c, _ ->
         SettingsViewModel(c.settingsStore, c.libraryRepository, c.downloadRepository, c.mangaDownloads, c.backupRepository, c.webDavSync, c::refreshHomeSurfaces, c::cancelDataJobs, c::wipeLocalState)
     }
@@ -712,6 +713,14 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                     stringResource(R.string.leaderboard_title),
                     stringResource(R.string.leaderboard_open_desc),
                     onOpenLeaderboard,
+                )
+            }
+            item {
+                ActionRow(
+                    Icons.Rounded.Bookmark,
+                    stringResource(R.string.picks_title),
+                    stringResource(R.string.picks_open_desc),
+                    onOpenPicks,
                 )
             }
 
