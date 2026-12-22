@@ -184,6 +184,28 @@ Lists saved by the caller, newest save first: cursor `<savedAtMs>|<listId>`. Lis
 - Deep link: `https://stream.fuwanime.cyou/picks/:slug` → Android App Links (intent-filter `autoVerify`, host `stream.fuwanime.cyou`, pathPrefix `/picks/`). Requires `https://stream.fuwanime.cyou/.well-known/assetlinks.json` listing release (and debug) signing cert SHA-256 fingerprints. App parser: slug → community detail screen; malformed/unknown → fall back to browser.
 - HTML previews must escape all user-provided text.
 
+## Fuwa Social, analytics and admin endpoints (Milestones 3.5/4)
+
+- Share analytics: `POST /api/v1/community/lists/:slug/visit` (public, rate 120/min; counts one daily
+  aggregate row in `community_share_visits` for published public/unlisted lists, 404 otherwise; no PII).
+  `GET /api/v1/community/lists/:id/analytics` (owner or admin) → `{totalVisits, visits7d, visits30d, daily:[{day,visits}]}`.
+  The web share page calls the visit endpoint after rendering via `next/server` `after()` and skips crawler/bot UAs.
+- Public profiles: `GET /api/v1/community/profiles/:username` (optional viewer; hidden `is_public=false` profiles 404
+  except for the owner) → `{profile:{user, bio, isPublic, showFollowers, showActivity, followers|null, following|null,
+  publicLists, isFollowing, isSelf, joinedAt, lists:[ListCard]}}`; only public published lists are included.
+- Profile settings: `GET /api/v1/community/me/profile`, `POST /api/v1/community/profiles/me` (auth, any subset of
+  `{bio ≤200, isPublic, showFollowers, showActivity}`, empty body → 400).
+- Follows: `POST`/`DELETE /api/v1/community/profiles/:username/follow` (auth, idempotent, self → 400
+  `cannot_follow_self`, hidden/missing → 404) → `{following, followers}`; `GET .../followers` and `/following`
+  (cursor `<created_at text>|<userId>`, hidden when `showFollowers=false` for non-owners → 404).
+- Activity feed: `GET /api/v1/community/feed?scope=global|following&limit=&cursor=` (optional viewer;
+  `following` requires auth → 401; cursor `<created_at text>|<id>`). Explicit events only:
+  `published_collection`, `liked_collection`, `followed_user`; list events require the list to be public+published,
+  actor requires `is_public && show_activity`, follow events hide when the target profile is private.
+- Admin: `GET /api/v1/community/admin/overview` (auth + `ADMIN_USER_IDS`) → metrics (pendingReports, publicLists,
+  newLists7d, wecu, likes7d, saves7d, follows7d, visitsTotal, visits7d) + topLists. The web dashboard lives at
+  `/admin` (noindex) and talks to the API only through the same-origin allowlisted proxy `/api/admin/proxy`.
+
 ## Open decisions (tracked in prd-revisions.md)
 
 - Source repo/ownership for the web app (`/srv/fuwastream-web` on the VPS has no git metadata).
