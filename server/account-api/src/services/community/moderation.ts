@@ -4,14 +4,34 @@ import { withTransaction } from "./tx.js";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Admin allowlist comes from the ADMIN_USER_IDS env var (comma-separated user UUIDs). */
-export function isAdminUser(userId: string): boolean {
-  const raw = process.env.ADMIN_USER_IDS ?? "";
-  return raw
+/** Parses the comma-separated ADMIN_EMAILS allowlist (defaults to the project owner Gmail). */
+export function parseAdminEmails(raw: string | undefined = process.env.ADMIN_EMAILS): string[] {
+  const source = raw === undefined ? "fuwanimereal@gmail.com" : raw;
+  return source
     .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean)
-    .includes(userId);
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/** Whether a Google email is on the admin allowlist. */
+export function isAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return parseAdminEmails().includes(email.trim().toLowerCase());
+}
+
+/**
+ * Admin = Google-authenticated account (google_sub present) whose verified email is in ADMIN_EMAILS.
+ * Password-only accounts are never admin, even if they own the same email address.
+ */
+export async function isAdminUser(userId: string): Promise<boolean> {
+  const allowed = parseAdminEmails();
+  if (allowed.length === 0) return false;
+  const { rowCount } = await pool.query(
+    `SELECT 1 FROM users
+      WHERE id = $1 AND google_sub IS NOT NULL AND email IS NOT NULL AND LOWER(email) = ANY($2::text[])`,
+    [userId, allowed]
+  );
+  return (rowCount ?? 0) > 0;
 }
 
 /**

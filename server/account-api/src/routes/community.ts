@@ -20,7 +20,7 @@ import { setEngagement } from "../services/community/social.js";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function requireAdmin(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | void> {
-  if (!request.auth || !isAdminUser(request.auth.userId)) {
+  if (!request.auth || !(await isAdminUser(request.auth.userId))) {
     return reply.code(403).send({ error: "forbidden" });
   }
 }

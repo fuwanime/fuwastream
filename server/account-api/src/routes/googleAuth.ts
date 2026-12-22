@@ -2,9 +2,10 @@ import crypto from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { pool } from "../db/pool.js";
-import { generateRefreshToken, hashToken, signAccessToken } from "../lib/crypto.js";
+import { signAccessToken, generateRefreshToken, hashToken } from "../lib/crypto.js";
 import { createRateLimiter } from "../lib/rateLimit.js";
 import { usernameNextChangeAt } from "../lib/username.js";
+import { isAdminEmail, isAdminUser } from "../services/community/moderation.js";
 
 const REFRESH_TTL_DAYS = 30;
 const STATE_TTL_MS = 10 * 60_000;
@@ -12,7 +13,7 @@ const EXCHANGE_TTL_MS = 3 * 60_000;
 const MAX_PENDING = 2000;
 
 interface PendingState {
-  platform: "android" | "desktop";
+  platform: "android" | "desktop" | "web";
   port?: number;
   deviceName: string;
   expiresAt: number;
@@ -22,6 +23,7 @@ interface PendingExchange {
   userId: string;
   deviceName: string;
   expiresAt: number;
+  adminOnly?: boolean;
 }
 
 const pendingStates = new Map<string, PendingState>();
@@ -159,9 +161,10 @@ export async function googleAuthRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const q = request.query as { platform?: string; port?: string; deviceName?: string };
-    const platform = q.platform === "desktop" ? "desktop" : q.platform === "android" ? "android" : null;
+    const platform =
+      q.platform === "desktop" ? "desktop" : q.platform === "android" ? "android" : q.platform === "web" ? "web" : null;
     if (!platform) {
-      return reply.code(400).send({ error: "invalid_platform", message: "platform must be android or desktop" });
+      return reply.code(400).send({ error: "invalid_platform", message: "platform must be android, desktop or web" });
     }
 
     let port: number | undefined;
@@ -173,7 +176,8 @@ export async function googleAuthRoutes(app: FastifyInstance): Promise<void> {
       port = parsedPort;
     }
 
-    const deviceName = (q.deviceName ?? (platform === "desktop" ? "FuwaStream Desktop" : "Android")).trim().slice(0, 80);
+    const fallbackDevice = platform === "desktop" ? "FuwaStream Desktop" : platform === "web" ? "FuwaStream Admin Web" : "Android";
+    const deviceName = (q.deviceName ?? fallbackDevice).trim().slice(0, 80);
     pruneExpired(pendingStates);
     const state = crypto.randomBytes(32).toString("hex");
     pendingStates.set(state, { platform, port, deviceName, expiresAt: Date.now() + STATE_TTL_MS });
@@ -250,6 +254,25 @@ export async function googleAuthRoutes(app: FastifyInstance): Promise<void> {
       return reply.code(502).type("text/plain").send("Google profile missing subject id.");
     }
 
+    // Web admin login: Google only, allowed emails only (non-admin Google accounts never get a session/code).
+    if (pending.platform === "web") {
+      const webBase = (process.env.WEB_BASE_URL?.trim() || "https://stream.fuwanime.cyou").replace(/\/+$/, "");
+      const email = profile.email?.trim().toLowerCase() ?? "";
+      if (!profile.email_verified || !isAdminEmail(email)) {
+        return reply.redirect(`${webBase}/admin?error=not_admin`);
+      }
+      const adminUser = await createOrLinkGoogleUser(profile.sub, email, true, profile.name ?? "");
+      pruneExpired(exchangeCodes);
+      const adminCode = crypto.randomBytes(32).toString("hex");
+      exchangeCodes.set(adminCode, {
+        userId: adminUser.id,
+        deviceName: "FuwaStream Admin Web",
+        expiresAt: Date.now() + EXCHANGE_TTL_MS,
+        adminOnly: true,
+      });
+      return reply.redirect(`${webBase}/admin?code=${encodeURIComponent(adminCode)}`);
+    }
+
     const user = await createOrLinkGoogleUser(
       profile.sub,
       profile.email ?? null,
@@ -297,6 +320,9 @@ export async function googleAuthRoutes(app: FastifyInstance): Promise<void> {
     const user = rows[0];
     if (!user) {
       return reply.code(401).send({ error: "invalid_user", message: "Account not found" });
+    }
+    if (entry.adminOnly && !(await isAdminUser(user.id))) {
+      return reply.code(403).send({ error: "forbidden", message: "Admin access requires a Google-authenticated allowlisted account" });
     }
 
     const refreshToken = generateRefreshToken();

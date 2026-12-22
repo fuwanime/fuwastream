@@ -22,7 +22,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const USERNAME_RE = /^[a-zA-Z0-9_.-]{1,32}$/;
 
 async function requireAdmin(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | void> {
-  if (!request.auth || !isAdminUser(request.auth.userId)) {
+  if (!request.auth || !(await isAdminUser(request.auth.userId))) {
     return reply.code(403).send({ error: "forbidden" });
   }
 }

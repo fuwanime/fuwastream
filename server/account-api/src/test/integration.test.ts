@@ -1327,9 +1327,13 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
       );
       assert.equal(reportCount.rows[0].n, 1);
 
-      // Admin moderation via ADMIN_USER_IDS allowlist.
-      const prevAdmins = process.env.ADMIN_USER_IDS;
-      process.env.ADMIN_USER_IDS = viewer.id;
+      // Admin moderation: allowlisted email + Google-linked account (google_sub present).
+      const prevAdmins = process.env.ADMIN_EMAILS;
+      process.env.ADMIN_EMAILS = "admin_mod@example.com";
+      await pool.query(
+        `UPDATE users SET email = 'admin_mod@example.com', google_sub = 'sub-admin-mod' WHERE id = $1`,
+        [viewer.id]
+      );
       try {
         assert.equal(
           (
@@ -1368,8 +1372,8 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
         assert.equal(ownerHidden.json().list.status, "hidden");
         assert.equal(ownerHidden.json().list.version, 4);
       } finally {
-        if (prevAdmins === undefined) delete process.env.ADMIN_USER_IDS;
-        else process.env.ADMIN_USER_IDS = prevAdmins;
+        if (prevAdmins === undefined) delete process.env.ADMIN_EMAILS;
+        else process.env.ADMIN_EMAILS = prevAdmins;
       }
 
       // Delete removes the list and cascades items.
@@ -1611,9 +1615,49 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
         404
       );
 
-      // Admin overview metrics and access control.
-      const prevAdmins = process.env.ADMIN_USER_IDS;
-      process.env.ADMIN_USER_IDS = viewer.id;
+      // Google web admin login: start redirects to Google OAuth; exchange rejects bogus codes.
+      const prevGoogle = {
+        id: process.env.GOOGLE_CLIENT_ID,
+        secret: process.env.GOOGLE_CLIENT_SECRET,
+        uri: process.env.GOOGLE_REDIRECT_URI,
+      };
+      process.env.GOOGLE_CLIENT_ID = "test-client-id.apps.googleusercontent.com";
+      process.env.GOOGLE_CLIENT_SECRET = "test-secret";
+      process.env.GOOGLE_REDIRECT_URI = "https://api.fuwanime.cyou/api/v1/auth/google/callback";
+      try {
+        const start = await app.inject({ method: "GET", url: "/api/v1/auth/google/start?platform=web" });
+        assert.equal(start.statusCode, 302);
+        const location = String(start.headers.location ?? "");
+        assert.ok(location.startsWith("https://accounts.google.com/o/oauth2/v2/auth?"));
+        assert.ok(location.includes("client_id=test-client-id.apps.googleusercontent.com"));
+        assert.equal(
+          (await app.inject({ method: "GET", url: "/api/v1/auth/google/start?platform=other" })).statusCode,
+          400
+        );
+        const badExchange = await app.inject({
+          method: "POST",
+          url: "/api/v1/auth/google/exchange",
+          payload: { code: "x".repeat(32) },
+        });
+        assert.equal(badExchange.statusCode, 401);
+      } finally {
+        for (const [key, value] of [
+          ["GOOGLE_CLIENT_ID", prevGoogle.id],
+          ["GOOGLE_CLIENT_SECRET", prevGoogle.secret],
+          ["GOOGLE_REDIRECT_URI", prevGoogle.uri],
+        ] as const) {
+          if (value === undefined) delete process.env[key];
+          else process.env[key] = value;
+        }
+      }
+
+      // Admin overview metrics and access control (email allowlist + Google-linked account).
+      const prevAdmins = process.env.ADMIN_EMAILS;
+      process.env.ADMIN_EMAILS = "admin_social@example.com";
+      await pool.query(
+        `UPDATE users SET email = 'admin_social@example.com', google_sub = 'sub-admin-social' WHERE id = $1`,
+        [viewer.id]
+      );
       try {
         assert.equal((await app.inject({ method: "GET", url: "/api/v1/community/admin/overview", headers: authz(owner.token) })).statusCode, 403);
         res = await app.inject({ method: "GET", url: "/api/v1/community/admin/overview", headers: authz(viewer.token) });
@@ -1633,8 +1677,8 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
           200
         );
       } finally {
-        if (prevAdmins === undefined) delete process.env.ADMIN_USER_IDS;
-        else process.env.ADMIN_USER_IDS = prevAdmins;
+        if (prevAdmins === undefined) delete process.env.ADMIN_EMAILS;
+        else process.env.ADMIN_EMAILS = prevAdmins;
       }
     } finally {
       await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[owner.id, fan.id, viewer.id]]);

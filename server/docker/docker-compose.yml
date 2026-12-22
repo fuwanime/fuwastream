@@ -39,7 +39,7 @@ services:
       TRAKTEER_WEBHOOK_TOKEN: ${TRAKTEER_WEBHOOK_TOKEN:-}
       # Fuwa Picks community API switch (set false to serve 503 community_disabled); ADMIN_USER_IDS = comma-separated admin UUIDs.
       COMMUNITY_ENABLED: ${COMMUNITY_ENABLED:-true}
-      ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-fuwanimereal@gmail.com}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1 || exit 1"]
       interval: 10s

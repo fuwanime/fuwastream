@@ -38,7 +38,7 @@ export async function getListAnalytics(
   );
   const row = owned.rows[0];
   if (!row) return null;
-  if (row.owner_id !== viewerId && !isAdminUser(viewerId)) return null;
+  if (row.owner_id !== viewerId && !(await isAdminUser(viewerId))) return null;
 
   const today = `(now() AT TIME ZONE 'UTC')::date`;
   const totals = await pool.query<{ total: number; d7: number; d30: number }>(

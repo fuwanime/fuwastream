@@ -9,7 +9,7 @@ import {
 } from "../schemas/community.js";
 import { generateSlug, randomSlugSuffix, slugifyTitle } from "../services/community/slugs.js";
 import { escapeLike, parseFeedCursor } from "../services/community/discovery.js";
-import { isAdminUser } from "../services/community/moderation.js";
+import { isAdminEmail, parseAdminEmails } from "../services/community/moderation.js";
 
 const UUID = "11111111-2222-3333-4444-555555555555";
 const TS = "2026-12-21 10:00:00.123456+00";
@@ -137,17 +137,24 @@ test("feed cursors parse per sort and reject malformed input", () => {
   assert.equal(parseFeedCursor("trending", `1.2|nope|${UUID}`), null);
 });
 
-test("isAdminUser reads the ADMIN_USER_IDS allowlist", () => {
-  const previous = process.env.ADMIN_USER_IDS;
+test("admin allowlist is parsed from ADMIN_EMAILS with the owner Gmail default", () => {
+  const previous = process.env.ADMIN_EMAILS;
   try {
-    process.env.ADMIN_USER_IDS = ` ${UUID} , other-id `;
-    assert.equal(isAdminUser(UUID), true);
-    assert.equal(isAdminUser("other-id"), true);
-    assert.equal(isAdminUser("someone"), false);
-    delete process.env.ADMIN_USER_IDS;
-    assert.equal(isAdminUser(UUID), false);
+    process.env.ADMIN_EMAILS = " Owner@Gmail.com , second@example.com ";
+    assert.deepEqual(parseAdminEmails(), ["owner@gmail.com", "second@example.com"]);
+    assert.equal(isAdminEmail("owner@gmail.com"), true);
+    assert.equal(isAdminEmail(" OWNER@GMAIL.COM "), true);
+    assert.equal(isAdminEmail("other@gmail.com"), false);
+    assert.equal(isAdminEmail(null), false);
+    delete process.env.ADMIN_EMAILS;
+    assert.deepEqual(parseAdminEmails(), ["fuwanimereal@gmail.com"]);
+    assert.equal(isAdminEmail("fuwanimereal@gmail.com"), true);
+    process.env.ADMIN_EMAILS = "";
+    assert.deepEqual(parseAdminEmails(), []);
+    assert.equal(isAdminEmail("fuwanimereal@gmail.com"), false);
+    assert.deepEqual(parseAdminEmails(" "), []);
   } finally {
-    if (previous === undefined) delete process.env.ADMIN_USER_IDS;
-    else process.env.ADMIN_USER_IDS = previous;
+    if (previous === undefined) delete process.env.ADMIN_EMAILS;
+    else process.env.ADMIN_EMAILS = previous;
   }
 });
