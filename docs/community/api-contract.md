@@ -12,9 +12,10 @@ Baseline: PRD v1.0 reviewed against `main @ 72b1e36b`. This document is the sour
 - Pagination: `limit` default 20, max 50. Cursors are opaque strings returned as `nextCursor`; clients send them back verbatim. `hasMore` is always present. Formats are documented per sort so tests can assert them.
 - Rate limits (server-side, per IP via `createRateLimiter`, in addition to the edge's shared 120 req/min/IP on `/api/v1/*`):
   - publish/create: 10/min
-  - edit/items/delete: 30/min
+  - edit/items/delete: 30/min (also used by admin report resolve)
   - like/save: 60/min
   - report: 10/min
+- Feature flag: `COMMUNITY_ENABLED=false` (env, compose passes it through) makes every community route answer `503 { "error": "community_disabled" }`; unset/`true` = enabled. `ADMIN_USER_IDS` is the moderation allowlist (comma-separated user UUIDs).
 - Privacy: public payloads never read `sync_records` directly. The only public identity fields are `username`, profile display `name` (same join comments already use) and `avatarUrl`; XP, borders, history, stats and settings are never exposed. Creator object: `{ "username": "...", "name": "..."|null, "avatarUrl": "/api/v1/avatars/<id>?v=..."|null }`.
 - Media types: API accepts `anime | manga | novel`; Android MVP sends only `anime | manga` (mapping local `ANIME`/`MANGA` → lowercase). Novel stays a valid value for forward compatibility.
 - `canonicalKey`: output of the app's `matchKey(title)` (`core/src/jvmSharedMain/.../AnimeRepository.kt`): lowercase letters/digits (including non-Latin letters) plus an optional `sN` season suffix. Examples: `sousounofrieren`, `mushokutenseis2`. Server trims + lowercases and requires length 1–160. Do not invent a different format.
@@ -87,11 +88,12 @@ Query:
 
 Response `200`: `{ "items": [ListCard], "hasMore": bool, "nextCursor": string|null }`
 
-Sorting and cursor (keyset):
-- `newest`: `ORDER BY published_at DESC, id DESC`; cursor `<publishedAtMs>|<id>`
-- `most_saved`: `ORDER BY save_count DESC, published_at DESC, id DESC`; cursor `<saveCount>|<publishedAtMs>|<id>`
-- `trending`: computed `score = (like_count * 2 + save_count * 3) / pow(hours_since_published + 2, 1.5)` with `hours_since_published = EXTRACT(EPOCH FROM (now() - published_at)) / 3600` (never negative; clamp `GREATEST(0, ...)`); `ORDER BY score DESC, published_at DESC, id DESC`; cursor `<score with 6 decimals>|<publishedAtMs>|<id>`.
+Sorting and cursor (keyset; timestamp parts are Postgres `timestamptz::text` values, returned verbatim):
+- `newest`: `ORDER BY published_at DESC, id DESC`; cursor `<published_at text>|<id>`
+- `most_saved`: `ORDER BY save_count DESC, published_at DESC, id DESC`; cursor `<saveCount>|<published_at text>|<id>`
+- `trending`: computed `score = (like_count * 2 + save_count * 3) / pow(hours_since_published + 2, 1.5)` with `hours_since_published = GREATEST(0, EXTRACT(EPOCH FROM (now() - published_at)) / 3600)`; `ORDER BY score DESC, published_at DESC, id DESC`; cursor `<score text>|<published_at text>|<id>` (score is the full-precision `double precision::text` value returned by the server).
   - Score is computed at request time; a small drift between pages is accepted for the MVP (documented trade-off). Newest/most_saved cursors are exact keysets.
+- Other cursors: `GET /me/lists` = `<updatedAt ISO>|<id>`; `GET /me/saved` = `<saved_at text>|<listId>`; `GET /reports` = `<created_at text>|<id>`.
 - Invalid cursor → `400 { "error": "invalid_cursor" }`; unknown `sort`/`category`/`mediaType`/bad `limit` → `400 validation_error`.
 
 ### 2. `GET /api/v1/community/lists/:slug` — detail (public, optional auth)

@@ -37,6 +37,9 @@ services:
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://api.fuwanime.cyou/api/v1/auth/google/callback}
       # Token shown in the Trakteer dashboard (Integrasi -> Webhook); sent back as X-Webhook-Token.
       TRAKTEER_WEBHOOK_TOKEN: ${TRAKTEER_WEBHOOK_TOKEN:-}
+      # Fuwa Picks community API switch (set false to serve 503 community_disabled); ADMIN_USER_IDS = comma-separated admin UUIDs.
+      COMMUNITY_ENABLED: ${COMMUNITY_ENABLED:-true}
+      ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1 || exit 1"]
       interval: 10s

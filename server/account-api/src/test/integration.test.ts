@@ -845,6 +845,567 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     }
   });
 
+  await t.test("community lists: publish, discover, privacy, engagement, edit and moderation", async () => {
+    const cSuffix = `${Date.now().toString(36)}${Math.floor(Math.random() * 10_000)}`;
+    const ownerName = `cl_owner_${cSuffix}`;
+    const viewerName = `cl_viewer_${cSuffix}`;
+    const viewer2Name = `cl_viewer2_${cSuffix}`;
+    const viewer3Name = `cl_viewer3_${cSuffix}`;
+    const makeAccount = async (username: string) => {
+      const id = (
+        await pool.query<{ id: string }>(`INSERT INTO users (username, password_hash) VALUES ($1, $2) RETURNING id`, [
+          username,
+          "scrypt:00:00",
+        ])
+      ).rows[0].id;
+      const sid = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO user_sessions (user_id, token_hash, device_name, expires_at)
+           VALUES ($1, $2, 'Device-Community', now() + interval '1 day') RETURNING id`,
+          [id, hashToken(generateRefreshToken())]
+        )
+      ).rows[0].id;
+      return { id, token: await signAccessToken(id, sid), username };
+    };
+    const owner = await makeAccount(ownerName);
+    const viewer = await makeAccount(viewerName);
+    const viewer2 = await makeAccount(viewer2Name);
+    const viewer3 = await makeAccount(viewer3Name);
+    const authz = (token: string) => ({ authorization: `Bearer ${token}` });
+    const tokenTag = `tok${cSuffix}`;
+    const baseItem = (key: string, overrides: Record<string, unknown> = {}) => ({
+      mediaType: "anime",
+      canonicalKey: key,
+      title: `Title ${key}`,
+      posterUrl: `https://example.com/${key}.jpg`,
+      ...overrides,
+    });
+    let publicId = "";
+    let publicSlug = "";
+    let unlistedId = "";
+    let privateSlug = "";
+    let secondId = "";
+    let secondSlug = "";
+    try {
+      // Validation, auth and publish.
+      const badTitle = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/lists",
+        headers: authz(owner.token),
+        payload: { title: "ab", category: "fantasy", items: [baseItem("a1")] },
+      });
+      assert.equal(badTitle.statusCode, 400);
+      const dupItem = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/lists",
+        headers: authz(owner.token),
+        payload: {
+          title: `Best Fantasy ${tokenTag}`,
+          category: "fantasy",
+          items: [baseItem("sousounofrieren"), baseItem("SOUSOUNOFRIEREN")],
+        },
+      });
+      assert.equal(dupItem.statusCode, 400);
+      assert.equal(dupItem.json().error, "duplicate_item");
+      assert.equal(
+        (
+          await app.inject({
+            method: "POST",
+            url: "/api/v1/community/lists",
+            payload: { title: "Guest Pick", category: "fantasy", items: [baseItem("g1")] },
+          })
+        ).statusCode,
+        401
+      );
+
+      const createPayload = {
+        title: `Best Fantasy ${tokenTag}`,
+        description: "Curated picks",
+        category: "fantasy",
+        visibility: "public",
+        clientRef: `ref-${cSuffix}`,
+        items: [
+          baseItem("sousounofrieren", {
+            title: "Sousou no Frieren",
+            note: "Start here",
+            sourceKey: "anilist",
+            sourceId: "154587",
+          }),
+          baseItem("mushokutenseis2", { title: "Mushoku Tensei S2", posterUrl: null }),
+        ],
+      };
+      const created = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/lists",
+        headers: authz(owner.token),
+        payload: createPayload,
+      });
+      assert.equal(created.statusCode, 201);
+      const list = created.json().list;
+      publicId = list.id;
+      publicSlug = list.slug;
+      assert.match(publicSlug, new RegExp(`^best-fantasy-${tokenTag}-[a-z0-9]{4}$`));
+      assert.equal(list.version, 1);
+      assert.equal(list.visibility, "public");
+      assert.equal(list.status, "published");
+      assert.equal(list.itemCount, 2);
+      assert.deepEqual(list.previewPosters, ["https://example.com/sousounofrieren.jpg"]);
+      assert.deepEqual(list.mediaTypes, ["anime"]);
+      assert.equal(list.items.length, 2);
+      assert.equal(list.items[0].canonicalKey, "sousounofrieren");
+      assert.equal(list.items[0].note, "Start here");
+      assert.equal(list.items[0].position, 0);
+      assert.equal(list.items[1].posterUrl, null);
+      assert.equal(list.items[1].position, 1);
+
+      // clientRef makes retries idempotent.
+      const retry = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/lists",
+        headers: authz(owner.token),
+        payload: createPayload,
+      });
+      assert.equal(retry.statusCode, 200);
+      assert.equal(retry.json().list.id, publicId);
+      const ownedCount = await pool.query<{ n: number }>(
+        `SELECT COUNT(*)::int AS n FROM community_lists WHERE owner_id = $1`,
+        [owner.id]
+      );
+      assert.equal(ownedCount.rows[0].n, 1);
+
+      const unlisted = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/lists",
+        headers: authz(owner.token),
+        payload: {
+          title: `Hidden Gem ${tokenTag}`,
+          category: "romance",
+          visibility: "unlisted",
+          items: [baseItem("unlistedtitle")],
+        },
+      });
+      assert.equal(unlisted.statusCode, 201);
+      unlistedId = unlisted.json().list.id;
+      const unlistedSlug = unlisted.json().list.slug;
+      const priv = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/lists",
+        headers: authz(owner.token),
+        payload: {
+          title: `Private Notes ${tokenTag}`,
+          category: "drama",
+          visibility: "private",
+          items: [baseItem("privatetitle")],
+        },
+      });
+      assert.equal(priv.statusCode, 201);
+      privateSlug = priv.json().list.slug;
+      const privateId = priv.json().list.id;
+
+      // Discovery shows only public + published lists.
+      const feed = await app.inject({ method: "GET", url: `/api/v1/community/lists?q=${tokenTag}&sort=newest` });
+      assert.equal(feed.statusCode, 200);
+      assert.deepEqual(
+        feed.json().items.map((i: { slug: string }) => i.slug),
+        [publicSlug]
+      );
+      assert.equal(
+        (await app.inject({ method: "GET", url: `/api/v1/community/lists?q=${tokenTag}&mediaType=manga` })).json().items
+          .length,
+        0
+      );
+
+      // Slug detail visibility rules.
+      const pubDetail = await app.inject({ method: "GET", url: `/api/v1/community/lists/${publicSlug}` });
+      assert.equal(pubDetail.statusCode, 200);
+      assert.equal(pubDetail.json().list.creator.username, ownerName);
+      assert.equal(pubDetail.json().list.liked, false);
+      assert.equal(pubDetail.json().list.version, undefined);
+      assert.equal((await app.inject({ method: "GET", url: `/api/v1/community/lists/${unlistedSlug}` })).statusCode, 200);
+      assert.equal((await app.inject({ method: "GET", url: `/api/v1/community/lists/${privateSlug}` })).statusCode, 404);
+      const ownerPrivate = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists/${privateSlug}`,
+        headers: authz(owner.token),
+      });
+      assert.equal(ownerPrivate.statusCode, 200);
+      assert.equal(ownerPrivate.json().list.version, 1);
+
+      // Likes and saves are idempotent, account-bound and update counters.
+      const like1 = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}/like`,
+        headers: authz(viewer.token),
+      });
+      assert.deepEqual(like1.json(), { liked: true, likeCount: 1 });
+      const like2 = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}/like`,
+        headers: authz(viewer.token),
+      });
+      assert.deepEqual(like2.json(), { liked: true, likeCount: 1 });
+      const save1 = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}/save`,
+        headers: authz(viewer.token),
+      });
+      assert.deepEqual(save1.json(), { saved: true, saveCount: 1 });
+      assert.deepEqual(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/v1/community/lists/${publicId}/save`,
+            headers: authz(viewer.token),
+          })
+        ).json(),
+        { saved: true, saveCount: 1 }
+      );
+      await app.inject({ method: "POST", url: `/api/v1/community/lists/${publicId}/save`, headers: authz(viewer2.token) });
+      await app.inject({ method: "POST", url: `/api/v1/community/lists/${publicId}/save`, headers: authz(viewer3.token) });
+      const likeViewer2 = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}/like`,
+        headers: authz(viewer2.token),
+      });
+      assert.deepEqual(likeViewer2.json(), { liked: true, likeCount: 2 });
+
+      const viewerDetail = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists/${publicSlug}`,
+        headers: authz(viewer.token),
+      });
+      assert.equal(viewerDetail.json().list.liked, true);
+      assert.equal(viewerDetail.json().list.saved, true);
+      assert.equal(viewerDetail.json().list.likeCount, 2);
+      assert.equal(viewerDetail.json().list.saveCount, 3);
+
+      const unlike = await app.inject({
+        method: "DELETE",
+        url: `/api/v1/community/lists/${publicId}/like`,
+        headers: authz(viewer.token),
+      });
+      assert.deepEqual(unlike.json(), { liked: false, likeCount: 1 });
+      assert.deepEqual(
+        (
+          await app.inject({
+            method: "DELETE",
+            url: `/api/v1/community/lists/${publicId}/like`,
+            headers: authz(viewer.token),
+          })
+        ).json(),
+        { liked: false, likeCount: 1 }
+      );
+      const unsave = await app.inject({
+        method: "DELETE",
+        url: `/api/v1/community/lists/${publicId}/save`,
+        headers: authz(viewer.token),
+      });
+      assert.deepEqual(unsave.json(), { saved: false, saveCount: 2 });
+
+      const savedList = await app.inject({
+        method: "GET",
+        url: "/api/v1/community/me/saved",
+        headers: authz(viewer2.token),
+      });
+      assert.equal(savedList.statusCode, 200);
+      assert.ok(savedList.json().items.some((i: { id: string; saved: boolean }) => i.id === publicId && i.saved));
+
+      // A second public manga list gives sorting/filter/pagination something to compare against.
+      const second = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/lists",
+        headers: authz(owner.token),
+        payload: {
+          title: `Second Manga ${tokenTag}`,
+          category: "comedy",
+          visibility: "public",
+          items: [baseItem("onepiece", { mediaType: "manga", title: "One Piece" })],
+        },
+      });
+      assert.equal(second.statusCode, 201);
+      secondId = second.json().list.id;
+      secondSlug = second.json().list.slug;
+      await app.inject({ method: "POST", url: `/api/v1/community/lists/${secondId}/save`, headers: authz(viewer3.token) });
+
+      const mostSaved = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&sort=most_saved`,
+      });
+      assert.deepEqual(
+        mostSaved.json().items.map((i: { id: string }) => i.id),
+        [publicId, secondId]
+      );
+      const mangaOnly = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&mediaType=manga`,
+      });
+      assert.deepEqual(
+        mangaOnly.json().items.map((i: { id: string }) => i.id),
+        [secondId]
+      );
+      const comedyOnly = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&category=comedy`,
+      });
+      assert.deepEqual(
+        comedyOnly.json().items.map((i: { id: string }) => i.id),
+        [secondId]
+      );
+      const trending = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&sort=trending`,
+      });
+      assert.equal(trending.json().items[0].id, publicId);
+
+      // Newest pagination walks keyset cursor without gaps or duplicates.
+      const newest = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&sort=newest&limit=1`,
+      });
+      assert.equal(newest.json().items.length, 1);
+      assert.equal(newest.json().items[0].id, secondId);
+      assert.equal(newest.json().hasMore, true);
+      assert.ok(newest.json().nextCursor);
+      const newest2 = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&sort=newest&limit=1&cursor=${encodeURIComponent(newest.json().nextCursor)}`,
+      });
+      assert.deepEqual(
+        newest2.json().items.map((i: { id: string }) => i.id),
+        [publicId]
+      );
+      assert.equal(newest2.json().hasMore, false);
+      assert.equal(
+        (await app.inject({ method: "GET", url: `/api/v1/community/lists?q=${tokenTag}&sort=newest&cursor=nope` }))
+          .statusCode,
+        400
+      );
+      const savedPage1 = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&sort=most_saved&limit=1`,
+      });
+      assert.equal(savedPage1.json().hasMore, true);
+      const savedPage2 = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&sort=most_saved&limit=1&cursor=${encodeURIComponent(savedPage1.json().nextCursor)}`,
+      });
+      assert.deepEqual(
+        savedPage2.json().items.map((i: { id: string }) => i.id),
+        [secondId]
+      );
+      const trendPage1 = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&sort=trending&limit=1`,
+      });
+      assert.equal(trendPage1.json().hasMore, true);
+      const trendPage2 = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists?q=${tokenTag}&sort=trending&limit=1&cursor=${encodeURIComponent(trendPage1.json().nextCursor)}`,
+      });
+      assert.equal(trendPage2.statusCode, 200);
+      assert.equal(trendPage2.json().items.length, 1);
+
+      // Edit: ownership, optimistic version, item replacement.
+      const hijack = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}`,
+        headers: authz(viewer.token),
+        payload: { title: "Hijacked" },
+      });
+      assert.equal(hijack.statusCode, 404);
+      const staleEdit = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}`,
+        headers: authz(owner.token),
+        payload: { title: `Edited Fantasy ${tokenTag}`, version: 99 },
+      });
+      assert.equal(staleEdit.statusCode, 409);
+      assert.equal(staleEdit.json().error, "version_conflict");
+      assert.equal(staleEdit.json().version, 1);
+      const edited = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}`,
+        headers: authz(owner.token),
+        payload: { title: `Edited Fantasy ${tokenTag}`, description: "Updated", version: 1 },
+      });
+      assert.equal(edited.statusCode, 200);
+      assert.equal(edited.json().list.version, 2);
+      assert.equal(edited.json().list.title, `Edited Fantasy ${tokenTag}`);
+
+      const replace = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}/items`,
+        headers: authz(owner.token),
+        payload: {
+          version: 2,
+          items: [
+            baseItem("fruitsbasket", { title: "Fruits Basket", note: "First now", mediaType: "manga" }),
+            baseItem("sousounofrieren", { title: "Sousou no Frieren" }),
+          ],
+        },
+      });
+      assert.equal(replace.statusCode, 200);
+      assert.equal(replace.json().list.version, 3);
+      assert.deepEqual(
+        replace.json().list.items.map((i: { canonicalKey: string; position: number }) => [i.canonicalKey, i.position]),
+        [
+          ["fruitsbasket", 0],
+          ["sousounofrieren", 1],
+        ]
+      );
+      assert.deepEqual(replace.json().list.mediaTypes, ["anime", "manga"]);
+      const staleItems = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}/items`,
+        headers: authz(owner.token),
+        payload: { version: 1, items: [baseItem("x1")] },
+      });
+      assert.equal(staleItems.statusCode, 409);
+      const dupReplace = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}/items`,
+        headers: authz(owner.token),
+        payload: { items: [baseItem("same"), baseItem("same")] },
+      });
+      assert.equal(dupReplace.statusCode, 400);
+      assert.equal(dupReplace.json().error, "duplicate_item");
+
+      const mine = await app.inject({ method: "GET", url: "/api/v1/community/me/lists", headers: authz(owner.token) });
+      assert.equal(mine.statusCode, 200);
+      const mineIds = mine.json().items.map((i: { id: string }) => i.id);
+      assert.ok(mineIds.includes(publicId) && mineIds.includes(unlistedId) && mineIds.includes(privateId));
+      const minePublic = mine.json().items.find((i: { id: string }) => i.id === publicId);
+      assert.equal(minePublic.version, 3);
+      assert.equal(minePublic.visibility, "public");
+      const viewerMine = await app.inject({
+        method: "GET",
+        url: "/api/v1/community/me/lists",
+        headers: authz(viewer.token),
+      });
+      assert.equal(viewerMine.json().items.length, 0);
+
+      // Reports: auth, validation, idempotency.
+      assert.equal(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/v1/community/lists/${publicId}/report`,
+            payload: { reason: "spam" },
+          })
+        ).statusCode,
+        401
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: "POST",
+            url: `/api/v1/community/lists/${publicId}/report`,
+            headers: authz(viewer.token),
+            payload: { reason: "not-a-reason" },
+          })
+        ).statusCode,
+        400
+      );
+      const rep = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}/report`,
+        headers: authz(viewer.token),
+        payload: { reason: "spam", note: "test report" },
+      });
+      assert.equal(rep.statusCode, 200);
+      assert.deepEqual(rep.json(), { ok: true });
+      const repAgain = await app.inject({
+        method: "POST",
+        url: `/api/v1/community/lists/${publicId}/report`,
+        headers: authz(viewer.token),
+        payload: { reason: "spam" },
+      });
+      assert.equal(repAgain.statusCode, 200);
+      const reportCount = await pool.query<{ n: number }>(
+        `SELECT COUNT(*)::int AS n FROM community_reports WHERE target_type = 'list' AND target_id = $1`,
+        [publicId]
+      );
+      assert.equal(reportCount.rows[0].n, 1);
+
+      // Admin moderation via ADMIN_USER_IDS allowlist.
+      const prevAdmins = process.env.ADMIN_USER_IDS;
+      process.env.ADMIN_USER_IDS = viewer.id;
+      try {
+        assert.equal(
+          (
+            await app.inject({
+              method: "GET",
+              url: "/api/v1/community/reports",
+              headers: authz(owner.token),
+            })
+          ).statusCode,
+          403
+        );
+        const reports = await app.inject({
+          method: "GET",
+          url: "/api/v1/community/reports?status=pending&limit=50",
+          headers: authz(viewer.token),
+        });
+        assert.equal(reports.statusCode, 200);
+        const target = reports.json().items.find((r: { targetId: string }) => r.targetId === publicId);
+        assert.ok(target);
+        assert.equal(target.reason, "spam");
+        assert.equal(target.list.slug, publicSlug);
+        const resolved = await app.inject({
+          method: "POST",
+          url: `/api/v1/community/reports/${target.id}/resolve`,
+          headers: authz(viewer.token),
+          payload: { status: "resolved", resolutionNote: "handled", hideList: true },
+        });
+        assert.equal(resolved.statusCode, 200);
+        assert.equal((await app.inject({ method: "GET", url: `/api/v1/community/lists/${publicSlug}` })).statusCode, 404);
+        const ownerHidden = await app.inject({
+          method: "GET",
+          url: `/api/v1/community/lists/${publicSlug}`,
+          headers: authz(owner.token),
+        });
+        assert.equal(ownerHidden.statusCode, 200);
+        assert.equal(ownerHidden.json().list.status, "hidden");
+        assert.equal(ownerHidden.json().list.version, 4);
+      } finally {
+        if (prevAdmins === undefined) delete process.env.ADMIN_USER_IDS;
+        else process.env.ADMIN_USER_IDS = prevAdmins;
+      }
+
+      // Delete removes the list and cascades items.
+      assert.equal(
+        (
+          await app.inject({
+            method: "DELETE",
+            url: `/api/v1/community/lists/${secondId}`,
+            headers: authz(viewer.token),
+          })
+        ).statusCode,
+        404
+      );
+      assert.equal(
+        (
+          await app.inject({
+            method: "DELETE",
+            url: `/api/v1/community/lists/${secondId}`,
+            headers: authz(owner.token),
+          })
+        ).statusCode,
+        200
+      );
+      assert.equal((await app.inject({ method: "GET", url: `/api/v1/community/lists/${secondSlug}` })).statusCode, 404);
+      const leftover = await pool.query<{ n: number }>(
+        `SELECT COUNT(*)::int AS n FROM community_list_items WHERE list_id = $1`,
+        [secondId]
+      );
+      assert.equal(leftover.rows[0].n, 0);
+    } finally {
+      await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [
+        [owner.id, viewer.id, viewer2.id, viewer3.id],
+      ]);
+    }
+  });
+
   await t.test("register without email succeeds and allows username login", async () => {
     const uNoEmail = `noemail_${suffix}`;
     const pw = "NoEmailPass123!";
