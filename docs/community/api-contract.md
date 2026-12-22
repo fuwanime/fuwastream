@@ -206,10 +206,15 @@ Lists saved by the caller, newest save first: cursor `<savedAtMs>|<listId>`. Lis
   newLists7d, wecu, likes7d, saves7d, follows7d, visitsTotal, visits7d) + topLists. Admin = Google-authenticated
   account (`users.google_sub IS NOT NULL`) whose verified email is in `ADMIN_EMAILS` (default
   `fuwanimereal@gmail.com`); password-only accounts are never admin. Web admin login is Google-only:
-  `/api/v1/auth/google/start?platform=web` → Google OAuth → callback rejects non-allowlisted emails with
+  `/api/v1/auth/google/start?platform=web&mode=admin` → Google OAuth → callback rejects non-allowlisted emails with
   `/admin?error=not_admin` (no session/code created) or redirects allowed admins to `/admin?code=...`, which the
   dashboard exchanges via `/api/admin/proxy` → `/api/v1/auth/google/exchange` (admin-only code, 403 if no longer admin).
-  The dashboard lives at `/admin` (noindex) and talks to the API only through the same-origin allowlisted proxy.
+  Without `mode=admin`, `platform=web` is the normal web-client login: verified Google accounts are created/linked and
+  redirected to `/akun?code=...`, exchanged by the same endpoint without the admin-only check.
+  The dashboard lives at `/admin` (noindex) and talks to the API only through the same-origin allowlisted proxy. The web
+  client itself uses `/api/proxy/*` (account, sync, comments, community allowlist) and stores tokens in localStorage; the
+  site edge only forwards GET/POST, so CHROME DELETE calls are sent as POST + `X-Fuwa-Method: DELETE` and translated by
+  the proxy.
 
 ## Open decisions (tracked in prd-revisions.md)
 
