@@ -6,6 +6,7 @@ import {
   type ListVisibility,
   type NormalizedCommunityItem,
 } from "../../schemas/community.js";
+import { insertActivity } from "./activities.js";
 import { getListDetailById, type ListDetailDto } from "./discovery.js";
 import { generateSlug } from "./slugs.js";
 import { withTransaction } from "./tx.js";
@@ -93,6 +94,9 @@ export async function createList(ownerId: string, input: CreateListInput): Promi
         );
         const id = inserted.rows[0].id;
         await insertItems(client, id, items);
+        if (input.visibility === "public") {
+          await insertActivity(client, { actorId: ownerId, type: "published_collection", targetListId: id });
+        }
         return { id, existed: false };
       } catch (err: unknown) {
         const pgErr = err as { code?: string; constraint?: string };
@@ -117,8 +121,8 @@ export async function createList(ownerId: string, input: CreateListInput): Promi
 
 export async function updateList(ownerId: string, id: string, input: UpdateListInput): Promise<UpdateListResult> {
   const outcome = await withTransaction(async (client) => {
-    const current = await client.query<{ version: number }>(
-      `SELECT version FROM community_lists WHERE id = $1 AND owner_id = $2 FOR UPDATE`,
+    const current = await client.query<{ version: number; visibility: string; status: string }>(
+      `SELECT version, visibility, status FROM community_lists WHERE id = $1 AND owner_id = $2 FOR UPDATE`,
       [id, ownerId]
     );
     const row = current.rows[0];
@@ -141,6 +145,9 @@ export async function updateList(ownerId: string, id: string, input: UpdateListI
       `UPDATE community_lists SET ${sets.join(", ")} WHERE id = $${params.length - 1} AND owner_id = $${params.length}`,
       params
     );
+    if (input.visibility === "public" && row.visibility !== "public" && row.status === "published") {
+      await insertActivity(client, { actorId: ownerId, type: "published_collection", targetListId: id });
+    }
     return { ok: true as const };
   });
   if (!outcome.ok) {

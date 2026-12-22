@@ -127,6 +127,30 @@ export const resolveReportSchema = z.object({
   hideList: z.boolean().optional(),
 });
 
+export const publicProfileUpdateSchema = z
+  .object({
+    bio: z.string().trim().max(200).optional(),
+    isPublic: z.boolean().optional(),
+    showFollowers: z.boolean().optional(),
+    showActivity: z.boolean().optional(),
+  })
+  .refine(
+    (value) =>
+      value.bio !== undefined ||
+      value.isPublic !== undefined ||
+      value.showFollowers !== undefined ||
+      value.showActivity !== undefined,
+    { message: "Nothing to update" }
+  );
+
+export type PublicProfileUpdateInput = z.infer<typeof publicProfileUpdateSchema>;
+
+export const communityFeedQuerySchema = z.object({
+  scope: z.enum(["global", "following"]).default("global"),
+  limit: z.coerce.number().int().min(1).max(COMMUNITY_LIMITS.pageMax).default(COMMUNITY_LIMITS.pageDefault),
+  cursor: z.string().max(240).optional(),
+});
+
 /** Canonical keys are compared lower-cased/trimmed; the client sends `matchKey(title)` output. */
 export function normalizeCanonicalKey(key: string): string {
   return key.trim().toLowerCase();

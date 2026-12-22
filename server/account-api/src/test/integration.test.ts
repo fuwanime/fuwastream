@@ -1406,6 +1406,241 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     }
   });
 
+  await t.test("community social: profiles, follows, feed privacy, share analytics and admin overview", async () => {
+    const s = `${Date.now().toString(36)}${Math.floor(Math.random() * 10_000)}`;
+    const makeAccount = async (prefix: string) => {
+      const username = `${prefix}_${s}`;
+      const id = (
+        await pool.query<{ id: string }>(`INSERT INTO users (username, password_hash) VALUES ($1, 'scrypt:00:00') RETURNING id`, [username])
+      ).rows[0].id;
+      const sid = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO user_sessions (user_id, token_hash, device_name, expires_at)
+           VALUES ($1, $2, 'Device-Social', now() + interval '1 day') RETURNING id`,
+          [id, hashToken(generateRefreshToken())]
+        )
+      ).rows[0].id;
+      return { id, username, token: await signAccessToken(id, sid) };
+    };
+    const owner = await makeAccount("so_owner");
+    const fan = await makeAccount("so_fan");
+    const viewer = await makeAccount("so_viewer");
+    const authz = (token: string) => ({ authorization: `Bearer ${token}` });
+    const item = (key: string, overrides: Record<string, unknown> = {}) => ({
+      mediaType: "anime",
+      canonicalKey: key,
+      title: `T ${key}`,
+      posterUrl: `https://example.com/${key}.jpg`,
+      ...overrides,
+    });
+    const feedJson = async (scope: string, token?: string) => {
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/feed?scope=${scope}&limit=50`,
+        headers: token ? authz(token) : {},
+      });
+      return res;
+    };
+    try {
+      const pub = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/lists",
+        headers: authz(owner.token),
+        payload: { title: `Social Pub ${s}`, category: "fantasy", visibility: "public", items: [item("frieren")] },
+      });
+      assert.equal(pub.statusCode, 201);
+      const pubList = pub.json().list;
+      const unl = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/lists",
+        headers: authz(owner.token),
+        payload: {
+          title: `Social Unl ${s}`,
+          category: "romance",
+          visibility: "unlisted",
+          items: [item("onepiece", { mediaType: "manga", posterUrl: null })],
+        },
+      });
+      const unlList = unl.json().list;
+
+      // Public profile: allowlisted fields only, public lists only, settings toggles.
+      let res = await app.inject({ method: "GET", url: `/api/v1/community/profiles/${owner.username}` });
+      assert.equal(res.statusCode, 200);
+      assert.deepEqual(res.json().profile.lists.map((l: { slug: string }) => l.slug), [pubList.slug]);
+      assert.equal(res.json().profile.isSelf, false);
+      assert.equal(res.json().profile.followers, 0);
+      assert.equal(res.json().profile.publicLists, 1);
+      res = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/profiles/me",
+        headers: authz(owner.token),
+        payload: { bio: "Anime fan", showFollowers: false },
+      });
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.json().profile.bio, "Anime fan");
+      res = await app.inject({ method: "GET", url: `/api/v1/community/profiles/${owner.username}` });
+      assert.equal(res.json().profile.followers, null);
+      assert.equal((await app.inject({ method: "GET", url: `/api/v1/community/profiles/${owner.username}/followers` })).statusCode, 404);
+      res = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/profiles/${owner.username}`,
+        headers: authz(owner.token),
+      });
+      assert.equal(res.json().profile.isSelf, true);
+      assert.equal(res.json().profile.followers, 0);
+      assert.equal(
+        (
+          await app.inject({
+            method: "GET",
+            url: `/api/v1/community/profiles/${owner.username}/followers`,
+            headers: authz(owner.token),
+          })
+        ).statusCode,
+        200
+      );
+      assert.equal(
+        (await app.inject({ method: "POST", url: "/api/v1/community/profiles/me", headers: authz(owner.token), payload: {} }))
+          .statusCode,
+        400
+      );
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/community/profiles/me",
+        headers: authz(owner.token),
+        payload: { showFollowers: true },
+      });
+
+      // Follows: auth/self/unknown guards, idempotency, follower/following lists.
+      assert.equal((await app.inject({ method: "POST", url: `/api/v1/community/profiles/${owner.username}/follow` })).statusCode, 401);
+      assert.equal(
+        (await app.inject({ method: "POST", url: `/api/v1/community/profiles/${owner.username}/follow`, headers: authz(owner.token) }))
+          .statusCode,
+        400
+      );
+      assert.equal(
+        (await app.inject({ method: "POST", url: `/api/v1/community/profiles/nobody_${s}/follow`, headers: authz(fan.token) }))
+          .statusCode,
+        404
+      );
+      res = await app.inject({ method: "POST", url: `/api/v1/community/profiles/${owner.username}/follow`, headers: authz(fan.token) });
+      assert.deepEqual(res.json(), { following: true, followers: 1 });
+      res = await app.inject({ method: "POST", url: `/api/v1/community/profiles/${owner.username}/follow`, headers: authz(fan.token) });
+      assert.deepEqual(res.json(), { following: true, followers: 1 });
+      res = await app.inject({ method: "GET", url: `/api/v1/community/profiles/${owner.username}/followers` });
+      assert.equal(res.json().items.length, 1);
+      assert.equal(res.json().items[0].user.username, fan.username);
+      assert.equal(res.json().items[0].isFollowing, false);
+      await app.inject({ method: "POST", url: `/api/v1/community/profiles/${fan.username}/follow`, headers: authz(viewer.token) });
+      res = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/profiles/${owner.username}/followers`,
+        headers: authz(viewer.token),
+      });
+      assert.equal(res.json().items[0].isFollowing, true);
+      res = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/profiles/${fan.username}/following`,
+        headers: authz(fan.token),
+      });
+      assert.equal(res.json().items[0].user.username, owner.username);
+
+      // Activity feed: explicit events only, privacy filtering, scope=following auth.
+      let feed = await feedJson("global");
+      assert.equal(feed.statusCode, 200);
+      let items = feed.json().items as { type: string; actor: { username: string }; list?: { slug: string }; targetUser?: { username: string } }[];
+      assert.ok(items.some((a) => a.type === "published_collection" && a.list?.slug === pubList.slug && a.actor.username === owner.username));
+      assert.ok(!items.some((a) => a.list?.slug === unlList.slug));
+      assert.ok(items.some((a) => a.type === "followed_user" && a.actor.username === fan.username && a.targetUser?.username === owner.username));
+      assert.ok(items.some((a) => a.type === "followed_user" && a.actor.username === viewer.username && a.targetUser?.username === fan.username));
+      assert.equal((await feedJson("following")).statusCode, 401);
+      feed = await feedJson("following", fan.token);
+      items = feed.json().items;
+      assert.ok(items.some((a) => a.type === "published_collection" && a.list?.slug === pubList.slug));
+      assert.ok(!items.some((a) => a.actor.username === viewer.username));
+      assert.equal((await feedJson("global")).json().items.some((a: { id: string }) => a.id.length > 0), true);
+
+      // Like/unlike adds/removes liked_collection.
+      await app.inject({ method: "POST", url: `/api/v1/community/lists/${pubList.id}/like`, headers: authz(fan.token) });
+      feed = await feedJson("global");
+      assert.ok(feed.json().items.some((a: { type: string; actor: { username: string }; list?: { slug: string } }) => a.type === "liked_collection" && a.actor.username === fan.username && a.list?.slug === pubList.slug));
+      await app.inject({ method: "DELETE", url: `/api/v1/community/lists/${pubList.id}/like`, headers: authz(fan.token) });
+      feed = await feedJson("global");
+      assert.ok(!feed.json().items.some((a: { type: string; actor: { username: string } }) => a.type === "liked_collection" && a.actor.username === fan.username));
+
+      // showActivity=false and isPublic=false hide the actor and their events.
+      await app.inject({ method: "POST", url: "/api/v1/community/profiles/me", headers: authz(owner.token), payload: { showActivity: false } });
+      feed = await feedJson("global");
+      assert.ok(!feed.json().items.some((a: { actor: { username: string } }) => a.actor.username === owner.username));
+      await app.inject({ method: "POST", url: "/api/v1/community/profiles/me", headers: authz(owner.token), payload: { showActivity: true } });
+      await app.inject({ method: "POST", url: "/api/v1/community/profiles/me", headers: authz(owner.token), payload: { isPublic: false } });
+      assert.equal((await app.inject({ method: "GET", url: `/api/v1/community/profiles/${owner.username}` })).statusCode, 404);
+      assert.equal(
+        (await app.inject({ method: "GET", url: `/api/v1/community/profiles/${owner.username}`, headers: authz(owner.token) })).statusCode,
+        200
+      );
+      await app.inject({ method: "POST", url: "/api/v1/community/profiles/me", headers: authz(owner.token), payload: { isPublic: true } });
+
+      // Unfollow removes the activity and relation.
+      res = await app.inject({ method: "DELETE", url: `/api/v1/community/profiles/${owner.username}/follow`, headers: authz(fan.token) });
+      assert.deepEqual(res.json(), { following: false, followers: 0 });
+      feed = await feedJson("global");
+      assert.ok(!feed.json().items.some((a: { type: string; actor: { username: string }; targetUser?: { username: string } }) => a.type === "followed_user" && a.actor.username === fan.username && a.targetUser?.username === owner.username));
+
+      // Share visits: public/unlisted counted; private/unknown 404; analytics owner/admin only.
+      for (let i = 0; i < 3; i++) {
+        assert.equal((await app.inject({ method: "POST", url: `/api/v1/community/lists/${pubList.slug}/visit` })).statusCode, 200);
+      }
+      assert.equal((await app.inject({ method: "POST", url: `/api/v1/community/lists/${unlList.slug}/visit` })).statusCode, 200);
+      await pool.query(`UPDATE community_lists SET visibility = 'private' WHERE id = $1`, [unlList.id]);
+      assert.equal((await app.inject({ method: "POST", url: `/api/v1/community/lists/${unlList.slug}/visit` })).statusCode, 404);
+      assert.equal((await app.inject({ method: "POST", url: `/api/v1/community/lists/nope-${s}/visit` })).statusCode, 404);
+      assert.equal((await app.inject({ method: "GET", url: `/api/v1/community/lists/${pubList.id}/analytics` })).statusCode, 401);
+      res = await app.inject({
+        method: "GET",
+        url: `/api/v1/community/lists/${pubList.id}/analytics`,
+        headers: authz(owner.token),
+      });
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.json().totalVisits, 3);
+      assert.equal(res.json().visits7d, 3);
+      assert.equal(res.json().visits30d, 3);
+      assert.equal(res.json().daily[0].visits, 3);
+      assert.equal(
+        (await app.inject({ method: "GET", url: `/api/v1/community/lists/${pubList.id}/analytics`, headers: authz(viewer.token) }))
+          .statusCode,
+        404
+      );
+
+      // Admin overview metrics and access control.
+      const prevAdmins = process.env.ADMIN_USER_IDS;
+      process.env.ADMIN_USER_IDS = viewer.id;
+      try {
+        assert.equal((await app.inject({ method: "GET", url: "/api/v1/community/admin/overview", headers: authz(owner.token) })).statusCode, 403);
+        res = await app.inject({ method: "GET", url: "/api/v1/community/admin/overview", headers: authz(viewer.token) });
+        assert.equal(res.statusCode, 200);
+        const ov = res.json();
+        assert.ok(ov.metrics.publicLists >= 1);
+        assert.ok(ov.metrics.follows7d >= 1);
+        assert.ok(ov.metrics.wecu >= 2);
+        assert.ok(ov.metrics.visitsTotal >= 4);
+        assert.ok(ov.metrics.visits7d >= 4);
+        const topPub = ov.topLists.find((l: { slug: string }) => l.slug === pubList.slug);
+        assert.ok(topPub);
+        assert.equal(topPub.visitsTotal, 3);
+        assert.equal(topPub.ownerUsername, owner.username);
+        assert.equal(
+          (await app.inject({ method: "GET", url: `/api/v1/community/lists/${pubList.id}/analytics`, headers: authz(viewer.token) })).statusCode,
+          200
+        );
+      } finally {
+        if (prevAdmins === undefined) delete process.env.ADMIN_USER_IDS;
+        else process.env.ADMIN_USER_IDS = prevAdmins;
+      }
+    } finally {
+      await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[owner.id, fan.id, viewer.id]]);
+    }
+  });
+
   await t.test("register without email succeeds and allows username login", async () => {
     const uNoEmail = `noemail_${suffix}`;
     const pw = "NoEmailPass123!";

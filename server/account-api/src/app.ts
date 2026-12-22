@@ -3,6 +3,7 @@ import { pool } from "./db/pool.js";
 import { authRoutes } from "./routes/auth.js";
 import { commentRoutes } from "./routes/comments.js";
 import { communityRoutes } from "./routes/community.js";
+import { communitySocialRoutes } from "./routes/communitySocial.js";
 import { donateRoutes } from "./routes/donate.js";
 import { googleAuthRoutes } from "./routes/googleAuth.js";
 import { profileRoutes } from "./routes/profile.js";
@@ -32,5 +33,6 @@ export async function buildApp(options?: { logger?: boolean }): Promise<FastifyI
   await app.register(donateRoutes);
   await app.register(commentRoutes);
   await app.register(communityRoutes);
+  await app.register(communitySocialRoutes);
   return app;
 }

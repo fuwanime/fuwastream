@@ -453,4 +453,34 @@ export async function listSavedLists(
     hasMore,
     nextCursor: hasMore && last ? `${last.saved_at_ts}|${last.id}` : null,
   };
-}
+  }
+
+  /** Public published lists owned by [ownerId], newest first (used by public profile pages). */
+  export async function listPublicListsByOwner(
+  ownerId: string,
+  viewerId: string | null,
+  limit = 20
+  ): Promise<ListCardDto[]> {
+  const { rows } = await pool.query<ListCardRow>(
+  `SELECT ${cardColumns("$2")} ${CARD_FROM}
+    WHERE l.owner_id = $1 AND l.status = 'published' AND l.visibility = 'public'
+    ORDER BY l.published_at DESC, l.id DESC
+    LIMIT $3`,
+  [ownerId, viewerId, limit]
+  );
+  return rows.map(toListCard);
+  }
+
+  /** Batch-loads public published list cards by id for the activity feed. */
+  export async function listCardsByIds(
+  ids: string[],
+  viewerId: string | null
+  ): Promise<Map<string, ListCardDto>> {
+  if (ids.length === 0) return new Map();
+  const { rows } = await pool.query<ListCardRow>(
+  `SELECT ${cardColumns("$2")} ${CARD_FROM}
+    WHERE l.id = ANY($1::uuid[]) AND l.status = 'published' AND l.visibility = 'public'`,
+  [ids, viewerId]
+  );
+  return new Map(rows.map((row) => [row.id, toListCard(row)]));
+  }
