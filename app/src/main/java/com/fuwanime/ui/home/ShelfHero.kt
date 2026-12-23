@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -13,6 +14,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -57,14 +59,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -91,6 +97,7 @@ import com.fuwanime.ui.motion.Motion
 import com.fuwanime.ui.motion.pressScale
 import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.theme.rememberAnimeSeed
+import com.fuwanime.util.loadBitmap
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -102,9 +109,11 @@ data class ShelfItem(
     val key: String,
     val title: String,
     val poster: String,
-    /** Short label above the title, e.g. "#1 musim ini". */
+    /** Short label on the cover, e.g. "#1 musim ini". */
     val label: String,
     val meta: String,
+    /** What is new about the title right now, e.g. "Ep 12 · 2 jam lalu"; null when there is nothing to tell. */
+    val note: String? = null,
     val action: String,
     val actionIcon: ImageVector = Icons.Rounded.PlayArrow,
     /** Watched part of the episode (0..1); null for titles not started. */
@@ -119,7 +128,8 @@ private const val ADVANCE_MS = 6_000L
 private const val COVER_RATIO = 0.7f
 private val SpineWidth = 48.dp
 private val CaseGap = 10.dp
-private val ShelfInset = 20.dp
+private val ShelfTop = 14.dp
+private val LipHeight = 10.dp
 
 // The hinge side stays tighter than the free side, so a turning case reads as one solid object.
 private val CoverShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp)
@@ -138,12 +148,37 @@ internal fun rememberTouchExplorationOn(): Boolean {
     return on
 }
 
-/** Soft light in the accent colour behind the shelf. */
+/** The selected poster as a soft wash of colour, faded into the page on every side so no edge shows. */
 @Composable
-private fun Modifier.shelfLamp(): Modifier {
-    val glow = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
-    return drawBehind {
-        drawRect(Brush.radialGradient(listOf(glow, Color.Transparent), center = Offset(size.width / 2f, size.height * 0.34f), radius = size.width * 0.8f))
+private fun BoxScope.ShelfBackdrop(poster: String) {
+    val context = LocalContext.current
+    val page = MaterialTheme.colorScheme.background
+    val glow = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+    val reduceMotion = LocalReduceMotion.current
+    // Keeps the last picture until the next one is ready, so the colour never drops out in between.
+    var wash by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(poster) { loadBitmap(context, poster, 64)?.let { wash = it.asImageBitmap() } }
+    Box(
+        Modifier.matchParentSize().drawWithContent {
+            drawContent()
+            drawRect(Brush.radialGradient(listOf(glow, Color.Transparent), center = Offset(size.width / 2f, size.height * 0.34f), radius = size.width * 0.8f))
+            drawRect(
+                Brush.verticalGradient(
+                    0f to page,
+                    0.16f to page.copy(alpha = 0.5f),
+                    0.5f to page.copy(alpha = 0.42f),
+                    0.78f to page.copy(alpha = 0.8f),
+                    1f to page,
+                ),
+            )
+        },
+    ) {
+        Crossfade(wash, animationSpec = tween(if (reduceMotion) 0 else 700), label = "shelfBackdrop") { image ->
+            if (image != null) {
+                // Tiny on purpose: scaling it up is most of the blur, also where Modifier.blur does nothing (below Android 12).
+                Image(image, null, Modifier.fillMaxSize().blur(32.dp), contentScale = ContentScale.Crop, alpha = 0.8f)
+            }
+        }
     }
 }
 
@@ -162,25 +197,24 @@ fun ShelfHero(
 ) {
     if (items.isEmpty()) return
     val count = items.size
-    val last = count - 1
-    var saved by rememberSaveable { mutableIntStateOf(0) }
-    val current = saved.coerceIn(0, last)
-    val position = remember { Animatable(current.toFloat()) }
+    val loops = shelfLoops(count)
+    // The place on the shelf, not the item: a looping shelf counts on past its last case.
+    var slot by rememberSaveable { mutableIntStateOf(0) }
+    val current = shelfIndex(count, slot)
+    val position = remember { Animatable(slot.toFloat()) }
     var dragging by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val reduceMotion = LocalReduceMotion.current
     val talkBackOn = rememberTouchExplorationOn()
 
-    // The shelf can shrink when a refresh brings fewer titles.
+    // A refresh can bring more or fewer titles; the place then starts again from the item it stands for.
     LaunchedEffect(count) {
-        if (saved > last) {
-            saved = last
-            position.snapTo(last.toFloat())
-        }
+        slot = shelfIndex(count, slot)
+        position.snapTo(slot.toFloat())
     }
 
     fun settle(target: Int, velocity: Float = 0f) {
-        saved = target
+        slot = target
         scope.launch {
             if (reduceMotion) {
                 position.snapTo(target.toFloat())
@@ -192,10 +226,10 @@ fun ShelfHero(
 
     if (autoAdvance) {
         // Keyed on the selection too, so a title the user just picked always gets its full time.
-        LaunchedEffect(count, current, dragging, talkBackOn, reduceMotion) {
+        LaunchedEffect(count, slot, dragging, talkBackOn, reduceMotion) {
             if (heroAutoAdvance(count, dragging, talkBackOn, reduceMotion)) {
                 delay(ADVANCE_MS)
-                settle((current + 1) % count)
+                settle(if (loops) slot + 1 else (slot + 1) % count)
             }
         }
     }
@@ -208,75 +242,84 @@ fun ShelfHero(
     // One case further per this much drag: close to how far the shelf itself slides between two cases.
     val step = caseSize.cover * 0.6f
     val flick = with(density) { 400.dp.toPx() }
-    var dragStart by remember { mutableIntStateOf(current) }
+    var dragStart by remember { mutableIntStateOf(slot) }
     val dragState = rememberDraggableState { delta ->
         scope.launch {
             val next = (position.value - delta / step).coerceIn(dragStart - 1f, dragStart + 1f)
-            position.snapTo(next.coerceIn(-0.12f, last + 0.12f))
+            position.snapTo(if (loops) next else next.coerceIn(-0.12f, count - 1 + 0.12f))
         }
     }
 
-    Column(modifier.fillMaxWidth().shelfLamp(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(coverHeight + ShelfInset * 2)
-                .clipToBounds()
-                .draggable(
-                    state = dragState,
-                    orientation = Orientation.Horizontal,
-                    enabled = count > 1,
-                    onDragStarted = {
-                        dragStart = current
-                        dragging = true
-                    },
-                    onDragStopped = { velocity ->
-                        dragging = false
-                        settle(shelfSettle(count, dragStart, position.value, velocity, flick), -velocity / step)
-                    },
-                )
-                .selectableGroup(),
-            contentAlignment = Alignment.Center,
-        ) {
-            items.forEachIndexed { index, item ->
-                key(item.key) {
-                    ShelfCase(
-                        item = item,
-                        index = index,
-                        count = count,
-                        selected = index == current,
-                        position = { position.value },
-                        caseSize = caseSize,
-                        coverModifier = Modifier.size(coverWidth, coverHeight),
-                        spineModifier = Modifier.size(SpineWidth, coverHeight),
-                        spineLength = coverHeight,
-                        onSelect = { settle(index) },
-                        onOpen = { onOpen(index) },
+    Box(modifier.fillMaxWidth()) {
+        ShelfBackdrop(items[current].poster)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            // Not clipped: a turning case comes forward and reaches a little past its own height.
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = ShelfTop)
+                    .height(coverHeight)
+                    .draggable(
+                        state = dragState,
+                        orientation = Orientation.Horizontal,
+                        enabled = count > 1,
+                        onDragStarted = {
+                            dragStart = slot
+                            dragging = true
+                        },
+                        onDragStopped = { velocity ->
+                            dragging = false
+                            settle(shelfSettle(count, dragStart, position.value, velocity, flick), -velocity / step)
+                        },
                     )
+                    .selectableGroup(),
+                contentAlignment = Alignment.Center,
+            ) {
+                items.forEachIndexed { index, item ->
+                    key(item.key) {
+                        ShelfCase(
+                            item = item,
+                            index = index,
+                            count = count,
+                            selected = index == current,
+                            position = { position.value },
+                            caseSize = caseSize,
+                            coverModifier = Modifier.size(coverWidth, coverHeight),
+                            spineModifier = Modifier.size(SpineWidth, coverHeight),
+                            spineLength = coverHeight,
+                            onSelect = { settle(shelfSlot(count, index, position.value)) },
+                            onOpen = { onOpen(index) },
+                        )
+                    }
                 }
             }
-        }
-        ShelfLip()
-        Crossfade(
-            current,
-            animationSpec = if (reduceMotion) tween(0) else tween(Motion.Short),
-            label = "shelfInfo",
-        ) { shown ->
-            items.getOrNull(shown)?.let { item ->
-                ShelfInfo(item, onOpen = { onOpen(shown) }, onToggleFavorite = { onToggleFavorite(shown) })
+            ShelfLip()
+            val hasNotes = items.any { it.note != null }
+            Crossfade(
+                current,
+                animationSpec = if (reduceMotion) tween(0) else tween(Motion.Short),
+                label = "shelfInfo",
+            ) { shown ->
+                items.getOrNull(shown)?.let { item ->
+                    ShelfInfo(item, hasNotes, onOpen = { onOpen(shown) }, onToggleFavorite = { onToggleFavorite(shown) })
+                }
             }
         }
     }
 }
 
-/** The edge the cases stand on: a lit rim that fades into the background. */
+/** The board the cases stand on, from edge to edge: a lit rim with its own shade falling on the wall below. */
 @Composable
 private fun ShelfLip() {
     val colors = MaterialTheme.colorScheme
+    val rim = lerp(colors.surfaceContainerHighest, colors.primary, 0.28f)
+    val shade = Color.Black.copy(alpha = 0.28f)
     Box(
-        Modifier.padding(horizontal = 24.dp).fillMaxWidth().height(10.dp)
-            .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 20.dp, bottomEnd = 20.dp))
-            .background(Brush.verticalGradient(listOf(colors.surfaceContainerHighest, colors.surfaceContainerLow))),
+        Modifier.fillMaxWidth().height(LipHeight).drawBehind {
+            drawRect(Brush.verticalGradient(listOf(shade, Color.Transparent), startY = size.height, endY = size.height * 2.6f), topLeft = Offset(0f, size.height), size = Size(size.width, size.height * 1.6f))
+            drawRect(Brush.horizontalGradient(listOf(colors.surfaceContainerHigh, rim, colors.surfaceContainerHigh)))
+            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent, Color.Black.copy(alpha = 0.18f))))
+        },
     )
 }
 
@@ -297,20 +340,21 @@ private fun ShelfCase(
 ) {
     val livePosition by rememberUpdatedState(position)
     // Covers far from the front are edge-on; skipping them keeps their images out of memory.
-    val near by remember(index) { derivedStateOf { abs(index - livePosition()) < 1.6f } }
+    val near by remember(index, count) { derivedStateOf { abs(shelfSlot(count, index, livePosition()) - livePosition()) < 1.6f } }
     val coverPress = remember { MutableInteractionSource() }
 
     if (near) {
         Box(
             coverModifier
                 .graphicsLayer {
-                    val angle = shelfAngle(index, livePosition())
+                    val slot = shelfSlot(count, index, livePosition())
+                    val angle = shelfAngle(slot, livePosition())
                     transformOrigin = TransformOrigin(0f, 0.5f)
                     cameraDistance = 14f
                     rotationY = angle
-                    translationX = shelfJoint(count, index, livePosition(), caseSize) + caseSize.cover / 2f
+                    translationX = shelfJoint(slot, livePosition(), caseSize) + caseSize.cover / 2f
                     alpha = if (angle > 89f) 0f else 1f
-                    shadowElevation = 14.dp.toPx() * shelfFront(index, livePosition())
+                    shadowElevation = 14.dp.toPx() * shelfFront(slot, livePosition())
                     shape = CoverShape
                 }
                 .then(
@@ -318,7 +362,7 @@ private fun ShelfCase(
                         Modifier
                             .pressScale(coverPress)
                             .clickable(coverPress, indication = null, onClickLabel = item.action, role = Role.Button, onClick = onOpen)
-                            .semantics { contentDescription = item.title }
+                            .semantics { contentDescription = "${item.label}, ${item.title}" }
                     } else {
                         Modifier.clearAndSetSemantics {}
                     },
@@ -333,11 +377,12 @@ private fun ShelfCase(
                     // The cover falls into shade as it turns away.
                     .drawWithContent {
                         drawContent()
-                        drawRect(Color.Black, alpha = 0.45f * shelfAngle(index, livePosition()) / 90f)
+                        drawRect(Color.Black, alpha = 0.45f * shelfAngle(shelfSlot(count, index, livePosition()), livePosition()) / 90f)
                     },
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
             )
+            CoverMarks(item)
         }
     }
 
@@ -346,12 +391,13 @@ private fun ShelfCase(
     Box(
         spineModifier
             .graphicsLayer {
-                val angle = shelfAngle(index, livePosition())
+                val slot = shelfSlot(count, index, livePosition())
+                val angle = shelfAngle(slot, livePosition())
                 transformOrigin = TransformOrigin(1f, 0.5f)
                 cameraDistance = 14f
                 rotationY = angle - 90f
-                translationX = shelfJoint(count, index, livePosition(), caseSize) - caseSize.spine / 2f
-                alpha = if (angle < 1f) 0f else 1f
+                translationX = shelfJoint(slot, livePosition(), caseSize) - caseSize.spine / 2f
+                alpha = if (angle < 1f) 0f else shelfEdge(count, slot, livePosition())
             }
             .clip(SpineShape)
             .background(spine)
@@ -393,18 +439,67 @@ private fun spineColor(poster: String): Color {
     return seed?.let { lerp(base, it, 0.26f) } ?: base
 }
 
+/** What the cover itself tells: its label in the corner and, for a started episode, how far it was watched. */
 @Composable
-private fun ShelfInfo(item: ShelfItem, onOpen: () -> Unit, onToggleFavorite: () -> Unit) {
+private fun BoxScope.CoverMarks(item: ShelfItem) {
     val colors = MaterialTheme.colorScheme
-    val titleStyle = MaterialTheme.typography.headlineSmall
-    // Two lines are always reserved, so the feed below never jumps when the shelf moves on.
-    val titleHeight = with(LocalDensity.current) { (titleStyle.lineHeight * 2).toDp() }
+    Text(
+        item.label,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.Bold,
+        color = colors.onPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(start = 10.dp, top = 10.dp, end = 28.dp)
+            .clip(CircleShape)
+            .background(colors.primary)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            // Already part of what the cover says as a whole.
+            .clearAndSetSemantics {},
+    )
+    if (item.progress != null) {
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .clip(CoverShape)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
+                .padding(start = 12.dp, end = 24.dp, top = 28.dp, bottom = 14.dp),
+        ) {
+            LinearProgressIndicator(
+                progress = { item.progress },
+                modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+                color = colors.primary,
+                trackColor = Color.White.copy(alpha = 0.3f),
+                drawStopIndicator = {},
+                gapSize = 0.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit, onToggleFavorite: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val titleStyle = MaterialTheme.typography.titleLarge
+    val metaStyle = MaterialTheme.typography.bodySmall
+    val noteStyle = MaterialTheme.typography.labelLarge
+    // Room for a two-line title is always kept, so the feed below never jumps when the shelf moves on; a shorter
+    // text sits in the middle of it.
+    val textHeight = with(LocalDensity.current) {
+        (titleStyle.lineHeight * 2).toDp() + metaStyle.lineHeight.toDp() + if (reserveNote) noteStyle.lineHeight.toDp() + 4.dp else 0.dp
+    }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 18.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(item.label, style = MaterialTheme.typography.labelLarge, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.padding(top = 4.dp).heightIn(min = titleHeight), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.heightIn(min = textHeight),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
                 item.title,
                 style = titleStyle,
@@ -414,26 +509,19 @@ private fun ShelfInfo(item: ShelfItem, onOpen: () -> Unit, onToggleFavorite: () 
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-        Text(
-            item.meta,
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 4.dp),
-        )
-        Box(Modifier.padding(top = 12.dp).height(4.dp), contentAlignment = Alignment.Center) {
-            if (item.progress != null) {
-                LinearProgressIndicator(
-                    progress = { item.progress },
-                    modifier = Modifier.width(168.dp).height(4.dp).clip(CircleShape),
-                    color = colors.primary,
-                    trackColor = colors.surfaceContainerHighest,
-                    drawStopIndicator = {},
-                    gapSize = 0.dp,
-                )
+            Text(
+                item.meta,
+                style = metaStyle,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (item.note != null) {
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.size(6.dp).background(colors.primary, CircleShape))
+                    Text(item.note, style = noteStyle, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
         Row(
@@ -443,16 +531,16 @@ private fun ShelfInfo(item: ShelfItem, onOpen: () -> Unit, onToggleFavorite: () 
         ) {
             Button(
                 onClick = onOpen,
-                modifier = Modifier.heightIn(min = 52.dp).widthIn(min = 168.dp),
+                modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 176.dp),
                 shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
+                contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
             ) {
                 Icon(item.actionIcon, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(item.action, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (item.favorite != null) {
-                FilledTonalIconButton(onClick = onToggleFavorite, modifier = Modifier.size(52.dp), shape = CircleShape) {
+                FilledTonalIconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp), shape = CircleShape) {
                     Icon(
                         if (item.favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         stringResource(if (item.favorite) R.string.manga_favorite_remove else R.string.manga_favorite_add),
@@ -471,7 +559,7 @@ fun ShelfHeroSkeleton(modifier: Modifier = Modifier) {
     val coverWidth = shelfCoverWidthDp(config.screenWidthDp, config.screenHeightDp).dp
     val coverHeight = coverWidth / COVER_RATIO
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(coverHeight + ShelfInset * 2).clipToBounds(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(top = ShelfTop).height(coverHeight).clipToBounds(), contentAlignment = Alignment.Center) {
             Row(
                 Modifier.requiredSize(coverWidth + (SpineWidth + CaseGap) * 4, coverHeight),
                 horizontalArrangement = Arrangement.spacedBy(CaseGap),
@@ -482,8 +570,8 @@ fun ShelfHeroSkeleton(modifier: Modifier = Modifier) {
             }
         }
         ShelfLip()
-        SkeletonBox(Modifier.padding(top = 32.dp).size(220.dp, 24.dp), CircleShape)
-        SkeletonBox(Modifier.padding(top = 14.dp).size(140.dp, 12.dp), CircleShape)
-        SkeletonBox(Modifier.padding(top = 34.dp).size(168.dp, 52.dp), CircleShape)
+        SkeletonBox(Modifier.padding(top = 34.dp).size(220.dp, 22.dp), CircleShape)
+        SkeletonBox(Modifier.padding(top = 12.dp).size(140.dp, 12.dp), CircleShape)
+        SkeletonBox(Modifier.padding(top = 32.dp).size(176.dp, 48.dp), CircleShape)
     }
 }
