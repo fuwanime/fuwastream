@@ -110,6 +110,7 @@ import com.fuwanime.ui.components.PosterCard
 import com.fuwanime.ui.components.PosterSkeleton
 import com.fuwanime.ui.components.TagChip
 import com.fuwanime.data.manga.Manga
+import com.fuwanime.data.manga.titleKey
 import com.fuwanime.ui.manga.mangaStatusLabel
 import com.fuwanime.ui.manga.toPoster
 import com.fuwanime.ui.motion.Motion
@@ -577,7 +578,7 @@ private fun ResultsGrid(
                         modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
                     )
                 }
-                items(state.mangaResults, key = { "manga-" + it.id }) { manga ->
+                items(state.mangaResults, key = { "manga-" + titleKey(it.title).ifEmpty { it.id } }) { manga ->
                     PosterCard(
                         manga.toPoster(),
                         onClick = { onMangaClick(manga.id, "manga-search") },
