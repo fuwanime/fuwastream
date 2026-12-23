@@ -3,8 +3,6 @@ package com.fuwanime.data.manga
 import com.fuwanime.util.runSuspendCatching
 import java.text.SimpleDateFormat
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -181,17 +179,16 @@ class WebtoonSource(private val client: OkHttpClient) : MangaSource {
         if (isWebtoonImage(url.toString())) mapOf("Referer" to WT_REFERER) else emptyMap()
 
     /** Body plus the final URL after redirects (webtoons.com redirects a wrong slug to the canonical one). */
-    private suspend fun getWithUrl(url: String): Pair<String, String> = withContext(Dispatchers.IO) {
+    private suspend fun getWithUrl(url: String): Pair<String, String> =
         client.newCall(
             Request.Builder().url(url)
                 .header("User-Agent", WT_UA)
                 .header("Referer", "https://m.webtoons.com/")
                 .build(),
-        ).execute().use { r ->
+        ).cancellable { r ->
             if (!r.isSuccessful) throw java.io.IOException("Webtoon HTTP ${r.code}")
             r.body?.string().orEmpty() to r.request.url.toString()
         }
-    }
 
     private suspend fun get(url: String): String = getWithUrl(url).first
 
