@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -59,18 +60,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -97,7 +92,7 @@ import com.fuwanime.ui.motion.Motion
 import com.fuwanime.ui.motion.pressScale
 import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.theme.rememberAnimeSeed
-import com.fuwanime.util.loadBitmap
+import com.fuwanime.ui.theme.shelfStage
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -129,7 +124,8 @@ private const val COVER_RATIO = 0.7f
 private val SpineWidth = 48.dp
 private val CaseGap = 10.dp
 private val ShelfTop = 14.dp
-private val LipHeight = 10.dp
+private val LipHeight = 6.dp
+private val StageShape = RoundedCornerShape(40.dp)
 
 // The hinge side stays tighter than the free side, so a turning case reads as one solid object.
 private val CoverShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp)
@@ -146,40 +142,6 @@ internal fun rememberTouchExplorationOn(): Boolean {
         onDispose { am.removeTouchExplorationStateChangeListener(l) }
     }
     return on
-}
-
-/** The selected poster as a soft wash of colour, faded into the page on every side so no edge shows. */
-@Composable
-private fun BoxScope.ShelfBackdrop(poster: String) {
-    val context = LocalContext.current
-    val page = MaterialTheme.colorScheme.background
-    val glow = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-    val reduceMotion = LocalReduceMotion.current
-    // Keeps the last picture until the next one is ready, so the colour never drops out in between.
-    var wash by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(poster) { loadBitmap(context, poster, 64)?.let { wash = it.asImageBitmap() } }
-    Box(
-        Modifier.matchParentSize().drawWithContent {
-            drawContent()
-            drawRect(Brush.radialGradient(listOf(glow, Color.Transparent), center = Offset(size.width / 2f, size.height * 0.34f), radius = size.width * 0.8f))
-            drawRect(
-                Brush.verticalGradient(
-                    0f to page,
-                    0.16f to page.copy(alpha = 0.5f),
-                    0.5f to page.copy(alpha = 0.42f),
-                    0.78f to page.copy(alpha = 0.8f),
-                    1f to page,
-                ),
-            )
-        },
-    ) {
-        Crossfade(wash, animationSpec = tween(if (reduceMotion) 0 else 700), label = "shelfBackdrop") { image ->
-            if (image != null) {
-                // Tiny on purpose: scaling it up is most of the blur, also where Modifier.blur does nothing (below Android 12).
-                Image(image, null, Modifier.fillMaxSize().blur(32.dp), contentScale = ContentScale.Crop, alpha = 0.8f)
-            }
-        }
-    }
 }
 
 /**
@@ -250,77 +212,76 @@ fun ShelfHero(
         }
     }
 
-    Box(modifier.fillMaxWidth()) {
-        ShelfBackdrop(items[current].poster)
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // Not clipped: a turning case comes forward and reaches a little past its own height.
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = ShelfTop)
-                    .height(coverHeight)
-                    .draggable(
-                        state = dragState,
-                        orientation = Orientation.Horizontal,
-                        enabled = count > 1,
-                        onDragStarted = {
-                            dragStart = slot
-                            dragging = true
-                        },
-                        onDragStopped = { velocity ->
-                            dragging = false
-                            settle(shelfSettle(count, dragStart, position.value, velocity, flick), -velocity / step)
-                        },
+    ShelfStage(modifier) {
+        // Not clipped: a turning case comes forward and reaches a little past its own height.
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(top = ShelfTop)
+                .height(coverHeight)
+                .draggable(
+                    state = dragState,
+                    orientation = Orientation.Horizontal,
+                    enabled = count > 1,
+                    onDragStarted = {
+                        dragStart = slot
+                        dragging = true
+                    },
+                    onDragStopped = { velocity ->
+                        dragging = false
+                        settle(shelfSettle(count, dragStart, position.value, velocity, flick), -velocity / step)
+                    },
+                )
+                .selectableGroup(),
+            contentAlignment = Alignment.Center,
+        ) {
+            items.forEachIndexed { index, item ->
+                key(item.key) {
+                    ShelfCase(
+                        item = item,
+                        index = index,
+                        count = count,
+                        selected = index == current,
+                        position = { position.value },
+                        caseSize = caseSize,
+                        coverModifier = Modifier.size(coverWidth, coverHeight),
+                        spineModifier = Modifier.size(SpineWidth, coverHeight),
+                        spineLength = coverHeight,
+                        onSelect = { settle(shelfSlot(count, index, position.value)) },
+                        onOpen = { onOpen(index) },
                     )
-                    .selectableGroup(),
-                contentAlignment = Alignment.Center,
-            ) {
-                items.forEachIndexed { index, item ->
-                    key(item.key) {
-                        ShelfCase(
-                            item = item,
-                            index = index,
-                            count = count,
-                            selected = index == current,
-                            position = { position.value },
-                            caseSize = caseSize,
-                            coverModifier = Modifier.size(coverWidth, coverHeight),
-                            spineModifier = Modifier.size(SpineWidth, coverHeight),
-                            spineLength = coverHeight,
-                            onSelect = { settle(shelfSlot(count, index, position.value)) },
-                            onOpen = { onOpen(index) },
-                        )
-                    }
                 }
             }
-            ShelfLip()
-            val hasNotes = items.any { it.note != null }
-            Crossfade(
-                current,
-                animationSpec = if (reduceMotion) tween(0) else tween(Motion.Short),
-                label = "shelfInfo",
-            ) { shown ->
-                items.getOrNull(shown)?.let { item ->
-                    ShelfInfo(item, hasNotes, onOpen = { onOpen(shown) }, onToggleFavorite = { onToggleFavorite(shown) })
-                }
+        }
+        ShelfLip()
+        val hasNotes = items.any { it.note != null }
+        Crossfade(
+            current,
+            animationSpec = if (reduceMotion) tween(0) else tween(Motion.Short),
+            label = "shelfInfo",
+        ) { shown ->
+            items.getOrNull(shown)?.let { item ->
+                ShelfInfo(item, hasNotes, onOpen = { onOpen(shown) }, onToggleFavorite = { onToggleFavorite(shown) })
             }
         }
     }
 }
 
-/** The board the cases stand on, from edge to edge: a lit rim with its own shade falling on the wall below. */
+/** The rounded colour block the shelf stands in. Flat on purpose: the posters bring the colour. */
+@Composable
+private fun ShelfStage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().clip(StageShape).background(MaterialTheme.colorScheme.shelfStage()).padding(bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        content = content,
+    )
+}
+
+/** The board the cases stand on, from edge to edge. */
 @Composable
 private fun ShelfLip() {
     val colors = MaterialTheme.colorScheme
-    val rim = lerp(colors.surfaceContainerHighest, colors.primary, 0.28f)
-    val shade = Color.Black.copy(alpha = 0.28f)
-    Box(
-        Modifier.fillMaxWidth().height(LipHeight).drawBehind {
-            drawRect(Brush.verticalGradient(listOf(shade, Color.Transparent), startY = size.height, endY = size.height * 2.6f), topLeft = Offset(0f, size.height), size = Size(size.width, size.height * 1.6f))
-            drawRect(Brush.horizontalGradient(listOf(colors.surfaceContainerHigh, rim, colors.surfaceContainerHigh)))
-            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent, Color.Black.copy(alpha = 0.18f))))
-        },
-    )
+    Box(Modifier.fillMaxWidth().height(LipHeight).background(lerp(colors.shelfStage(), colors.onBackground, 0.18f)))
 }
 
 /** A case is two flat faces hinged on one edge; both read [position] while drawing, never while composing. */
@@ -401,7 +362,6 @@ private fun ShelfCase(
             }
             .clip(SpineShape)
             .background(spine)
-            .background(Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.14f), Color.Transparent, Color.Black.copy(alpha = 0.16f))))
             .then(
                 if (selected) {
                     Modifier.clearAndSetSemantics {}
@@ -430,13 +390,13 @@ private fun ShelfCase(
     }
 }
 
-/** The app's accent with a hint of the poster, so every spine differs but the shelf stays one colour family. */
+/** The accent container with a hint of the poster, so every spine differs but the shelf stays one colour family. */
 @Composable
 private fun spineColor(poster: String): Color {
     val colors = MaterialTheme.colorScheme
     val seed by rememberAnimeSeed(poster)
     val base = lerp(colors.primaryContainer, colors.primary, 0.12f)
-    return seed?.let { lerp(base, it, 0.26f) } ?: base
+    return seed?.let { lerp(base, it, 0.16f) } ?: base
 }
 
 /** What the cover itself tells: its label in the corner and, for a started episode, how far it was watched. */
@@ -540,7 +500,12 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
                 Text(item.action, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (item.favorite != null) {
-                FilledTonalIconButton(onClick = onToggleFavorite, modifier = Modifier.size(48.dp), shape = CircleShape) {
+                FilledTonalIconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.size(48.dp),
+                    shape = CircleShape,
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.background.copy(alpha = 0.4f)),
+                ) {
                     Icon(
                         if (item.favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         stringResource(if (item.favorite) R.string.manga_favorite_remove else R.string.manga_favorite_add),
@@ -558,7 +523,7 @@ fun ShelfHeroSkeleton(modifier: Modifier = Modifier) {
     val config = LocalConfiguration.current
     val coverWidth = shelfCoverWidthDp(config.screenWidthDp, config.screenHeightDp).dp
     val coverHeight = coverWidth / COVER_RATIO
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+    ShelfStage(modifier) {
         Box(Modifier.fillMaxWidth().padding(top = ShelfTop).height(coverHeight).clipToBounds(), contentAlignment = Alignment.Center) {
             Row(
                 Modifier.requiredSize(coverWidth + (SpineWidth + CaseGap) * 4, coverHeight),
