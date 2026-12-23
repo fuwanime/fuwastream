@@ -5,8 +5,6 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -22,18 +20,14 @@ class MangaParkSource(private val client: OkHttpClient, private val remoteHost: 
     override val hosts = listOf("mangapark.cc")
     private val base get() = "https://${remoteHost() ?: "mangapark.cc"}"
 
-    private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
-        runSuspendCatching {
-            val req = Request.Builder().url(url)
-                .header("User-Agent", UA)
-                .header("Referer", "$base/")
-                .header("Accept-Language", "en-US,en;q=0.9")
-                .build()
-            client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) null else res.body?.string()
-            }
-        }.getOrNull()?.takeIf { it.length > 400 }
-    }
+    private suspend fun get(url: String): String? = runSuspendCatching {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", UA)
+            .header("Referer", "$base/")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .build()
+        client.newCall(req).cancellable { res -> if (!res.isSuccessful) null else res.body?.string() }
+    }.getOrNull()?.takeIf { it.length > 400 }
 
     private fun idFor(slug: String) = "$MP_PREFIX$slug"
     private fun slugOf(id: String) = id.removePrefix(MP_PREFIX).substringBefore('|').substringBefore('?')
