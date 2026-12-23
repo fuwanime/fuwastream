@@ -1,10 +1,14 @@
 package com.fuwanime.ui.navigation
 
 import android.os.Build
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import com.fuwanime.data.local.AppSettings
 import com.fuwanime.ui.theme.LocalFuwaDark
+import com.fuwanime.ui.theme.LocalShelfColors
+import com.fuwanime.ui.theme.lerp
 import com.fuwanime.ui.theme.modeAccent
+import com.fuwanime.ui.theme.shelfColors
+import com.fuwanime.ui.theme.towards
 import com.fuwanime.ui.theme.withAccent
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -340,23 +344,25 @@ fun FuwaNavHost(
     val settings by store.settings.collectAsStateWithLifecycle(AppSettings())
     val base = MaterialTheme.colorScheme
     val dynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val target = base.withAccent(if (dynamic) null else modeAccent(reading, LocalFuwaDark.current))
+    val dark = LocalFuwaDark.current
+    val manga = remember(base, dynamic, dark) { base.withAccent(if (dynamic) null else modeAccent(reading = true, dark = dark)) }
     // Effects spec has no overshoot; reduce motion snaps.
-    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
-    val snap = rememberReduceMotion()
-    @Composable fun anim(c: Color) = if (snap) c else animateColorAsState(c, spec, label = "accent").value
-    val scheme = base.copy(
-        primary = anim(target.primary),
-        onPrimary = anim(target.onPrimary),
-        primaryContainer = anim(target.primaryContainer),
-        onPrimaryContainer = anim(target.onPrimaryContainer),
-    )
+    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val end = if (reading) 1f else 0f
+    val t = if (rememberReduceMotion()) end else animateFloatAsState(end, spec, label = "mode").value
+    val scheme = remember(base, manga, t) { base.towards(manga, t) }
+    val shelf = remember(base, manga, dynamic, dark, t) {
+        val fixed = dark && !dynamic
+        lerp(shelfColors(base, reading = false, fixed), shelfColors(manga, reading = true, fixed), t)
+    }
     MaterialTheme(
         colorScheme = scheme,
         motionScheme = MaterialTheme.motionScheme,
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes,
-    ) { FuwaNavHostBody(initialTarget, onInitialTargetConsumed, nav) }
+    ) {
+        CompositionLocalProvider(LocalShelfColors provides shelf) { FuwaNavHostBody(initialTarget, onInitialTargetConsumed, nav) }
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -491,16 +497,16 @@ private fun FuwaNavHostBody(
     var barHeight by remember { mutableStateOf(0.dp) }
     val colors = MaterialTheme.colorScheme
     val itemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = colors.primary,
+        selectedIconColor = colors.onPrimary,
         selectedTextColor = colors.onSurface,
-        indicatorColor = colors.secondaryContainer,
+        indicatorColor = colors.primary,
         unselectedIconColor = NavInactive,
         unselectedTextColor = NavInactive,
     )
     val railColors = NavigationRailItemDefaults.colors(
-        selectedIconColor = colors.primary,
+        selectedIconColor = colors.onPrimary,
         selectedTextColor = colors.onSurface,
-        indicatorColor = colors.secondaryContainer,
+        indicatorColor = colors.primary,
         unselectedIconColor = NavInactive,
         unselectedTextColor = NavInactive,
     )

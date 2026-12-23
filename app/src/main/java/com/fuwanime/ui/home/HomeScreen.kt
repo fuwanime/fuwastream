@@ -750,7 +750,7 @@ internal fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, o
                     LinearProgressIndicator(
                         progress = { progress },
                         modifier = Modifier.padding(top = 6.dp, bottom = 2.dp).fillMaxWidth().height(3.dp).clip(CircleShape),
-                        color = colors.primary,
+                        color = colors.tertiary,
                         trackColor = colors.onSurface.copy(alpha = 0.14f),
                         drawStopIndicator = {},
                         gapSize = 0.dp,

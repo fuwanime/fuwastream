@@ -30,37 +30,67 @@ class ModeAccentTest {
     }
 
     @Test fun darkMangaPrimaryStandsOutFromBackground() {
-        val a = modeAccent(reading = true, dark = true)!!
-        assertTrue(contrast(a.primary, DarkScheme.background) >= 3f)
+        val manga = DarkScheme.withAccent(modeAccent(reading = true, dark = true))
+        assertTrue(contrast(manga.primary, manga.background) >= 3f)
     }
 
     @Test fun darkTextIsReadableOnEveryDarkSurface() {
-        val surfaces = with(DarkScheme) {
-            listOf(background, surfaceContainerLowest, surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)
+        for (base in listOf(DarkScheme, DarkScheme.toAmoled())) {
+            for (reading in listOf(false, true)) {
+                val scheme = base.withAccent(modeAccent(reading, dark = true))
+                val surfaces = with(scheme) {
+                    listOf(background, surfaceContainerLowest, surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)
+                }
+                for (surface in surfaces) {
+                    assertTrue(contrast(scheme.onSurface, surface) >= 4.5f)
+                    assertTrue(contrast(scheme.onSurfaceVariant, surface) >= 4.5f)
+                    assertTrue(contrast(scheme.primary, surface) >= 4.5f)
+                }
+                assertTrue(contrast(scheme.onPrimary, scheme.primary) >= 4.5f)
+                assertTrue(contrast(scheme.onPrimaryContainer, scheme.primaryContainer) >= 4.5f)
+                assertTrue(contrast(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5f)
+            }
         }
-        for (surface in surfaces) {
-            assertTrue(contrast(DarkScheme.onSurface, surface) >= 4.5f)
-            assertTrue(contrast(DarkScheme.onSurfaceVariant, surface) >= 4.5f)
-            assertTrue(contrast(DarkScheme.primary, surface) >= 4.5f)
-        }
-        assertTrue(contrast(DarkScheme.onPrimaryContainer, DarkScheme.primaryContainer) >= 4.5f)
-        assertTrue(contrast(DarkScheme.onSecondaryContainer, DarkScheme.secondaryContainer) >= 4.5f)
     }
 
     @Test fun shelfTextIsReadableOnItsStage() {
         for ((base, dark) in listOf(DarkScheme to true, DarkScheme.toAmoled() to true, LightScheme to false)) {
             for (reading in listOf(false, true)) {
                 val scheme = base.withAccent(modeAccent(reading, dark))
-                val stage = scheme.shelfStage()
-                assertTrue(contrast(scheme.onBackground, stage) >= 4.5f)
-                assertTrue(contrast(scheme.onSurfaceVariant, stage) >= 4.5f)
-                assertTrue(contrast(scheme.primary, stage) >= 4.5f)
+                for (fixed in listOf(dark, false)) {
+                    val shelf = shelfColors(scheme, reading, fixed)
+                    assertTrue(contrast(shelf.onStage, shelf.stage) >= 4.5f)
+                    assertTrue(contrast(shelf.onStageVariant, shelf.stage) >= 4.5f)
+                    // Wallpaper colours bring their own scheme; the derived shelf is only checked on the light one here.
+                    if (fixed || !dark) assertTrue(contrast(shelf.note, shelf.stage) >= 4.5f)
+                    assertTrue(contrast(shelf.onButton, shelf.button) >= 4.5f)
+                }
             }
         }
     }
 
-    @Test fun mangaChangesOnlyModeAccentRoles() {
-        for ((base, dark) in listOf(DarkScheme to true, LightScheme to false)) {
+    @Test fun darkMangaSwapsThePageColours() {
+        val out = DarkScheme.withAccent(modeAccent(reading = true, dark = true))
+        assertNotEquals(DarkScheme.background, out.background)
+        assertNotEquals(DarkScheme.primaryContainer, out.primaryContainer)
+        assertEquals(DarkScheme.error, out.error)
+        assertNotEquals(shelfColors(DarkScheme, reading = false, fixed = true), shelfColors(out, reading = true, fixed = true))
+    }
+
+    @Test fun amoledStaysBlackInManga() {
+        val out = DarkScheme.toAmoled().withAccent(modeAccent(reading = true, dark = true))
+        assertEquals(Color.Black, out.background)
+        assertEquals(Color.Black, out.surfaceContainerLowest)
+    }
+
+    @Test fun modeChangeStartsAndEndsOnTheSchemes() {
+        val out = DarkScheme.withAccent(modeAccent(reading = true, dark = true))
+        assertSame(DarkScheme, DarkScheme.towards(out, 0f))
+        assertSame(out, DarkScheme.towards(out, 1f))
+    }
+
+    @Test fun lightMangaChangesOnlyModeAccentRoles() {
+        for ((base, dark) in listOf(LightScheme to false)) {
             val out = base.withAccent(modeAccent(reading = true, dark = dark))
             assertNotEquals(base.primary, out.primary)
             assertNotEquals(base.primaryContainer, out.primaryContainer)

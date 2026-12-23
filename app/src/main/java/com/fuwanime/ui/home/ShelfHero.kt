@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -91,8 +92,10 @@ import com.fuwanime.ui.motion.LocalReduceMotion
 import com.fuwanime.ui.motion.Motion
 import com.fuwanime.ui.motion.pressScale
 import com.fuwanime.ui.motion.sharedKey
+import com.fuwanime.ui.theme.LocalShelfColors
+import com.fuwanime.ui.theme.ShelfColors
 import com.fuwanime.ui.theme.rememberAnimeSeed
-import com.fuwanime.ui.theme.shelfStage
+import com.fuwanime.ui.theme.shelfColors
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -267,11 +270,14 @@ fun ShelfHero(
     }
 }
 
+@Composable
+private fun currentShelfColors(): ShelfColors = LocalShelfColors.current ?: MaterialTheme.colorScheme.shelfColors()
+
 /** The rounded colour block the shelf stands in. Flat on purpose: the posters bring the colour. */
 @Composable
 private fun ShelfStage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(StageShape).background(MaterialTheme.colorScheme.shelfStage()).padding(bottom = 24.dp),
+        modifier.fillMaxWidth().clip(StageShape).background(currentShelfColors().stage).padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
     )
@@ -280,8 +286,7 @@ private fun ShelfStage(modifier: Modifier = Modifier, content: @Composable Colum
 /** The board the cases stand on, from edge to edge. */
 @Composable
 private fun ShelfLip() {
-    val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().height(LipHeight).background(lerp(colors.shelfStage(), colors.onBackground, 0.18f)))
+    Box(Modifier.fillMaxWidth().height(LipHeight).background(currentShelfColors().lip))
 }
 
 /** A case is two flat faces hinged on one edge; both read [position] while drawing, never while composing. */
@@ -390,12 +395,11 @@ private fun ShelfCase(
     }
 }
 
-/** The accent container with a hint of the poster, so every spine differs but the shelf stays one colour family. */
+/** The shelf's spine colour with a hint of the poster, so every spine differs but the shelf stays one colour family. */
 @Composable
 private fun spineColor(poster: String): Color {
-    val colors = MaterialTheme.colorScheme
     val seed by rememberAnimeSeed(poster)
-    val base = lerp(colors.primaryContainer, colors.primary, 0.12f)
+    val base = currentShelfColors().spine
     return seed?.let { lerp(base, it, 0.16f) } ?: base
 }
 
@@ -431,7 +435,7 @@ private fun BoxScope.CoverMarks(item: ShelfItem) {
             LinearProgressIndicator(
                 progress = { item.progress },
                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-                color = colors.primary,
+                color = colors.tertiary,
                 trackColor = Color.White.copy(alpha = 0.3f),
                 drawStopIndicator = {},
                 gapSize = 0.dp,
@@ -442,7 +446,7 @@ private fun BoxScope.CoverMarks(item: ShelfItem) {
 
 @Composable
 private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit, onToggleFavorite: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
+    val shelf = currentShelfColors()
     val titleStyle = MaterialTheme.typography.titleLarge
     val metaStyle = MaterialTheme.typography.bodySmall
     val noteStyle = MaterialTheme.typography.labelLarge
@@ -464,7 +468,7 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
                 item.title,
                 style = titleStyle,
                 fontWeight = FontWeight.ExtraBold,
-                color = colors.onBackground,
+                color = shelf.onStage,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -472,15 +476,15 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
             Text(
                 item.meta,
                 style = metaStyle,
-                color = colors.onSurfaceVariant,
+                color = shelf.onStageVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (item.note != null) {
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(6.dp).background(colors.primary, CircleShape))
-                    Text(item.note, style = noteStyle, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box(Modifier.size(6.dp).background(shelf.note, CircleShape))
+                    Text(item.note, style = noteStyle, color = shelf.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -493,6 +497,7 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
                 onClick = onOpen,
                 modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 176.dp),
                 shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = shelf.button, contentColor = shelf.onButton),
                 contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
             ) {
                 Icon(item.actionIcon, null, Modifier.size(20.dp))
@@ -504,12 +509,12 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
                     onClick = onToggleFavorite,
                     modifier = Modifier.size(48.dp),
                     shape = CircleShape,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.background.copy(alpha = 0.4f)),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = shelf.onStage.copy(alpha = 0.14f)),
                 ) {
                     Icon(
                         if (item.favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         stringResource(if (item.favorite) R.string.manga_favorite_remove else R.string.manga_favorite_add),
-                        tint = colors.primary,
+                        tint = shelf.onStage,
                     )
                 }
             }

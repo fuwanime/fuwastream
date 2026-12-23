@@ -238,10 +238,10 @@ fun FuwaChip(
             containerColor = colors.surfaceContainerLow,
             labelColor = colors.onSurfaceVariant,
             iconColor = colors.onSurfaceVariant,
-            selectedContainerColor = colors.primaryContainer,
-            selectedLabelColor = colors.onPrimaryContainer,
-            selectedLeadingIconColor = colors.onPrimaryContainer,
-            selectedTrailingIconColor = colors.onPrimaryContainer,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary,
+            selectedLeadingIconColor = colors.onPrimary,
+            selectedTrailingIconColor = colors.onPrimary,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
@@ -614,7 +614,7 @@ fun ContinueWatchingCard(
             LinearProgressIndicator(
                 progress = { entry.progress },
                 modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape),
-                color = colors.primary,
+                color = colors.tertiary,
                 trackColor = Color.White.copy(alpha = 0.25f),
                 drawStopIndicator = {},
                 gapSize = 0.dp,

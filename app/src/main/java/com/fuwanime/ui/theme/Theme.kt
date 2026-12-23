@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.remember
 import android.app.ActivityManager
@@ -76,48 +75,45 @@ internal val LightScheme: ColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE3E2E6),
 )
 
-/** Murasaki: plum surfaces that step up in lightness, so panels separate without borders, with eggshell as the accent. */
+/** Murasaki purple on dark slate, with apricot for what you press and lemon for what is live or in progress. */
 internal val DarkScheme: ColorScheme = darkColorScheme(
-    primary = Color(0xFFE2BE9F),
-    onPrimary = Color(0xFF2B1420),
+    primary = Color(0xFFF68C50),
+    onPrimary = Color(0xFF2A1006),
     primaryContainer = Color(0xFF763568),
-    onPrimaryContainer = Color(0xFFFBE3F3),
-    secondary = Color(0xFFD9BFCB),
-    onSecondary = Color(0xFF3A2832),
-    secondaryContainer = Color(0xFF5A3F52),
-    onSecondaryContainer = Color(0xFFF6DEEA),
-    tertiary = Color(0xFFDFA3CF),
-    onTertiary = Color(0xFF33142C),
-    tertiaryContainer = Color(0xFF5E2F54),
-    onTertiaryContainer = Color(0xFFFFD9F0),
-    background = Color(0xFF1A1217),
-    onBackground = Color(0xFFF8EEE8),
-    surface = Color(0xFF1A1217),
-    onSurface = Color(0xFFF8EEE8),
-    surfaceVariant = Color(0xFF55424E),
-    onSurfaceVariant = Color(0xFFC4ADB8),
-    surfaceTint = Color(0xFFE2BE9F),
-    inverseSurface = Color(0xFFF8EEE8),
-    inverseOnSurface = Color(0xFF382A34),
-    inversePrimary = Color(0xFF7A5238),
+    onPrimaryContainer = Color(0xFFFFF3EA),
+    secondary = Color(0xFFC3D0D4),
+    onSecondary = Color(0xFF22323A),
+    secondaryContainer = Color(0xFF34454C),
+    onSecondaryContainer = Color(0xFFE3EBEC),
+    tertiary = Color(0xFFF8ED43),
+    onTertiary = Color(0xFF23200A),
+    tertiaryContainer = Color(0xFF4A4614),
+    onTertiaryContainer = Color(0xFFFBF5B0),
+    background = Color(0xFF18242A),
+    onBackground = Color(0xFFF1F4F2),
+    surface = Color(0xFF18242A),
+    onSurface = Color(0xFFF1F4F2),
+    surfaceVariant = Color(0xFF3A4C54),
+    onSurfaceVariant = Color(0xFFAEBFC4),
+    surfaceTint = Color(0xFFF68C50),
+    inverseSurface = Color(0xFFF1F4F2),
+    inverseOnSurface = Color(0xFF26363D),
+    inversePrimary = Color(0xFF9A4313),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410),
     errorContainer = Color(0xFF8C1D18),
     onErrorContainer = Color(0xFFF9DEDC),
-    outline = Color(0xFF97808C),
-    outlineVariant = Color(0xFF4E3B48),
+    outline = Color(0xFF7E9299),
+    outlineVariant = Color(0xFF35474F),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF5A4554),
-    surfaceDim = Color(0xFF1A1217),
-    surfaceContainerLowest = Color(0xFF130C10),
-    surfaceContainerLow = Color(0xFF2B2028),
-    surfaceContainer = Color(0xFF312530),
-    surfaceContainerHigh = Color(0xFF382A34),
-    surfaceContainerHighest = Color(0xFF4A3845),
+    surfaceBright = Color(0xFF40535B),
+    surfaceDim = Color(0xFF18242A),
+    surfaceContainerLowest = Color(0xFF10191E),
+    surfaceContainerLow = Color(0xFF1F2D34),
+    surfaceContainer = Color(0xFF223138),
+    surfaceContainerHigh = Color(0xFF26363D),
+    surfaceContainerHighest = Color(0xFF2E3F47),
 )
-
-/** The flat colour block behind the Home shelf: the accent container, sunk towards the page. */
-internal fun ColorScheme.shelfStage(): Color = lerp(primaryContainer, background, 0.42f)
 
 internal fun ColorScheme.toAmoled() = copy(
     background = Color.Black,

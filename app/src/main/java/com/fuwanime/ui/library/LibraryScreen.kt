@@ -584,6 +584,7 @@ private fun HistoryRow(
             LinearProgressIndicator(
                 progress = { entry.progress },
                 modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
+                color = MaterialTheme.colorScheme.tertiary,
                 trackColor = Color.White.copy(alpha = 0.2f),
                 drawStopIndicator = {},
                 gapSize = 0.dp,
