@@ -70,6 +70,7 @@ private const val REQUEST_GAP_MS = 120L
 private const val TAG = "MangaTranslator"
 private const val TRANSLATION_FONT = "translation_font.ttf"
 
+
 /**
  * One translated text block, positioned as fractions of the page (0..1). Keeping the position lets the
  * renderer paint the translation over the original lettering instead of listing it below the page.
@@ -95,7 +96,7 @@ data class PageTranslation(
 )
 
 /** A recognised text block in page pixels, before normalising for the UI. */
-private data class RecognizedBlock(
+internal data class RecognizedBlock(
     val text: String,
     val rect: Rect,
     val background: Int,
@@ -112,10 +113,17 @@ internal fun mangaTranslateSourceLanguage(chapterId: String, declaredLanguage: S
     return if (language in setOf("ja", "jp", "jpn") || isRawkumaId(chapterId)) "ja" else "en"
 }
 
+/**
+ * Bumped whenever the OCR grouping or the lettering layout changes, so pages rendered by an older
+ * (unreadable) pipeline are translated again instead of being served from the cache.
+ */
+internal const val TRANSLATION_LAYOUT_VERSION = 4
+
 /** Rawkuma had briefly used the English OCR path; isolate Japanese results from that stale cache. */
 internal fun mangaTranslateCacheKey(chapterId: String): String {
     val safeId = chapterId.replace(':', '_').replace('/', '_')
-    return if (isRawkumaId(chapterId)) "ja_v1_$safeId" else safeId
+    val prefix = if (isRawkumaId(chapterId)) "ja_" else ""
+    return "${prefix}v$TRANSLATION_LAYOUT_VERSION" + "_" + safeId
 }
 
 /**
@@ -403,7 +411,7 @@ class MangaTranslator(
             if (bottom >= page.height) break
             top = bottom - STRIP_OVERLAP
         }
-        return blocks
+        return groupBubbleBlocks(blocks, sourceLanguage)
     }
 
     /** Picks the most common colour around the text; that is the bubble fill, not the lettering. */
@@ -586,6 +594,110 @@ class MangaTranslator(
     }
 }
 
+/**
+ * OCR returns one block per text column, so a single vertical-text bubble arrives as several tall,
+ * narrow blocks. Translated separately they become a stack of one-word columns ("AKU / AKAN / AKU /
+ * AKAN"), which is what made the rendered pages unreadable. Merge blocks that sit inside the same
+ * bubble before translating: overlapping or vertically adjacent, and horizontally close.
+ */
+internal fun groupBubbleBlocks(blocks: List<RecognizedBlock>, sourceLanguage: String): List<RecognizedBlock> {
+    if (blocks.size < 2) return blocks
+    // Vertical Japanese reads right-to-left, so its columns must be joined in that order.
+    val byPosition = if (sourceLanguage == "ja") compareBy<RecognizedBlock>({ it.rect.top }, { -it.rect.right })
+    else compareBy<RecognizedBlock>({ it.rect.top }, { it.rect.left })
+    val remaining = blocks.sortedWith(byPosition).toMutableList()
+    val merged = ArrayList<RecognizedBlock>()
+    while (remaining.isNotEmpty()) {
+        val seed = remaining.removeAt(0)
+        var current = seed
+        val text = StringBuilder(seed.text)
+        var changed = true
+        while (changed) {
+            changed = false
+            val iterator = remaining.iterator()
+            while (iterator.hasNext()) {
+                val other = iterator.next()
+                if (!sameBubble(current.rect, other.rect)) continue
+                current = RecognizedBlock(
+                    text = "",
+                    rect = Rect(
+                        min(current.rect.left, other.rect.left),
+                        min(current.rect.top, other.rect.top),
+                        max(current.rect.right, other.rect.right),
+                        max(current.rect.bottom, other.rect.bottom),
+                    ),
+                    background = current.background,
+                    foreground = current.foreground,
+                )
+                text.append(' ').append(other.text)
+                iterator.remove()
+                changed = true
+            }
+        }
+        merged += RecognizedBlock(text.toString().trim(), current.rect, current.background, current.foreground)
+    }
+    return merged.sortedWith(byPosition)
+}
+
+/** Two OCR blocks belong to the same bubble when they are close and roughly aligned. */
+internal fun sameBubble(a: Rect, b: Rect): Boolean {
+    val horizontalGap = max(0, max(a.left, b.left) - min(a.right, b.right))
+    val verticalGap = max(0, max(a.top, b.top) - min(a.bottom, b.bottom))
+    val overlapX = min(a.right, b.right) - max(a.left, b.left)
+    val overlapY = min(a.bottom, b.bottom) - max(a.top, b.top)
+    val minWidth = min(a.width(), b.width()).coerceAtLeast(1)
+    val minHeight = min(a.height(), b.height()).coerceAtLeast(1)
+    // Stacked lines of one bubble: on top of each other with a small gap.
+    if (verticalGap <= (minHeight * 0.55f) && overlapX >= minWidth * 0.6f) return true
+    // Columns of one vertical-text bubble: both blocks are tall strips, side by side, same band.
+    // Requiring tall blocks keeps two neighbouring horizontal bubbles from being merged.
+    val tallA = a.height() > a.width() * 1.4f
+    val tallB = b.height() > b.width() * 1.4f
+    if (tallA && tallB && horizontalGap <= (minWidth * 0.3f) && overlapY >= minHeight * 0.5f) return true
+    return false
+}
+
+/**
+ * A vertical-text column is much taller than wide; drawn inside its own box the Indonesian text ends up
+ * one word per line. Widen it around its centre, but only as far as the free space around it allows so a
+ * neighbour block is never covered and nothing leaves the page.
+ */
+internal fun widenNarrowBlock(
+    block: TranslatedBlock,
+    all: List<TranslatedBlock>,
+    pageWidth: Float,
+    pageHeight: Float,
+): TranslatedBlock {
+    val left = block.left * pageWidth
+    val right = block.right * pageWidth
+    val top = block.top * pageHeight
+    val bottom = block.bottom * pageHeight
+    val width = right - left
+    val height = bottom - top
+    if (width <= 0f || height <= width * 1.6f) return block
+
+    val center = (left + right) / 2f
+    var limitLeft = 0f
+    var limitRight = pageWidth
+    for (other in all) {
+        if (other === block) continue
+        val oLeft = other.left * pageWidth
+        val oRight = other.right * pageWidth
+        val oTop = other.top * pageHeight
+        val oBottom = other.bottom * pageHeight
+        if (oBottom <= top || oTop >= bottom) continue
+        if (oRight <= center) limitLeft = max(limitLeft, oRight)
+        else if (oLeft >= center) limitRight = min(limitRight, oLeft)
+    }
+    // Only a modest widening: enough for a sentence per line, never a giant white box.
+    val wanted = min(height * 0.55f, pageWidth * 0.5f)
+    val half = max(width / 2f, wanted / 2f)
+    val newLeft = max(limitLeft, center - half)
+    val newRight = min(limitRight, center + half)
+    if (newRight - newLeft <= width) return block
+    return block.copy(left = newLeft / pageWidth, right = newRight / pageWidth)
+}
+
 /** Paints the translated lettering over the page, covering the original text with its bubble colour. */
 private class TranslationRenderer(private val context: Context) {
     private val typeface: Typeface by lazy {
@@ -599,28 +711,36 @@ private class TranslationRenderer(private val context: Context) {
         val canvas = Canvas(result)
         val width = result.width.toFloat()
         val height = result.height.toFloat()
-        for (region in regions) {
+        // Vertical-text columns are far too narrow for horizontal Indonesian; widen them where there is
+        // free space, without ever covering a neighbouring block.
+        val placed = regions.map { widenNarrowBlock(it, regions, width, height) }
+        for (region in placed) {
             val text = region.text.trim()
             if (text.isEmpty()) continue
-            val left = region.left * width
-            val top = region.top * height
-            val right = region.right * width
-            val bottom = region.bottom * height
+            var left = region.left * width
+            var top = region.top * height
+            var right = region.right * width
+            var bottom = region.bottom * height
             val boxWidth = max(1f, right - left)
             val boxHeight = max(1f, bottom - top)
-            val pad = max(3f, min(boxWidth, boxHeight) * 0.08f)
+
+            val pad = max(4f, min(boxWidth, boxHeight) * 0.16f)
+            val maskLeft = (left - pad).coerceAtLeast(0f)
+            val maskTop = (top - pad).coerceAtLeast(0f)
+            val maskRight = (right + pad).coerceAtMost(width)
+            val maskBottom = (bottom + pad).coerceAtMost(height)
+            val radius = min(maskRight - maskLeft, maskBottom - maskTop) * 0.16f
             val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = region.background
                 style = Paint.Style.FILL
             }
-            val radius = min(boxWidth, boxHeight) * 0.10f
-            canvas.drawRoundRect(left - pad, top - pad, right + pad, bottom + pad, radius, radius, bubble)
+            canvas.drawRoundRect(maskLeft, maskTop, maskRight, maskBottom, radius, radius, bubble)
 
-            val innerWidth = max(1f, boxWidth + pad * 2)
-            val innerHeight = max(1f, boxHeight + pad * 2)
+            val innerWidth = max(1f, maskRight - maskLeft)
+            val innerHeight = max(1f, maskBottom - maskTop)
             val layout = fit(text, innerWidth, innerHeight, region.foreground)
-            val x = left - pad + (innerWidth - layout.width) / 2f
-            val y = top - pad + (innerHeight - layout.height) / 2f
+            val x = maskLeft + (innerWidth - layout.width) / 2f
+            val y = maskTop + (innerHeight - layout.height) / 2f
             canvas.save()
             canvas.translate(x, y)
             layout.draw(canvas)
@@ -629,17 +749,39 @@ private class TranslationRenderer(private val context: Context) {
         return result
     }
 
+    /**
+     * Picks the largest text size that fits the bubble. The starting size is derived from the bubble
+     * area rather than its height, so a wide short bubble does not get one giant letter per line.
+     */
     private fun fit(text: String, maxWidth: Float, maxHeight: Float, color: Int): StaticLayout {
-        var size = min(maxHeight, 120f)
-        val minSize = 8f
+        val minSize = 9f
+        var size = min(maxWidth * 0.22f, maxHeight * 0.85f).coerceIn(minSize, 120f)
         var chosen = buildLayout(text, newPaint(color, minSize), maxWidth)
         while (size >= minSize) {
             val layout = buildLayout(text, newPaint(color, size), maxWidth)
             chosen = layout
-            if (layout.height <= maxHeight) break
-            size -= 1f
+            val paint = newPaint(color, size)
+            if (layout.height <= maxHeight &&
+                layout.lineCount <= maxLines(maxHeight, size) &&
+                fitsLongestWord(text, paint, maxWidth)
+            ) break
+            size -= 0.5f
         }
         return chosen
+    }
+
+    /** A line is ~1.15× the text size tall; never accept more lines than the bubble can hold. */
+    private fun maxLines(maxHeight: Float, size: Float): Int =
+        (maxHeight / (size * 1.15f)).toInt().coerceAtLeast(1)
+
+    /**
+     * A single word wider than the box must not be chopped mid-word ("DILAKUK/AN"): shrink the text
+     * until the longest word fits on a line.
+     */
+    private fun fitsLongestWord(text: String, paint: TextPaint, maxWidth: Float): Boolean {
+        val longest = text.split(' ', '\n').maxOfOrNull { it.length } ?: 0
+        if (longest == 0) return true
+        return paint.measureText("M".repeat(longest)) <= maxWidth
     }
 
     private fun newPaint(color: Int, size: Float) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -653,6 +795,9 @@ private class TranslationRenderer(private val context: Context) {
         StaticLayout.Builder.obtain(text, 0, text.length, paint, maxWidth.toInt().coerceAtLeast(1))
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .setIncludePad(false)
+            .setLineSpacing(0f, 1.0f)
+            .setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE)
+            .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
             .build()
 }
 
