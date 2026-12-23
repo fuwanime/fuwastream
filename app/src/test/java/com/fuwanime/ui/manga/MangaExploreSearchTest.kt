@@ -1,5 +1,6 @@
 package com.fuwanime.ui.manga
 
+import androidx.lifecycle.viewModelScope
 import com.fuwanime.data.manga.KakaMangaSource
 import com.fuwanime.data.manga.MangaRepository
 import com.fuwanime.data.manga.ShChapterListDto
@@ -17,7 +18,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -36,6 +39,7 @@ import org.junit.Test
 class MangaExploreSearchTest {
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val release = CountDownLatch(1)
+    private val started = mutableListOf<MangaExploreViewModel>()
 
     private class FakeApi(private val pages: Int = 1) : ShinigamiApi {
         override suspend fun list(offset: Int, limit: Int, sort: String?, query: String?, format: String?): ShListDto {
@@ -54,7 +58,7 @@ class MangaExploreSearchTest {
     }.build()
 
     private fun viewModel(api: FakeApi, kaka: Boolean = true) =
-        MangaExploreViewModel(MangaRepository({ "id" }, shinigami = ShinigamiSource(api), kakaManga = if (kaka) KakaMangaSource(hanging) else null))
+        MangaExploreViewModel(MangaRepository({ "id" }, shinigami = ShinigamiSource(api), kakaManga = if (kaka) KakaMangaSource(hanging) else null)).also { started += it }
 
     /** The first state that matches; fails when it takes longer than a stuck source would be worth waiting for. */
     private suspend fun MangaExploreViewModel.await(match: (MangaExploreState) -> Boolean) = withTimeout(5_000) { state.first(match) }
@@ -62,6 +66,8 @@ class MangaExploreSearchTest {
     @Before fun setMain() = Dispatchers.setMain(main)
     @After fun tearDown() {
         release.countDown()
+        // A search still running when Main goes away throws uncaught, and the next runTest in the JVM fails for it.
+        runBlocking { started.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() } }
         Dispatchers.resetMain()
         main.close()
     }
