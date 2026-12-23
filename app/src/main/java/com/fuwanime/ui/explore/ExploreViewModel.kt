@@ -307,23 +307,26 @@ class ExploreViewModel(
         }
         mangaJob = viewModelScope.launch {
             _state.update { it.copy(mangaLoading = true) }
-            val (local, english) = coroutineScope {
-                val id = async {
-                    try {
-                        (1..3).flatMap { page -> mangaRepository.searchIndonesiaPaged(q, page).items }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        emptyList()
-                    }
-                }
-                val en = async { try { mangaRepository.searchComix(q) } catch (e: CancellationException) { throw e } catch (_: Exception) { emptyList() } }
-                id.await() to en.await()
+            var found = emptyList<Manga>()
+            fun show() {
+                val shown = found.filter { !hideMature.value || !it.hasMatureTag() }.take(MAX_MANGA_HITS)
+                _state.update { it.copy(mangaResults = shown) }
             }
-            val merged = dedupeByTitle((local + english).distinctBy { it.id })
-                .filter { !hideMature.value || !it.hasMatureTag() }
-                .take(60)
-            _state.update { it.copy(mangaResults = merged, mangaLoading = false) }
+            var hasMore = false
+            // Hits appear as each source answers.
+            mangaRepository.searchFlow(q, ranked = MANGA_RANK).collect {
+                found = it.items
+                hasMore = it.hasMore
+                show()
+            }
+            var page = 2
+            while (hasMore && page <= 3 && found.size < MAX_MANGA_HITS) {
+                val next = mangaRepository.searchIndonesiaPaged(q, page++)
+                found = dedupeByTitle(found + next.items)
+                hasMore = next.items.isNotEmpty() && next.offset + next.items.size < next.total
+                show()
+            }
+            _state.update { it.copy(mangaLoading = false) }
         }
     }
 
@@ -577,6 +580,9 @@ class ExploreViewModel(
 
     private companion object {
         const val MIN_BATCH = 18
+        const val MAX_MANGA_HITS = 60
+        /** Indonesian entries win here, and raw Japanese stays in reading mode. */
+        val MANGA_RANK = listOf("sh", "km", "wt", "mp", "kk")
         const val MAX_PAGES_PER_BATCH = 6
         const val DONGHUA_PAGE_SIZE = 48
     }
