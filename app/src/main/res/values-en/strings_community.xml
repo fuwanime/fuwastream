@@ -125,4 +125,14 @@
     <string name="social_feed_liked">%1$s liked a list</string>
     <string name="social_feed_followed">%1$s started following %2$s</string>
     <string name="social_feed_empty">No community activity yet.</string>
+    <string name="picks_err_already_published">This collection is already published. Open the list to edit or delete it.</string>
+    <string name="picks_err_duplicate_item">There is a duplicate title in the list. Remove it before publishing.</string>
+    <string name="picks_err_validation">The list is not valid yet: title 3–80 characters, description up to 500, and 1–100 titles.</string>
+    <string name="picks_err_forbidden">You don\'t have permission to change this list.</string>
+    <string name="picks_err_network">Can\'t reach the server. Check your connection and try again.</string>
+    <string name="picks_err_community_disabled">Fuwa Picks is currently disabled by the server.</string>
+    <string name="picks_item_not_found">This title wasn\'t found in the app catalog.</string>
+    <string name="picks_profile_login_hint">Sign in to create, view, and manage Fuwa Picks.</string>
+    <string name="picks_empty_mine">No Fuwa Picks yet. Create a list from your local collection.</string>
+    <string name="picks_view_all">See all</string>
 </resources>

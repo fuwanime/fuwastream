@@ -131,6 +131,13 @@ import com.fuwanime.ui.motion.passTouchesThrough
 import com.fuwanime.ui.motion.sharedEpisodeKey
 import com.fuwanime.FuwaApp
 import com.fuwanime.data.Anime
+import com.fuwanime.data.matchKey
+import com.fuwanime.data.searchQuery
+import com.fuwanime.data.community.CommunityItem
+import com.fuwanime.data.remote.isAnimekompiId
+import com.fuwanime.data.remote.isKuramanimeId
+import com.fuwanime.data.remote.isOtakudesuId
+import com.fuwanime.data.remote.isRajadonghuaId
 import com.fuwanime.ui.motion.LocalNavScope
 import com.fuwanime.ui.motion.LocalReduceMotion
 import com.fuwanime.ui.motion.LocalSharedScope
@@ -409,6 +416,49 @@ private fun FuwaNavHostBody(
         }
     }
 
+    // Resolves a Fuwa Picks item back to its catalogue entry so list items open the anime/manga detail directly.
+    val openPicksItem: (CommunityItem) -> Unit = { item ->
+        navScope.launch {
+            if (item.mediaType.equals("manga", ignoreCase = true)) {
+                val direct = item.sourceId?.takeIf { it.isNotBlank() }
+                val manga = direct?.let { id -> runCatching { container.mangaRepository.detail(id) }.getOrNull() }
+                    ?: runCatching {
+                        container.mangaRepository.findAnywhere(listOf(item.title).filter { it.isNotBlank() })
+                    }.getOrNull()
+                if (manga != null) {
+                    nav.navigate(Routes.mangaDetail(manga.id, "picks"))
+                } else {
+                    Toast.makeText(nobarContext, R.string.picks_item_not_found, Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                val direct = item.sourceId?.takeIf { id ->
+                    isAnimekompiId(id) || isKuramanimeId(id) || isOtakudesuId(id) || isRajadonghuaId(id)
+                }
+                if (direct != null) {
+                    nav.navigate(Routes.detail(direct, "picks"))
+                } else {
+                    val queries = listOf(searchQuery(item.title), item.title)
+                        .map { it.trim() }
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                    var match: Anime? = null
+                    for (q in queries) {
+                        val results = runCatching { container.animeRepository.explore(page = 0, keyword = q) }
+                            .getOrNull()?.getOrNull().orEmpty()
+                        match = results.firstOrNull { matchKey(it.title) == item.canonicalKey }
+                        if (match == null && results.size == 1) match = results.first()
+                        if (match != null) break
+                    }
+                    if (match != null) {
+                        openAnime(match, "picks")
+                    } else {
+                        Toast.makeText(nobarContext, R.string.picks_item_not_found, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
     // Deep links from a notification, shortcut or widget.
     LaunchedEffect(initialTarget) {
         when (val target = initialTarget ?: return@LaunchedEffect) {
@@ -535,6 +585,7 @@ private fun FuwaNavHostBody(
                                     onJoinNobar = { code -> navScope.launch { joinNobarRoom(code) } },
                                     loadPublicRooms = { container.nobarSession.publicRooms() },
                                     onOpenLeaderboard = { nav.navigate(Routes.LEADERBOARD) },
+                                    onOpenPicks = { nav.navigate(Routes.PICKS) },
                                 )
                                 }
                             } }
@@ -766,7 +817,6 @@ private fun FuwaNavHostBody(
                                     onQrSend = { nav.navigate(Routes.QR_EXPORT) },
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
                                     onOpenLeaderboard = { nav.navigate(Routes.LEADERBOARD) },
-                                    onOpenPicks = { nav.navigate(Routes.PICKS) },
                                 )
                             }
                         }
@@ -774,7 +824,16 @@ private fun FuwaNavHostBody(
                         composable(Routes.SOURCE_STATUS) { Scoped { SourceStatusRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.QR_EXPORT) { Scoped { QrExportRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.QR_SCAN) { Scoped { QrScanRoute(onBack = { nav.popBackStack() }) } }
-                        composable(Routes.PROFILE) { Scoped { ProfileRoute(onBack = { nav.popBackStack() }) } }
+                        composable(Routes.PROFILE) {
+                            Scoped {
+                                ProfileRoute(
+                                    onBack = { nav.popBackStack() },
+                                    onOpenPicks = { nav.navigate(Routes.PICKS) },
+                                    onOpenPicksList = { slug -> nav.navigate(Routes.picksDetail(slug)) },
+                                    onEditPicksList = { slug -> nav.navigate(Routes.picksEdit(slug)) },
+                                )
+                            }
+                        }
                         composable(Routes.LEADERBOARD) { Scoped { LeaderboardRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.PICKS) {
                             Scoped {
@@ -796,6 +855,7 @@ private fun FuwaNavHostBody(
                                     onBack = { nav.popBackStack() },
                                     onEdit = { slug -> nav.navigate(Routes.picksEdit(slug)) },
                                     onOpenProfile = { username -> nav.navigate(Routes.communityProfile(username)) },
+                                    onOpenItem = openPicksItem,
                                 )
                             }
                         }
@@ -837,6 +897,7 @@ private fun FuwaNavHostBody(
                                     onEdit = { target -> nav.navigate(Routes.picksEdit(target)) },
                                     fallbackUrl = com.fuwanime.data.community.picksShareUrl(slug),
                                     onOpenProfile = { username -> nav.navigate(Routes.communityProfile(username)) },
+                                    onOpenItem = openPicksItem,
                                 )
                             }
                         }
@@ -861,6 +922,7 @@ private fun FuwaNavHostBody(
                                     onOpenList = { slug -> nav.navigate(Routes.picksDetail(slug)) },
                                     onOpenFollows = { user, kind -> nav.navigate(Routes.communityFollows(user, kind)) },
                                     onOpenSettings = { nav.navigate(Routes.COMMUNITY_PROFILE_SETTINGS) },
+                                    onEditList = { slug -> nav.navigate(Routes.picksEdit(slug)) },
                                 )
                             }
                         }

@@ -443,7 +443,7 @@ class AccountApiClient(
             ),
         )
         val req = Request.Builder().url(url).optionalAuth().get().build()
-        execute(rawClient, req, communityPageAdapter)
+        execute(if (authStore.current() != null) authedClient else rawClient, req, communityPageAdapter)
     }
 
     /** Public detail by slug; private/hidden lists resolve only with the owner's token. */
@@ -451,7 +451,7 @@ class AccountApiClient(
         val url = (communityBase().trimEnd('/') + "/api/v1/community/lists").toHttpUrl().newBuilder()
             .addPathSegment(slug).build()
         val req = Request.Builder().url(url).optionalAuth().get().build()
-        when (val res = execute(rawClient, req, communityListResponseAdapter)) {
+        when (val res = execute(if (authStore.current() != null) authedClient else rawClient, req, communityListResponseAdapter)) {
             is AccountResult.Ok -> AccountResult.Ok(res.data.list)
             is AccountResult.Error -> res
         }
@@ -582,7 +582,7 @@ class AccountApiClient(
     suspend fun communityProfile(username: String): AccountResult<PublicProfile> = withContext(Dispatchers.IO) {
         val url = communityUserUrl("/api/v1/community/profiles", username)
         val req = Request.Builder().url(url).optionalAuth().get().build()
-        when (val res = execute(rawClient, req, publicProfileAdapter)) {
+        when (val res = execute(if (authStore.current() != null) authedClient else rawClient, req, publicProfileAdapter)) {
             is AccountResult.Ok -> AccountResult.Ok(res.data.profile)
             is AccountResult.Error -> res
         }
@@ -622,7 +622,7 @@ class AccountApiClient(
         url.addQueryParameter("limit", limit.toString())
         if (!cursor.isNullOrBlank()) url.addQueryParameter("cursor", cursor)
         val req = Request.Builder().url(url.build()).optionalAuth().get().build()
-        execute(rawClient, req, followPageAdapter)
+        execute(if (authStore.current() != null) authedClient else rawClient, req, followPageAdapter)
     }
 
     suspend fun communityActivityFeed(scope: String, cursor: String? = null, limit: Int = 20): AccountResult<ActivityPage> = withContext(Dispatchers.IO) {
@@ -631,7 +631,7 @@ class AccountApiClient(
             mapOf("scope" to scope, "cursor" to cursor, "limit" to limit.toString()),
         )
         val req = Request.Builder().url(url).optionalAuth().get().build()
-        execute(rawClient, req, activityPageAdapter)
+        execute(if (authStore.current() != null) authedClient else rawClient, req, activityPageAdapter)
     }
 
     suspend fun communityListAnalytics(id: String): AccountResult<ListAnalytics> = withContext(Dispatchers.IO) {

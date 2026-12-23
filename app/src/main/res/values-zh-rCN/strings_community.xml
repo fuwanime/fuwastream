@@ -125,4 +125,14 @@
     <string name="social_feed_liked">%1$s 喜欢了清单</string>
     <string name="social_feed_followed">%1$s 关注了 %2$s</string>
     <string name="social_feed_empty">还没有社区动态。</string>
+    <string name="picks_err_already_published">该收藏已发布。打开清单即可编辑或删除。</string>
+    <string name="picks_err_duplicate_item">清单中有重复的标题，请先删除重复项再发布。</string>
+    <string name="picks_err_validation">清单尚不合法：标题 3–80 个字符，简介最多 500 字，1–100 个标题。</string>
+    <string name="picks_err_forbidden">你没有权限修改此清单。</string>
+    <string name="picks_err_network">无法连接服务器，请检查网络后重试。</string>
+    <string name="picks_err_community_disabled">服务器已暂时关闭 Fuwa Picks 功能。</string>
+    <string name="picks_item_not_found">应用目录中未找到该标题。</string>
+    <string name="picks_profile_login_hint">登录后即可创建、查看和管理 Fuwa Picks。</string>
+    <string name="picks_empty_mine">还没有 Fuwa Picks，请从本地收藏创建清单。</string>
+    <string name="picks_view_all">查看全部</string>
 </resources>

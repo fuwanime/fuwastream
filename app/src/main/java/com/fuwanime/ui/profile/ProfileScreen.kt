@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fuwanime.R
 import com.fuwanime.ui.account.AccountManageCard
+import com.fuwanime.ui.community.OwnPicksSection
 import com.fuwanime.data.ProfileRepository
 import com.fuwanime.data.ProfileRules
 import com.fuwanime.data.ProfileUi
@@ -129,7 +130,12 @@ internal fun borderRes(id: String): Int = when (id) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileRoute(onBack: () -> Unit) {
+fun ProfileRoute(
+    onBack: () -> Unit,
+    onOpenPicks: () -> Unit = {},
+    onOpenPicksList: (String) -> Unit = {},
+    onEditPicksList: (String) -> Unit = {},
+) {
     val vm: ProfileViewModel = fuwaViewModel { c, _ -> ProfileViewModel(c.profileRepository, c.leaderboardApi) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -220,6 +226,16 @@ fun ProfileRoute(onBack: () -> Unit) {
                 )
             }
             item { AccountManageCard() }
+            item(key = "picks") {
+                OwnPicksSection(
+                    api = container.accountApiClient,
+                    authStore = container.accountAuthStore,
+                    onOpenList = onOpenPicksList,
+                    onEditList = onEditPicksList,
+                    onOpenAll = onOpenPicks,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             item { Text(stringResource(R.string.profile_levels_header), style = MaterialTheme.typography.titleMedium) }
             item(key = "levelPath") { LevelPathCard(p) }
             item { Text(stringResource(R.string.mine_stats_title), style = MaterialTheme.typography.titleMedium) }

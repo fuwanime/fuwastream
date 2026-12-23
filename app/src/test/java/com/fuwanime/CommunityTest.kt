@@ -19,6 +19,7 @@ import com.fuwanime.data.community.picksDraftItemToInput
 import com.fuwanime.data.community.picksIssue
 import com.fuwanime.data.community.picksShareUrl
 import com.fuwanime.data.matchKey
+import com.fuwanime.ui.community.picksSubmitErrorRes
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -46,6 +47,18 @@ class CommunityTest {
 
     @After fun tearDown() {
         server.shutdown()
+    }
+
+    @Test fun publishErrorReasonsAreSpecific() {
+        assertEquals(R.string.picks_err_duplicate_item, picksSubmitErrorRes(400, "Duplicate canonicalKey in items"))
+        assertEquals(R.string.picks_err_validation, picksSubmitErrorRes(400, "validation_error"))
+        assertEquals(R.string.picks_login_required, picksSubmitErrorRes(401, "unauthorized"))
+        assertEquals(R.string.picks_err_forbidden, picksSubmitErrorRes(403, "forbidden"))
+        assertEquals(R.string.picks_not_found, picksSubmitErrorRes(404, "not_found"))
+        assertEquals(R.string.picks_version_conflict, picksSubmitErrorRes(409, "version_conflict"))
+        assertEquals(R.string.picks_rate_limited, picksSubmitErrorRes(429, "rate_limited"))
+        assertEquals(R.string.picks_err_community_disabled, picksSubmitErrorRes(503, "community_disabled"))
+        assertEquals(R.string.picks_err_network, picksSubmitErrorRes(0, "network"))
     }
 
     @Test fun issueMirrorsServerBounds() {

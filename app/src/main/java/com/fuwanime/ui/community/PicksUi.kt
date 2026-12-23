@@ -90,12 +90,30 @@ fun picksReasonLabel(reason: String): Int = when (reason) {
     else -> R.string.picks_reason_other
 }
 
+/** Maps a failed publish/edit request to a specific reason shown under the submit button. */
+@StringRes
+fun picksSubmitErrorRes(code: Int, message: String): Int = when {
+    code == 0 -> R.string.picks_err_network
+    code == 400 && message.contains("duplicate", ignoreCase = true) -> R.string.picks_err_duplicate_item
+    code == 400 -> R.string.picks_err_validation
+    code == 401 -> R.string.picks_login_required
+    code == 403 -> R.string.picks_err_forbidden
+    code == 404 -> R.string.picks_not_found
+    code == 409 -> R.string.picks_version_conflict
+    code == 429 -> R.string.picks_rate_limited
+    code == 503 -> R.string.picks_err_community_disabled
+    else -> R.string.picks_action_failed
+}
+
 @StringRes
 fun picksErrorRes(code: Int): Int = when (code) {
+    0 -> R.string.picks_err_network
     401 -> R.string.picks_login_required
+    403 -> R.string.picks_err_forbidden
     404 -> R.string.picks_not_found
     409 -> R.string.picks_version_conflict
     429 -> R.string.picks_rate_limited
+    503 -> R.string.picks_err_community_disabled
     else -> R.string.picks_action_failed
 }
 

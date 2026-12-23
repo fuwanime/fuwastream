@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.AlertDialog
@@ -264,7 +265,14 @@ class PicksDetailViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PicksDetailRoute(slug: String, onBack: () -> Unit, onEdit: (String) -> Unit, fallbackUrl: String? = null, onOpenProfile: (String) -> Unit = {}) {
+fun PicksDetailRoute(
+    slug: String,
+    onBack: () -> Unit,
+    onEdit: (String) -> Unit,
+    fallbackUrl: String? = null,
+    onOpenProfile: (String) -> Unit = {},
+    onOpenItem: (CommunityItem) -> Unit = {},
+) {
     val vm: PicksDetailViewModel = fuwaViewModel { c, _ ->
         PicksDetailViewModel(c.accountApiClient, c.accountAuthStore, slug)
     }
@@ -325,6 +333,7 @@ fun PicksDetailRoute(slug: String, onBack: () -> Unit, onEdit: (String) -> Unit,
                 onBack = onBack,
                 onEdit = { onEdit(list.slug) },
                 onOpenProfile = onOpenProfile,
+                onOpenItem = onOpenItem,
                 onLike = vm::toggleLike,
                 onSave = vm::toggleSave,
                 onReport = vm::report,
@@ -345,6 +354,7 @@ private fun PicksDetailContent(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onOpenProfile: (String) -> Unit,
+    onOpenItem: (CommunityItem) -> Unit,
     onLike: () -> Unit,
     onSave: () -> Unit,
     onReport: (String) -> Unit,
@@ -453,7 +463,7 @@ private fun PicksDetailContent(
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(top = 4.dp),
         )
-        list.items.forEach { item -> PicksItemRow(item) }
+        list.items.forEach { item -> PicksItemRow(item) { onOpenItem(item) } }
     }
 
     if (showReport) {
@@ -516,8 +526,8 @@ private fun PicksDetailContent(
 }
 
 @Composable
-private fun PicksItemRow(item: CommunityItem) {
-    Card(Modifier.fillMaxWidth()) {
+private fun PicksItemRow(item: CommunityItem, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             val poster = item.posterUrl
             if (poster != null) {
@@ -549,6 +559,12 @@ private fun PicksItemRow(item: CommunityItem) {
                     )
                 }
             }
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

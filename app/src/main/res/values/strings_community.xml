@@ -125,4 +125,14 @@
     <string name="social_feed_liked">%1$s menyukai daftar</string>
     <string name="social_feed_followed">%1$s mulai mengikuti %2$s</string>
     <string name="social_feed_empty">Belum ada aktivitas komunitas.</string>
+    <string name="picks_err_already_published">Koleksi ini sudah dipublikasikan. Buka daftarnya untuk mengedit atau menghapus.</string>
+    <string name="picks_err_duplicate_item">Ada judul yang sama di daftar. Hapus duplikatnya dulu sebelum publikasi.</string>
+    <string name="picks_err_validation">Daftar belum valid: judul 3–80 karakter, deskripsi maksimal 500, dan 1–100 judul.</string>
+    <string name="picks_err_forbidden">Kamu tidak punya izin untuk mengubah daftar ini.</string>
+    <string name="picks_err_network">Tidak bisa terhubung ke server. Periksa internet lalu coba lagi.</string>
+    <string name="picks_err_community_disabled">Fitur Fuwa Picks sedang dinonaktifkan server.</string>
+    <string name="picks_item_not_found">Judul ini tidak ditemukan di katalog aplikasi.</string>
+    <string name="picks_profile_login_hint">Masuk ke akun untuk membuat, melihat, dan mengelola Fuwa Picks.</string>
+    <string name="picks_empty_mine">Belum ada Fuwa Picks. Buat daftar dari koleksi lokalmu.</string>
+    <string name="picks_view_all">Lihat semua</string>
 </resources>

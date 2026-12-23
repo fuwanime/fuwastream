@@ -125,4 +125,14 @@
     <string name="social_feed_liked">%1$s menyukai senarai</string>
     <string name="social_feed_followed">%1$s mula mengikuti %2$s</string>
     <string name="social_feed_empty">Belum ada aktiviti komuniti.</string>
+    <string name="picks_err_already_published">Koleksi ini sudah diterbitkan. Buka senarai untuk mengedit atau memadamnya.</string>
+    <string name="picks_err_duplicate_item">Ada tajuk yang sama dalam senarai. Buang pendua dahulu sebelum diterbitkan.</string>
+    <string name="picks_err_validation">Senarai belum sah: tajuk 3–80 aksara, keterangan maksimum 500, dan 1–100 tajuk.</string>
+    <string name="picks_err_forbidden">Anda tiada kebenaran untuk mengubah senarai ini.</string>
+    <string name="picks_err_network">Tidak dapat menghubungi pelayan. Periksa internet dan cuba lagi.</string>
+    <string name="picks_err_community_disabled">Ciri Fuwa Picks sedang dimatikan oleh pelayan.</string>
+    <string name="picks_item_not_found">Tajuk ini tidak dijumpai dalam katalog aplikasi.</string>
+    <string name="picks_profile_login_hint">Log masuk untuk mencipta, melihat dan mengurus Fuwa Picks.</string>
+    <string name="picks_empty_mine">Belum ada Fuwa Picks. Cipta senarai daripada koleksi tempatan anda.</string>
+    <string name="picks_view_all">Lihat semua</string>
 </resources>

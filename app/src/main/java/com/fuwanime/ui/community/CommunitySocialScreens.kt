@@ -149,12 +149,14 @@ fun CommunityProfileRoute(
     onOpenList: (String) -> Unit,
     onOpenFollows: (String, String) -> Unit,
     onOpenSettings: () -> Unit,
+    onEditList: (String) -> Unit = {},
 ) {
     val vm: CommunityProfileViewModel = fuwaViewModel { c, _ ->
         CommunityProfileViewModel(c.accountApiClient, c.accountAuthStore, username)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val container = remember(context) { (context.applicationContext as com.fuwanime.FuwaApp).container }
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(context.getString(it)) } }
     LifecycleResumeEffect(Unit) { vm.refreshSilently(); onPauseOrDispose { } }
@@ -217,16 +219,22 @@ fun CommunityProfileRoute(
                     OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.social_edit_profile))
                     }
+                    OwnPicksSection(
+                        api = container.accountApiClient,
+                        authStore = container.accountAuthStore,
+                        onOpenList = onOpenList,
+                        onEditList = onEditList,
+                    )
                 } else {
                     FilledTonalButton(onClick = vm::toggleFollow, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(if (profile.isFollowing) R.string.social_following else R.string.social_follow))
                     }
-                }
-                Text(stringResource(R.string.social_public_lists), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
-                if (profile.lists.isEmpty()) {
-                    Text(stringResource(R.string.social_empty_lists), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                } else {
-                    profile.lists.forEach { list -> ProfileListCard(list) { onOpenList(list.slug) } }
+                    Text(stringResource(R.string.social_public_lists), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+                    if (profile.lists.isEmpty()) {
+                        Text(stringResource(R.string.social_empty_lists), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else {
+                        profile.lists.forEach { list -> ProfileListCard(list) { onOpenList(list.slug) } }
+                    }
                 }
             }
         }

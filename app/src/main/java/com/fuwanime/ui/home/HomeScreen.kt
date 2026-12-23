@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -55,6 +56,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Groups
@@ -163,6 +166,7 @@ fun HomeRoute(
     onJoinNobar: (String) -> Unit = {},
     loadPublicRooms: suspend () -> List<com.fuwanime.data.nobar.PublicRoom> = { emptyList() },
     onOpenLeaderboard: () -> Unit = {},
+    onOpenPicks: () -> Unit = {},
 ) {
     val vm: HomeViewModel = fuwaViewModel { c, _ ->
         HomeViewModel(
@@ -212,6 +216,7 @@ fun HomeRoute(
             loadPublicRooms = loadPublicRooms,
             goal = goal,
             onOpenLeaderboard = onOpenLeaderboard,
+            onOpenPicks = onOpenPicks,
         )
         FuwaSnackbarHost(
             snackbar,
@@ -245,6 +250,7 @@ private fun HomeScreen(
     loadPublicRooms: suspend () -> List<com.fuwanime.data.nobar.PublicRoom> = { emptyList() },
     goal: HomeViewModel.HomeGoal? = null,
     onOpenLeaderboard: () -> Unit = {},
+    onOpenPicks: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val feed = state.feed
@@ -279,6 +285,14 @@ private fun HomeScreen(
                 }
                 showRestore -> item(key = "restoreBanner") { RestoreBanner(onRestore, onDismissRestore) }
                 state.updates.total > 0 -> item(key = "updatesSummary") { UpdatesSummary(state.updates) }
+            }
+
+            item(key = "home-features") {
+                HomeFeatureCards(
+                    nobarAvailable = nobarAvailable,
+                    onNobarClick = { showNobarSheet = true },
+                    onPicksClick = onOpenPicks,
+                )
             }
 
             if (goal != null) {
@@ -352,12 +366,6 @@ private fun HomeScreen(
                             }
                         })
                     }
-                }
-            }
-
-            if (nobarAvailable) {
-                item(key = "home-nobar") {
-                    HomeNobarCard(onJoinClick = { showNobarSheet = true })
                 }
             }
 
@@ -515,70 +523,89 @@ private fun HomeGoalCard(goal: HomeViewModel.HomeGoal, onClick: () -> Unit) {
     }
 }
 
-/** Watch-party entry card placed directly inside the Home anime feed so users can join by room code without opening a random anime first. */
+/** Two compact feature cards side by side: Watch Party (Nobar) on the left, Fuwa Picks on the right. */
 @Composable
-private fun HomeNobarCard(onJoinClick: () -> Unit) {
+private fun HomeFeatureCards(nobarAvailable: Boolean, onNobarClick: () -> Unit, onPicksClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (nobarAvailable) {
+            HomeFeatureCard(
+                icon = Icons.Rounded.Groups,
+                title = stringResource(R.string.nobar_title),
+                subtitle = stringResource(R.string.nobar_home_subtitle),
+                onClick = onNobarClick,
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+            )
+        }
+        HomeFeatureCard(
+            icon = Icons.Rounded.Bookmark,
+            title = stringResource(R.string.picks_title),
+            subtitle = stringResource(R.string.picks_open_desc),
+            onClick = onPicksClick,
+            modifier = (if (nobarAvailable) Modifier.weight(1f) else Modifier.fillMaxWidth()).fillMaxHeight(),
+        )
+    }
+}
+
+@Composable
+private fun HomeFeatureCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Surface(
-        onClick = onJoinClick,
+        onClick = onClick,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(16.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
+        modifier = modifier,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
                 Icon(
-                    imageVector = Icons.Rounded.Groups,
+                    imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.nobar_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = stringResource(R.string.nobar_home_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Button(
-                onClick = onJoinClick,
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.nobar_join),
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

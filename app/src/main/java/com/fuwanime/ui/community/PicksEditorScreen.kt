@@ -222,8 +222,8 @@ class PicksEditorViewModel(
 
     fun setTitle(value: String) = _state.update { it.copy(title = value.take(PICKS_TITLE_MAX), messageRes = null) }
     fun setDescription(value: String) = _state.update { it.copy(description = value.take(PICKS_DESCRIPTION_MAX), messageRes = null) }
-    fun setCategory(value: String) = _state.update { it.copy(category = value) }
-    fun setVisibility(value: String) = _state.update { it.copy(visibility = value) }
+    fun setCategory(value: String) = _state.update { it.copy(category = value, messageRes = null) }
+    fun setVisibility(value: String) = _state.update { it.copy(visibility = value, messageRes = null) }
 
     fun moveItem(index: Int, up: Boolean) {
         val list = _state.value.items.toMutableList()
@@ -232,14 +232,14 @@ class PicksEditorViewModel(
         val moved = list[index]
         list[index] = list[target]
         list[target] = moved
-        _state.update { it.copy(items = list) }
+        _state.update { it.copy(items = list, messageRes = null) }
     }
 
     fun removeItem(index: Int) {
         val list = _state.value.items.toMutableList()
         if (index !in list.indices || list.size <= 1) return
         list.removeAt(index)
-        _state.update { it.copy(items = list) }
+        _state.update { it.copy(items = list, messageRes = null) }
     }
 
     fun dismissMessage() = _state.update { it.copy(messageRes = null) }
@@ -267,7 +267,10 @@ class PicksEditorViewModel(
             _state.update { it.copy(messageRes = R.string.picks_err_select_list) }
             return
         }
-        if (s.selectedPublishedSlug != null) return
+        if (s.selectedPublishedSlug != null) {
+            _state.update { it.copy(messageRes = R.string.picks_err_already_published) }
+            return
+        }
         if (authStore.current() == null) {
             _state.update { it.copy(messageRes = R.string.picks_login_required) }
             return
@@ -287,7 +290,7 @@ class PicksEditorViewModel(
                     publishedStore.put(localId, PublishedRef(res.data.id, res.data.slug))
                     _state.update { it.copy(saving = false, publishedSlug = res.data.slug) }
                 }
-                is AccountResult.Error -> _state.update { it.copy(saving = false, messageRes = picksErrorRes(res.code)) }
+                is AccountResult.Error -> _state.update { it.copy(saving = false, messageRes = picksSubmitErrorRes(res.code, res.message)) }
             }
         }
     }
@@ -306,10 +309,10 @@ class PicksEditorViewModel(
                     _state.update { it.copy(version = next) }
                     when (val items = api.replaceCommunityListItems(id, ReplaceItemsRequest(s.items.map { it.toInput() }, next))) {
                         is AccountResult.Ok -> _state.update { it.copy(saving = false, savedDone = true) }
-                        is AccountResult.Error -> _state.update { it.copy(saving = false, messageRes = picksErrorRes(items.code)) }
+                        is AccountResult.Error -> _state.update { it.copy(saving = false, messageRes = picksSubmitErrorRes(items.code, items.message)) }
                     }
                 }
-                is AccountResult.Error -> _state.update { it.copy(saving = false, messageRes = picksErrorRes(meta.code)) }
+                is AccountResult.Error -> _state.update { it.copy(saving = false, messageRes = picksSubmitErrorRes(meta.code, meta.message)) }
             }
         }
     }
@@ -329,14 +332,11 @@ fun PicksEditorRoute(editSlug: String?, onBack: () -> Unit, onDone: (String?) ->
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val snackbar = remember { SnackbarHostState() }
+    val loggedIn by remember(context) {
+        (context.applicationContext as com.fuwanime.FuwaApp).container.accountAuthStore.state
+    }.collectAsStateWithLifecycle()
+    val loggedInNow = loggedIn != null
 
-    LaunchedEffect(state.messageRes) {
-        state.messageRes?.let { res ->
-            snackbar.showSnackbar(context.getString(res))
-            vm.dismissMessage()
-        }
-    }
     LaunchedEffect(state.publishedSlug) {
         state.publishedSlug?.let { slug ->
             Toast.makeText(context, context.getString(R.string.picks_published_toast), Toast.LENGTH_SHORT).show()
@@ -363,7 +363,7 @@ fun PicksEditorRoute(editSlug: String?, onBack: () -> Unit, onDone: (String?) ->
                 },
             )
         },
-        snackbarHost = { FuwaSnackbarHost(snackbar) },
+        snackbarHost = { FuwaSnackbarHost(remember { SnackbarHostState() }) },
     ) { padding ->
         when {
             state.loading -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -476,7 +476,16 @@ fun PicksEditorRoute(editSlug: String?, onBack: () -> Unit, onDone: (String?) ->
                         )
                     }
                 }
-                val canSubmit = !state.saving && (state.editMode || (state.selectedLocalListId != null && state.selectedPublishedSlug == null))
+                val blockedRes = when {
+                    !loggedInNow -> R.string.picks_login_required
+                    state.editMode -> null
+                    state.localLists.isEmpty() -> R.string.picks_local_empty
+                    state.selectedLocalListId == null -> R.string.picks_err_select_list
+                    state.selectedPublishedSlug != null -> R.string.picks_err_already_published
+                    else -> null
+                }
+                val reasonRes = state.messageRes ?: blockedRes
+                val canSubmit = !state.saving && loggedInNow && (state.editMode || (state.selectedLocalListId != null && state.selectedPublishedSlug == null))
                 Button(
                     onClick = vm::submit,
                     enabled = canSubmit,
@@ -487,6 +496,14 @@ fun PicksEditorRoute(editSlug: String?, onBack: () -> Unit, onDone: (String?) ->
                     } else {
                         Text(stringResource(if (state.editMode) R.string.picks_save_changes else R.string.picks_publish_action))
                     }
+                }
+                if (reasonRes != null) {
+                    Text(
+                        text = stringResource(reasonRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.messageRes != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
             }
