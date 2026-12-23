@@ -48,7 +48,7 @@
     <string name="manga_reader_translate_model_failed">Model terjemahan EN→ID tidak dapat dimuat turun. Semak sambungan dan ruang storan.</string>
     <string name="manga_reader_translate_retry">Cuba lagi</string>
     <string name="manga_reader_translate_settings">Terjemah ke Indonesia</string>
-    <string name="manga_reader_translate_settings_desc">OCR dan terjemahan berjalan pada peranti. Model tambahan dimuat turun sekali.</string>
+    <string name="manga_reader_translate_settings_desc">Halaman dibaca pada peranti; hanya teksnya dihantar untuk diterjemah. Tanpa akaun dan tanpa had.</string>
     <plurals name="manga_detail_chapters_count">
         <item quantity="other">%1$d bab</item>
     </plurals>
@@ -116,8 +116,8 @@
     <string name="manga_reader_translate_chapter">Terjemah bab ke Bahasa Indonesia</string>
     <string name="manga_reader_translating_chapter">Menterjemah bab ke Bahasa Indonesia…</string>
     <string name="manga_reader_translate_ready_progress">%1$d daripada %2$d halaman siap (%3$d%%)</string>
-    <string name="manga_reader_translate_preparing_detail">Menyediakan akses MangaTranslate dan halaman pertama…</string>
-    <string name="manga_reader_translate_live_hint">Halaman siap terus dipaparkan. Jeda singkat bermakna kredit seterusnya sedang disediakan.</string>
+    <string name="manga_reader_translate_preparing_detail">Membaca teks halaman pertama pada peranti…</string>
+    <string name="manga_reader_translate_live_hint">Halaman siap terus dipaparkan. Jeda singkat bermakna halaman seterusnya sedang dibaca.</string>
     <string name="manga_reader_show_original">Tunjuk asal</string>
     <string name="manga_reader_translate_auto">Terjemah automatik</string>
     <string name="manga_reader_translate_auto_desc">Apabila membuka bab, terjemahkan semua halaman ke Bahasa Indonesia.</string>

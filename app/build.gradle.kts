@@ -197,6 +197,9 @@ dependencies {
   implementation(libs.androidx.profileinstaller)
   baselineProfile(project(":baselineprofile"))
   implementation(libs.okhttp.logging)
+  // Bundled OCR models: manga translation must work from the first page on sideloaded/non-GMS devices.
+  implementation(libs.mlkit.text.recognition)
+  implementation(libs.mlkit.text.recognition.japanese)
 
   implementation(libs.retrofit)
   implementation(libs.retrofit.converter.moshi)

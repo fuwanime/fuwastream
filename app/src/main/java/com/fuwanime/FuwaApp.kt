@@ -46,7 +46,7 @@ import com.fuwanime.data.novel.NovelRepository
 import com.fuwanime.data.novel.NovelSource
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import com.fuwanime.data.manga.MangaChapterTranslator
-import com.fuwanime.data.manga.MangaTranslateV2ChapterTranslator
+import com.fuwanime.data.manga.MangaTranslator
 import com.fuwanime.data.meta.AniListApi
 import com.fuwanime.data.meta.AniSkipApi
 import com.fuwanime.data.meta.AnimeLinkRepository
@@ -295,9 +295,9 @@ class AppContainer(private val app: Application) {
     val mangaDownloads by lazy { MangaDownloadRepository(app, mangaDownloadDao, settingsStore) }
     val novelRepository by lazy { NovelRepository(httpClient, database.novelProgressDao(), remoteBase("nv", NovelSource.BASE), { remoteEnabled("nv") }, incognito) }
 
-    /** Manga chapter translator: MangaTranslate only (no fallback source). */
+    /** Manga chapter translator: ML Kit OCR on-device, text translated by Google's free endpoint. */
     val mangaTranslator: MangaChapterTranslator by lazy {
-        MangaTranslateV2ChapterTranslator(app, videoHttpClient)
+        MangaTranslator(app, videoHttpClient)
     }
 
     /** Daily backup file in a folder the user picked; survives an uninstall. */

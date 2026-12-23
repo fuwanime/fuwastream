@@ -26,7 +26,7 @@ class CrashRedactTest {
         assertEquals("id <token>", redact("id " + "aBcDeFgHiJkLmNoPqRsTuVwXyZ"))
         assertEquals("java.lang.IllegalArgumentException: boom", redact("java.lang.IllegalArgumentException: boom"))
         assertEquals("Caused by: kotlinx.coroutines.JobCancellationException: x", redact("Caused by: kotlinx.coroutines.JobCancellationException: x"))
-        assertEquals("\tat com.fuwanime.data.manga.MangaTranslateV2ChapterTranslator.run(X.kt:1)", redact("\tat com.fuwanime.data.manga.MangaTranslateV2ChapterTranslator.run(X.kt:1)"))
+        assertEquals("\tat com.fuwanime.data.manga.MangaTranslator.run(X.kt:1)", redact("\tat com.fuwanime.data.manga.MangaTranslator.run(X.kt:1)"))
         assertEquals("java.lang.IllegalStateException: boom", redact("java.lang.IllegalStateException: boom"))
     }
 

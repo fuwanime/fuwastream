@@ -8,8 +8,8 @@ FuwaStream bisa dipakai tanpa akun, dan tanpa akun tidak ada data yang dikirim k
 FuwaStream tidak punya iklan maupun pelacak. Akun FuwaStream bersifat opsional: kalau kamu membuatnya,
 data akun dan data yang disinkronkan disimpan di server pengembang (`api.fuwanime.cyou`). Data yang
 kamu buat disimpan di perangkatmu. Namun aplikasi ini
-mengambil konten dari banyak situs pihak ketiga, dan fitur terjemahan manga mengunggah gambar halaman
-ke layanan MangaTranslate lewat akun sekali pakai yang dibuat otomatis (lihat bagian koneksi di bawah).
+mengambil konten dari banyak situs pihak ketiga, dan fitur terjemahan manga membaca teks halaman di
+perangkat lalu mengirim teks itu saja ke layanan terjemahan publik Google (lihat bagian koneksi di bawah).
 
 ## Data yang disimpan di perangkat
 
@@ -21,8 +21,6 @@ ke layanan MangaTranslate lewat akun sekali pakai yang dibuat otomatis (lihat ba
 - Token akses AniList (hanya jika kamu menghubungkan akun AniList) dan progres episode yang sudah dikirim.
 - File yang diunduh: episode, chapter manga, dan berkas CBZ.
 - Hasil terjemahan manga (cache halaman).
-- File akun penerjemah: email sekali pakai, kata sandi, dan kunci API akun MangaTranslate yang dibuat
-  otomatis oleh aplikasi.
 - Cache gambar dan cache katalog.
 - Cookie dan penyimpanan lokal pemutar trailer (WebView).
 
@@ -56,7 +54,7 @@ setiap situs yang dihubungi.
 | Sumber manga dan novel | `shinigami.io`, `shngm.io`, `shngm.id`, `shinigami.gg`, `komiku.org`, `komiku.to`, `rawkuma.net`, `webtoons.com`, `katamanga.com`, `kakamanga.com`, `natomanga.com`, `nelomanga.com`, `mangapark.cc`, `ranahnovel.com` |
 | Metadata dan lewati intro | `anilist.co`, `aniskip.com` |
 | DNS-over-HTTPS | `dns.google` |
-| Terjemahan manga (unggah gambar dan email sekali pakai) | `mangatranslate.com`, `akunlama.com` |
+| Terjemahan manga (hanya teks halaman) | `clients5.google.com`, `translate.googleapis.com` |
 | Pembaruan aplikasi | `github.com`, `githubusercontent.com` |
 | Akun FuwaStream (opsional, server pengembang) | `fuwanime.cyou` |
 | Pemutar trailer (WebView) | `youtube.com`, `youtube-nocookie.com`, `google.com`, `gstatic.com`, `googlevideo.com`, `ytimg.com`, `dailymotion.com`, `dmcdn.net`, `youtu.be` |
@@ -72,17 +70,17 @@ User-Agent, Referer, dan judul atau kata kunci yang kamu cari).
 
 **Nonton bareng bersifat opsional dan hanya muncul jika pengembang mengaktifkan servernya.** Saat kamu membuat atau bergabung ke ruangan, aplikasi terhubung ke server relai milik pengembang dan mengirim kode ruangan, nama profil (maks. 16 karakter), id bingkai, id acak perangkat ini, posisi dan status putar, serta pesan chat dan reaksi yang kamu kirim. Chat bersifat sementara: pesan hanya diteruskan ke anggota ruangan, tidak disimpan di perangkat maupun di basis data, dan hanya 50 pesan terakhir yang ditahan di memori server selama ruangan masih ada. Video tidak lewat server ini. Keluar dari ruangan memutus koneksi.
 
-**Terjemahan manga memakai layanan cloud, bukan di perangkat.** Saat pengguna menerjemahkan chapter,
-gambar halaman manga diunggah ke server MangaTranslate dan hasilnya diunduh kembali. Agar bisa memakai
-layanan itu, aplikasi membuat akun MangaTranslate sendiri secara otomatis dengan kotak masuk email
-sekali pakai dari `akunlama.com` (email akun itu berakhiran `@akunlama.com`, kotak masuknya dapat
-dibaca publik). Aplikasi juga mengarahkan pembuatan akun dan panggilan terjemahan lewat proxy HTTP
-publik milik pihak lain. Operator proxy dapat melihat alamat IP, situs tujuan, dan waktunya, tetapi
-tidak isi lalu lintas HTTPS. Tidak ada yang dikirim jika terjemahan tidak dipakai.
+**Terjemahan manga membaca teks di perangkat dan hanya mengirim teksnya.** Model OCR bawaan aplikasi
+(ML Kit, ikut di dalam APK) membaca teks pada gambar halaman; gambar halaman tidak pernah diunggah.
+Hanya potongan teks hasil bacaan yang dikirim ke layanan terjemahan publik Google
+(`clients5.google.com` dan `translate.googleapis.com`), yang membalas dengan teks Indonesianya.
+Tidak ada akun, kunci API, kuota, maupun proxy yang dipakai. Google melihat teks halaman yang kamu
+terjemahkan beserta alamat IP dan User-Agent-mu, seperti situs lain yang dihubungi aplikasi. Tidak ada
+yang dikirim jika terjemahan tidak dipakai.
 
 Pencarian alamat (DNS) untuk beberapa situs manga dikirim lewat DNS-over-HTTPS ke `dns.google`
 (Google), sehingga nama situs itu terlihat oleh Google. Sebagian koneksi memakai HTTP tanpa enkripsi
-(cleartext) karena sumber atau proxy tertentu hanya menyediakannya.
+(cleartext) karena sumber tertentu hanya menyediakannya.
 
 Pengembang tidak menerima, menyimpan, atau menjual data tersebut. Penggunaan layanan pihak ketiga
 tunduk pada kebijakan privasi masing-masing layanan.
@@ -105,8 +103,8 @@ tunduk pada kebijakan privasi masing-masing layanan.
 
 Aplikasi punya cadangan harian sendiri ke folder yang dipilih pengguna, dan transfer antarperangkat
 lewat kode QR di layar, tanpa server. Jika cadangan otomatis Android aktif, data lokal aplikasi dapat
-ikut dicadangkan oleh Google sesuai setelan perangkat; berkas unduhan, file akun penerjemah, dan data
-WebView dikecualikan dari cadangan itu.
+ikut dicadangkan oleh Google sesuai setelan perangkat; berkas unduhan dan data WebView dikecualikan
+dari cadangan itu.
 
 ## Anak-anak
 
@@ -117,17 +115,16 @@ pribadi apa pun dari siapa pun, termasuk anak-anak.
 
 Data tersimpan di penyimpanan privat aplikasi yang dilindungi sandbox Android. Tidak ada data pribadi
 yang dikirim ke server pengembang karena server tersebut tidak ada. Pengecualian yang perlu diketahui:
-gambar halaman manga yang diterjemahkan dikirim ke MangaTranslate, akun otomatisnya memakai email
-publik sekali pakai, dan proxy publik dapat melihat metadata koneksi.
+teks halaman manga yang kamu terjemahkan dikirim ke layanan terjemahan Google untuk diterjemahkan,
+sedangkan gambarnya tetap di perangkat.
 
 ## Hak dan penghapusan data
 
 Data dapat dihapus kapan saja di aplikasi: **Pengaturan → Data → Hapus semua data**. Tindakan ini
 menghapus permanen dari perangkat: favorit, riwayat, progres, koleksi, profil, pengaturan, file
-unduhan (episode, manga, CBZ), file akun penerjemah, cache gambar/katalog/terjemahan, serta cookie dan
-data WebView; pekerjaan latar dibatalkan dan izin folder dilepas. Tindakan ini tidak menghapus berkas
-cadangan di folder yang dipilih pengguna sendiri dan tidak menghapus akun MangaTranslate di server
-mereka. Menghapus aplikasi menghapus data privat aplikasi, tetapi tidak menghapus berkas cadangan dan
+unduhan (episode, manga, CBZ), cache gambar/katalog/terjemahan, serta cookie dan data WebView;
+pekerjaan latar dibatalkan dan izin folder dilepas. Tindakan ini tidak menghapus berkas cadangan di
+folder yang dipilih pengguna sendiri dan tidak menghapus apa pun di server pihak ketiga. Menghapus aplikasi menghapus data privat aplikasi, tetapi tidak menghapus berkas cadangan dan
 unduhan yang disimpan ke folder pilihan pengguna.
 
 ## Perubahan kebijakan

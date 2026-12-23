@@ -18,6 +18,7 @@ import com.fuwanime.data.manga.Manga
 import com.fuwanime.data.manga.MangaChapter
 import com.fuwanime.data.manga.MangaOrder
 import com.fuwanime.data.manga.MangaRepository
+import com.fuwanime.data.manga.MangaTranslator
 import com.fuwanime.data.manga.PageTranslation
 import com.fuwanime.data.manga.mangaPageCandidates
 import java.io.ByteArrayOutputStream
@@ -29,8 +30,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Exercises the real pipeline on a device: network download → bundled ML Kit OCR → EN→ID translation.
- * It needs network access and the Google APIs emulator image (the translation model is downloaded once).
+ * Exercises the real pipeline on a device: network download → bundled ML Kit OCR → Google translate endpoint.
+ * It needs network access only; the OCR models ship inside the APK, so no Play Services download is required.
  * CI runs it through `connectedDebugAndroidTest`; see the `translate` job in build.yml.
  */
 @RunWith(AndroidJUnit4::class)
@@ -57,7 +58,7 @@ class MangaTranslationInstrumentedTest {
         pages.forEachIndexed { index, url ->
             val started = System.currentTimeMillis()
             val translation = translator.translatePage(url) {
-                println("downloading the translation model (page ${index + 1})")
+                println("reading page ${index + 1} with on-device OCR")
             }
             val elapsed = System.currentTimeMillis() - started
             println("page ${index + 1}/${pages.size}: ${translation.regions.size} regions, ${translation.text.length} chars in ${elapsed}ms")
@@ -91,7 +92,7 @@ class MangaTranslationInstrumentedTest {
             "Translation does not look Indonesian ($totalChars chars)",
             INDONESIAN_WORDS.any { Regex("\\b$it\\b").containsMatchIn(joined) },
         )
-        translator.close()
+        (translator as? MangaTranslator)?.close()
     }
 
     /** Draws the translated blocks with [TRANSLATION_FONT] so the artifact proves both OCR and the overlay font. */

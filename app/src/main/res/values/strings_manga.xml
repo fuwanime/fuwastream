@@ -48,7 +48,7 @@
     <string name="manga_reader_translate_model_failed">Model terjemahan EN→ID gagal diunduh. Periksa koneksi dan ruang penyimpanan.</string>
     <string name="manga_reader_translate_retry">Coba lagi</string>
     <string name="manga_reader_translate_settings">Terjemahkan ke Indonesia</string>
-    <string name="manga_reader_translate_settings_desc">OCR dan terjemahan berjalan di perangkat. Model tambahan diunduh sekali.</string>
+    <string name="manga_reader_translate_settings_desc">Gambar dibaca di perangkat; hanya teksnya yang dikirim untuk diterjemahkan. Tanpa akun dan tanpa batas.</string>
     <plurals name="manga_detail_chapters_count">
         <item quantity="other">%1$d chapter</item>
     </plurals>
@@ -116,8 +116,8 @@
     <string name="manga_reader_translate_chapter">Terjemahkan chapter ke Indonesia</string>
     <string name="manga_reader_translating_chapter">Menerjemahkan chapter ke Indonesia…</string>
     <string name="manga_reader_translate_ready_progress">%1$d dari %2$d halaman siap (%3$d%%)</string>
-    <string name="manga_reader_translate_preparing_detail">Menyiapkan akses MangaTranslate dan halaman pertama…</string>
-    <string name="manga_reader_translate_live_hint">Halaman siap langsung tampil. Jeda singkat berarti kredit berikutnya sedang disiapkan.</string>
+    <string name="manga_reader_translate_preparing_detail">Membaca teks halaman pertama di perangkat…</string>
+    <string name="manga_reader_translate_live_hint">Halaman siap langsung tampil. Jeda singkat berarti halaman berikutnya sedang dibaca.</string>
     <string name="manga_reader_show_original">Tampilkan asli</string>
     <string name="manga_reader_translate_auto">Terjemahkan otomatis</string>
     <string name="manga_reader_translate_auto_desc">Saat membuka chapter, terjemahkan seluruh halaman ke Bahasa Indonesia.</string>

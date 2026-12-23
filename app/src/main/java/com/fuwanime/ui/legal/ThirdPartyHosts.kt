@@ -26,7 +26,7 @@ val THIRD_PARTY_HOSTS: List<HostGroup> = listOf(
     ),
     HostGroup(R.string.legal_hosts_metadata, listOf("anilist.co", "aniskip.com")),
     HostGroup(R.string.legal_hosts_dns, listOf("dns.google")),
-    HostGroup(R.string.legal_hosts_translation, listOf("mangatranslate.com", "akunlama.com")),
+    HostGroup(R.string.legal_hosts_translation, listOf("clients5.google.com", "translate.googleapis.com")),
     HostGroup(R.string.legal_hosts_update, listOf("github.com", "githubusercontent.com")),
     HostGroup(
         R.string.legal_hosts_trailer,

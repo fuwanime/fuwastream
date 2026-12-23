@@ -8,8 +8,8 @@
         <domain includeSubdomains="true">github.com</domain>
         <domain includeSubdomains="true">githubusercontent.com</domain>
         <domain includeSubdomains="true">api.github.com</domain>
-        <domain includeSubdomains="true">mangatranslate.com</domain>
-        <domain includeSubdomains="true">akunlama.com</domain>
+        <domain includeSubdomains="true">clients5.google.com</domain>
+        <domain includeSubdomains="true">translate.googleapis.com</domain>
         <domain includeSubdomains="true">anilist.co</domain>
         <domain includeSubdomains="true">googleapis.com</domain>
         <domain includeSubdomains="true">youtube.com</domain>

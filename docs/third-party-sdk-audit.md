@@ -33,6 +33,7 @@ atau mengirim data pengguna. Sumber: `gradle/libs.versions.toml` + `app/build.gr
 | ZXing core | 3.5.3 | Membuat dan membaca kode QR | — |
 | Glance, Haze, material-kolor, Palette, ProfileInstaller | (lihat libs.versions.toml) | Widget, efek blur, warna dinamis, baseline profile | — |
 | WorkManager | 2.10.0 | Pemeriksaan episode baru (6 jam) | Permintaan ke API pihak ketiga |
+| ML Kit text-recognition + text-recognition-japanese | 16.0.1 | OCR halaman manga untuk fitur terjemahan (model ikut di APK) | — (gambar diproses lokal) |
 | JUnit | 4.13.2 | Unit test (test-only) | — |
 
 ## Permukaan jaringan
@@ -47,9 +48,7 @@ menggagalkan build jika kode menyebut domain yang tidak ada di tabel itu.
 | `pstatic.net`, `rawkuma.com`, dan CDN gambar dinamis | OkHttp / Coil / pengunduh halaman | IP, User-Agent, permintaan gambar |
 | `anilist.co`, `aniskip.com` | Retrofit (metadata, lewati intro) | IP, judul yang dicari |
 | `dns.google` | DNS-over-HTTPS untuk beberapa host manga | Nama host manga yang dicari |
-| `mangatranslate.com` + URL penyimpanan dinamis | OkHttp (terjemahan cloud) | **Gambar halaman manga**, email/kata sandi/kunci API akun otomatis |
-| `akunlama.com` | OkHttp (kotak masuk email sekali pakai untuk akun otomatis) | Nama kotak masuk, isi email verifikasi |
-| Proxy HTTP publik (daftar IP:port di kode) | OkHttp (pembuatan akun dan panggilan MangaTranslate) | IP, host tujuan, waktu (bukan isi HTTPS) |
+| `clients5.google.com`, `translate.googleapis.com` | OkHttp (terjemahan teks manga) | **Teks halaman hasil OCR** (gambar tetap di perangkat), IP, User-Agent |
 | `github.com`, `api.github.com`, `githubusercontent.com` | UpdateRepository, AppInstaller | IP, User-Agent, path repositori |
 | `youtube.com`, `youtube-nocookie.com`, `google.com`, `gstatic.com`, `googlevideo.com`, `ytimg.com`, `dailymotion.com`, `dmcdn.net`, `youtu.be` | Pemutar trailer (WebView dan resolver stream) | IP, User-Agent, cookie/local storage WebView |
 | Host video pihak ketiga | ExoPlayer / DownloadManager | IP, User-Agent, permintaan byte-range |
@@ -64,8 +63,9 @@ dan Referer Webtoon).
    penyimpanan privat aplikasi (`getExternalFilesDir(Movies)`).
 3. **Coil** menyimpan cache gambar di `cacheDir/image_cache` (maks 256 MB) — dapat dihapus lewat
    Pengaturan sistem atau "Hapus semua data".
-4. **Terjemahan manga** berjalan di cloud (MangaTranslate), bukan di perangkat; tidak ada dependency
-   ML Kit. Akun, email sekali pakai, dan proxy publik dijelaskan di kebijakan privasi.
+4. **Terjemahan manga** membaca teks halaman di perangkat dengan ML Kit OCR (model Latin dan Jepang
+   ikut di APK, tanpa layanan Play Services); hanya teks hasil OCR yang dikirim ke endpoint terjemahan
+   publik Google. Tidak ada akun, kunci API, kuota, maupun proxy.
 5. CameraX hanya meminta izin CAMERA untuk pemindai QR transfer data. Tidak ada dependency yang meminta
    akses ke kontak, lokasi, mikrofon, atau penyimpanan eksternal publik.
 6. "Hapus semua data" juga menghapus file akun penerjemah, semua cache, data WebView, dan melepas izin
