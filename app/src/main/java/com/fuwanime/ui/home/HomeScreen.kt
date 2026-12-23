@@ -527,7 +527,7 @@ private fun HomeGoalCard(goal: HomeViewModel.HomeGoal, onClick: () -> Unit) {
 @Composable
 private fun HomeFeatureCards(nobarAvailable: Boolean, onNobarClick: () -> Unit, onPicksClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(IntrinsicSize.Min),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (nobarAvailable) {
