@@ -240,6 +240,7 @@ private fun LazyListScope.shelf(title: Int, key: String, shelf: MangaShelf, onRe
 /** The hero shelf for manga: the most read titles, each opening its detail page. */
 @Composable
 private fun MangaHero(items: List<Manga>, onMangaClick: OpenManga) {
+    val status = mangaStatusLabel()
     ShelfHero(
         items = items.mapIndexed { index, manga ->
             ShelfItem(
@@ -248,12 +249,14 @@ private fun MangaHero(items: List<Manga>, onMangaClick: OpenManga) {
                 poster = manga.coverUrl.orEmpty(),
                 label = stringResource(R.string.browse_hero_rank, index + 1),
                 meta = (listOfNotNull(manga.type, manga.year?.toString()) + manga.tags.take(2)).filter { it.isNotBlank() }.joinToString(" · "),
+                note = status(manga.status),
                 action = stringResource(R.string.system_action_read),
                 actionIcon = Icons.AutoMirrored.Rounded.MenuBook,
                 sharedKey = sharedPosterKey(manga.id, "manga-hero"),
             )
         },
         onOpen = { i -> onMangaClick(items[i].id, "manga-hero") },
+        autoAdvance = true,
     )
 }
 
