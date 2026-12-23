@@ -22,7 +22,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.last
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
@@ -105,30 +107,17 @@ class MangaRepository(
     private suspend fun visible(list: List<Manga>): List<Manga> =
         if (mature()) list else list.filterNot { m -> m.tags.any(::isMatureAnimeGenre) }
 
-    /** English browse/search backed by MangaPark and MangaKakalot (no Comix). */
+    /** English listing backed by MangaPark and MangaKakalot (no Comix). */
     suspend fun browse(
         order: MangaOrder,
-        query: String = "",
         tagIds: List<String> = emptyList(),
-        status: MangaStatus? = null,
         offset: Int = 0,
         type: MangaType? = null,
     ): MangaPage {
-        val q = query.trim()
-        // Rawkuma is raw Japanese manga: never let it fill Manhwa/Manhua results.
-        val useRawkuma = shouldUseRawkuma(q, type, tagIds.isNotEmpty())
-        if (q.isNotBlank()) {
-            val items = coroutineScope {
-                val english = async { searchEnglish(q) }
-                val raw = async { if (useRawkuma) searchRawkuma(q) else emptyList() }
-                // English stays first: when both sources have a title, keep its translated entry in the grid.
-                dedupeByTitle(english.await() + raw.await())
-            }
-            return MangaPage(visible(items), items.size, 0)
-        }
         // No native tag/status filter on MP/KK; return general listings and let UI degrade gracefully.
         val pageNum = (offset / PAGE_SIZE).coerceAtLeast(0) + 1
         // Rawkuma joins only the explicit Manga chip; its listing carries no genres to filter by.
+        val useRawkuma = shouldUseRawkuma("", type, tagIds.isNotEmpty())
         val items = coroutineScope {
             val english = async { browseEnglish(pageNum, order) }
             val raw = async { if (useRawkuma) browseRawkuma(pageNum) else emptyList() }
@@ -138,12 +127,26 @@ class MangaRepository(
         return MangaPage(visible(items), total, offset)
     }
 
-    private suspend fun searchRawkuma(query: String): List<Manga> = try {
-        withTimeoutOrNull(RAWKUMA_TIMEOUT_MS) { rawkuma?.search(query).orEmpty() }.orEmpty()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        emptyList()
+    /**
+     * Title search over every source, as the list grows (see [growingSearch]); one slow source never holds back the
+     * others. Never throws: a source that fails, times out or is off adds nothing. Later pages come from
+     * [searchIndonesiaPaged], the only paged search. [ranked]: the source ids to ask; when several have a title, its
+     * entry comes from the first of them.
+     */
+    fun searchFlow(query: String, type: MangaType? = null, ranked: List<String> = SEARCH_RANK): Flow<MangaSearchProgress> {
+        val q = query.trim()
+        val more = AtomicBoolean(false)
+        fun hits(timeoutMs: Long, search: suspend () -> List<Manga>?): suspend () -> List<Manga> =
+            { visible(withTimeoutOrNull(timeoutMs) { search() }.orEmpty()) }
+        val searches = mapOf(
+            "sh" to hits(ID_TIMEOUT_MS) { shinigami?.browse(null, q)?.also { more.set(it.items.isNotEmpty() && it.total > PAGE_SIZE) }?.items },
+            "km" to hits(ID_TIMEOUT_MS) { komiku?.search(q) },
+            "wt" to hits(ID_TIMEOUT_MS) { webtoon?.search(q) },
+            "kk" to hits(EN_TIMEOUT_MS) { kakaManga?.search(q) },
+            "mp" to hits(EN_TIMEOUT_MS) { mangaPark?.search(q) },
+            "rk" to hits(RAWKUMA_TIMEOUT_MS) { if (shouldUseRawkuma(q, type, hasGenreFilter = false)) rawkuma?.search(q) else null },
+        )
+        return growingSearch(ranked.mapNotNull(searches::get)).map { it.copy(hasMore = more.get()) }.flowOn(Dispatchers.Default)
     }
 
     private suspend fun browseRawkuma(page: Int): List<Manga> = try {
@@ -200,15 +203,6 @@ class MangaRepository(
             else -> (page - 1) * PAGE_SIZE + (sh?.items?.size ?: 0)
         }
         MangaPage(visible(items), total, (page - 1) * PAGE_SIZE)
-    }
-
-    /** English results from MangaPark & MangaKakalot (compat name kept for callers). */
-    suspend fun searchComix(query: String): List<Manga> = try {
-        withTimeoutOrNull(EN_TIMEOUT_MS) { searchEnglish(query) }.orEmpty()
-    } catch (_: CancellationException) {
-        throw CancellationException()
-    } catch (_: Exception) {
-        emptyList()
     }
 
     /** Popular English titles from MangaPark & MangaKakalot (compat name kept for callers). */
@@ -551,6 +545,8 @@ class MangaRepository(
     }
 
     private companion object {
+        /** English first, then raw Japanese, so a title keeps its translated entry. */
+        val SEARCH_RANK = listOf("mp", "kk", "rk", "sh", "km", "wt")
         const val PAGE_SIZE = 30
         const val LOOKUP_TIMEOUT_MS = 8_000L
         /** Indonesian sources answer fast or not at all; don't let one hold the others' results back. */
