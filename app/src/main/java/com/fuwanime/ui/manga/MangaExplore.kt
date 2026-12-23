@@ -101,6 +101,7 @@ import com.fuwanime.data.manga.filterManga
 import com.fuwanime.data.manga.dedupeByTitle
 import com.fuwanime.data.manga.MangaType
 import com.fuwanime.data.manga.sameTitle
+import com.fuwanime.data.manga.titleKey
 import com.fuwanime.ui.components.ErrorState
 import com.fuwanime.ui.components.FuwaChip
 import com.fuwanime.ui.components.LocalNavBarPadding
@@ -281,16 +282,37 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
             return
         }
         val searching = a.q.isNotBlank()
+        if (searching && indoPage == 0) fetchFirstSearchPage(a, generation) else fetchNextPages(a, searching, initial)
+        finishBatch(a, initial, generation)
+    }
+
+    /** Shows hits as each source answers. The footer spinner stays until the last one has. */
+    private suspend fun fetchFirstSearchPage(a: Applied, generation: Int) {
+        // Only the Indonesian search has more pages.
+        englishPage = 1
+        englishHasMore = false
+        indoPage = 1
+        repo.searchFlow(a.q, a.type).collect { found ->
+            if (_state.value.generation != generation) return@collect
+            indoHasMore = !found.complete || found.hasMore
+            raw.clear()
+            raw += found.items
+            seenIds.clear()
+            found.items.mapTo(seenIds) { it.id }
+            refilter()
+        }
+    }
+
+    private suspend fun fetchNextPages(a: Applied, searching: Boolean, initial: Boolean) {
         val nextEnglishPage = if (englishHasMore) englishPage + 1 else -1
         val nextIndoPage = if (indoHasMore) indoPage + 1 else -1
 
         val (englishPageResult, indoResult) = coroutineScope {
             val en = async {
                 if (nextEnglishPage < 0) return@async null
-                if (searching && englishPage >= 1) return@async null
                 try {
                     val offset = (nextEnglishPage - 1) * PAGE_BATCH
-                    Result.success(repo.browse(orderFor(a.q), a.q, a.tags.toList(), a.status, if (searching) 0 else offset, a.type))
+                    Result.success(repo.browse(MangaOrder.POPULAR, a.tags.toList(), offset, a.type))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -326,26 +348,24 @@ class MangaExploreViewModel(private val repo: MangaRepository) : ViewModel() {
             val page = englishPageResult?.getOrNull()
             if (page != null) {
                 englishPage = nextEnglishPage
-                englishHasMore = if (searching) false else page.offset + page.items.size < page.total
+                englishHasMore = page.offset + page.items.size < page.total
                 page.items.forEach { if (seenIds.add(it.id)) raw += it }
             } else {
-                if (searching || initial) {
-                    englishHasMore = false
-                    englishError = englishPageResult?.exceptionOrNull()?.friendlyText()
-                } else {
-                    // transient failure on "load more": stop fetching English but keep existing results
-                    englishHasMore = false
-                }
+                englishHasMore = false
+                // A transient failure on "load more" keeps the existing results without an error.
+                if (initial) englishError = englishPageResult?.exceptionOrNull()?.friendlyText()
             }
         }
         if (nextIndoPage > 0 && indoResult != null) {
             indoPage = nextIndoPage
-            indoHasMore = if (searching) indoResult.offset + indoResult.items.size < indoResult.total else indoResult.offset + indoResult.items.size < indoResult.total
+            indoHasMore = indoResult.offset + indoResult.items.size < indoResult.total
             indoResult.items.forEach { if (seenIds.add(it.id)) raw += it }
         }
 
         refilter()
+    }
 
+    private suspend fun finishBatch(a: Applied, initial: Boolean, generation: Int) {
         val hasMore = englishHasMore || indoHasMore
         val filtered = _state.value.results
         val needMore = filtered.size < PAGE_BATCH && hasMore && _state.value.generation == generation
@@ -558,7 +578,8 @@ fun MangaResultsGrid(state: MangaExploreState, vm: MangaExploreViewModel, onMang
 private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewModel, onMangaClick: OpenManga, topPad: Dp) {
     val gridState = rememberLazyGridState()
     val last by remember { derivedStateOf { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
-    LaunchedEffect(last, state.results.size, state.total) {
+    // Keyed on loading too: paging asked for while the search was still filling in is asked again once it is done.
+    LaunchedEffect(last, state.results.size, state.total, state.loading) {
         if (state.results.isNotEmpty() && shouldLoadMore(last, state.results.size, state.total)) vm.loadMore(state.generation)
     }
     // Extra room so the last row is not hidden by the floating Komik | Novel switch.
@@ -609,7 +630,8 @@ private fun MangaResultsGridBody(state: MangaExploreState, vm: MangaExploreViewM
                         MangaSourceNotice(vm::reload, Modifier.padding(bottom = 4.dp))
                     }
                 }
-                items(state.results, key = { it.id }) { m ->
+                // Keyed by title, which is unique here: a hit's id may change to a better source's while a search fills in.
+                items(state.results, key = { titleKey(it.title).ifEmpty { it.id } }) { m ->
                     PosterCard(m.toPoster(), onClick = { onMangaClick(m.id, "manga-explore") }, modifier = Modifier.animateItem(), caption = status(m.status), sharedOrigin = "manga-explore")
                 }
                 if (state.loadingMore || (!state.endReached && state.error == null)) {
