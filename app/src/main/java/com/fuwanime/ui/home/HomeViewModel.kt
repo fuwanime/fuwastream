@@ -87,6 +87,8 @@ data class HomeUiState(
     val updates: HomeUpdates = HomeUpdates(),
     /** Latest episode feed narrowed to the user's collection; personalises the top of Beranda. */
     val collectionLatest: List<LatestRelease> = emptyList(),
+    /** Ids of the user's favourite anime, for the hero's heart button. */
+    val favoriteIds: Set<String> = emptySet(),
 ) {
     /** Most-watched titles airing this season; all-time popular only if the schedule is unavailable. */
     val hero: List<Anime> get() = feed.thisSeason.ifEmpty { feed.popular }
@@ -153,6 +155,11 @@ class HomeViewModel(
             is HomeContinue.Anime -> library.hideAnimeFromContinue(item.entry.animeId)
             is HomeContinue.Manga -> library.hideMangaFromContinue(item.entry.mangaId)
         }
+    }
+
+    /** Heart button on the hero shelf. */
+    fun toggleFavorite(target: Anime) {
+        viewModelScope.launch { library.setFavorite(target, target.id !in state.value.favoriteIds) }
     }
 
     private val feed = MutableStateFlow(HomeFeed())
@@ -262,6 +269,7 @@ class HomeViewModel(
                 manga = if (last == null) 0 else lib.mangaReleases.count { it.mangaId in mangaIds && it.publishAt > last },
             ),
             collectionLatest = f.latest.filter { it.anime.id in animeIds },
+            favoriteIds = animeIds,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
