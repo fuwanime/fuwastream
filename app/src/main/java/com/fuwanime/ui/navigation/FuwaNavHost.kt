@@ -1022,7 +1022,8 @@ private fun FuwaNavHostBody(
                                 .clip(NavCapsule)
                                 .border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), NavCapsule),
                             containerColor = colors.surfaceContainer,
-                            windowInsets = WindowInsets(0, 0, 0, 0),
+                            // Keeps the first and last tab off the capsule's round ends.
+                            windowInsets = WindowInsets(left = 6.dp, right = 6.dp),
                         ) {
                             // Home, Explore | mode switch | Schedule, Library: the switch sits dead centre.
                             Tab.entries.forEachIndexed { i, tab ->
