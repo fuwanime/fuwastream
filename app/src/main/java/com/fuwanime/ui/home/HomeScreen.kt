@@ -1,4 +1,7 @@
 package com.fuwanime.ui.home
+import android.content.res.Resources
+import androidx.compose.ui.unit.Dp
+import com.fuwanime.data.LatestRelease
 import com.fuwanime.ui.components.FuwaLinearProgress
 import com.fuwanime.ui.donate.formatRupiah
 import com.fuwanime.ui.donate.goalProgress
@@ -107,13 +110,12 @@ import com.fuwanime.ui.components.NetImage
 import com.fuwanime.ui.components.RefreshHairline
 import com.fuwanime.ui.components.PosterRow
 import com.fuwanime.ui.components.SectionHeader
-import com.fuwanime.util.airTime
 import com.fuwanime.util.compactNumber
 import com.fuwanime.util.relativeTime
 import com.fuwanime.util.fuwaViewModel
 
-/** Rows of today's list on Beranda; the schedule holds the rest. */
-private const val TODAY_ROWS = 6
+/** Cards of today's strip on Beranda; the schedule holds the rest. */
+private const val TODAY_CARDS = 12
 
 val QuickGenres = listOf(
     "Action", "Fantasy", "Romance", "Comedy", "Isekai", "Slice of Life",
@@ -235,32 +237,34 @@ private fun HomeScreen(
                     if (loading) {
                         ShelfHeroSkeleton()
                     } else if (heroPages.pages.isNotEmpty()) {
-                        HomeHero(heroPages.pages, state.favoriteIds, { onAnimeClick(it, "home-hero") }, onContinue, onToggleFavorite)
+                        HomeHero(heroPages.pages, feed, state.favoriteIds, { onAnimeClick(it, "home-hero") }, onContinue, onToggleFavorite)
                     } else {
                         Spacer(Modifier.height(8.dp))
                     }
                 }
             }
 
-            // Show at most one priority banner below the hero so the feed stays breathable.
+            // Right under the hero, so the first screen always shows what today brings.
+            if (feed.loading || feed.today.isNotEmpty()) {
+                item(key = "today") {
+                    Section(stringResource(R.string.browse_home_today), subtitle = todayLabel, onSeeAll = onSchedule, top = 16.dp, gap = 8.dp) {
+                        if (feed.today.isEmpty()) {
+                            TodayStripSkeleton()
+                        } else {
+                            // The header's "see all" opens the schedule with the rest of the day.
+                            val slots = remember(feed.today) { todayLineup(feed.today, scheduleClock()).take(TODAY_CARDS) }
+                            TodayStrip(slots, onClick = { onAnimeClick(it, "home-today") }, origin = "home-today")
+                        }
+                    }
+                }
+            }
+
+            // At most one banner, so the feed stays breathable.
             when {
                 update != null -> item(key = "updateBanner") {
                     UpdateBanner(update, onClick = { showUpdateSheet = true }, onDismiss = onDismissUpdate)
                 }
-                showRestore -> item(key = "restoreBanner") { RestoreBanner(onRestore, onDismissRestore) }
-                state.updates.total > 0 -> item(key = "updatesSummary") { UpdatesSummary(state.updates) }
-            }
-
-            item(key = "home-features") {
-                HomeFeatureCards(
-                    nobarAvailable = nobarAvailable,
-                    onNobarClick = { showNobarSheet = true },
-                    onPicksClick = onOpenPicks,
-                )
-            }
-
-            if (goal != null) {
-                item(key = "home-goal") { HomeGoalCard(goal, onOpenLeaderboard) }
+                !showRestore && state.updates.total > 0 -> item(key = "updatesSummary") { UpdatesSummary(state.updates) }
             }
 
             if (feed.error != null && feed.popular.isEmpty()) {
@@ -323,34 +327,27 @@ private fun HomeScreen(
                         val releases = remember(feed.latest) { feed.latest.associateBy { it.anime.id } }
                         val res = LocalContext.current.resources
                         PosterRow(feed.latest.map { it.anime }, feed.loading, { onAnimeClick(it, "home-latest") }, origin = "home-latest", flat = true, isNew = { true }, caption = { a ->
-                            releases[a.id]?.let { r ->
-                                listOf(r.episodeLabel.trim(), relativeTime(res, r.updatedAt))
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" · ")
-                                    .ifBlank { null }
-                            }
+                            releases[a.id]?.let { releaseLabel(res, it) }
                         })
                     }
                 }
             }
 
-            if (feed.loading || feed.today.isNotEmpty()) {
-                item(key = "today") {
-                    Section(stringResource(R.string.browse_home_today), subtitle = todayLabel, onSeeAll = onSchedule) {
-                        val releaseFmt = stringResource(R.string.browse_release_at, "%1\$s")
-                        if (feed.today.isEmpty()) {
-                            TitleListSkeleton()
-                        } else {
-                            // The header's "see all" opens the schedule with the rest of the day.
-                            TitleList(
-                                feed.today.take(TODAY_ROWS),
-                                onClick = { onAnimeClick(it, "home-today") },
-                                origin = "home-today",
-                                caption = { a -> a.nextAirTime.takeIf { it.isNotBlank() }?.let { releaseFmt.format(airTime(it)) } },
-                            )
-                        }
-                    }
-                }
+            // A fresh install has little of its own yet, so the offer waits below what there is to watch.
+            if (update == null && showRestore) {
+                item(key = "restoreBanner") { RestoreBanner(onRestore, onDismissRestore) }
+            }
+
+            item(key = "home-features") {
+                HomeFeatureCards(
+                    nobarAvailable = nobarAvailable,
+                    onNobarClick = { showNobarSheet = true },
+                    onPicksClick = onOpenPicks,
+                )
+            }
+
+            if (goal != null) {
+                item(key = "home-goal") { HomeGoalCard(goal, onOpenLeaderboard) }
             }
 
             if (feed.loading || feed.thisSeason.isNotEmpty()) {
@@ -657,7 +654,7 @@ private fun UpdateBanner(info: UpdateRepository.UpdateInfo, onClick: () -> Unit,
         color = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 20.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -685,7 +682,7 @@ private fun UpdatesSummary(updates: HomeUpdates) {
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp),
+        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 20.dp),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -764,32 +761,32 @@ internal fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, o
     }
 }
 
-/** Tonal restore banner: tertiaryContainer card with a fully rounded filled-tonal action. */
+/** Quiet one-row offer to bring back a backup, in the same surface as the cards around it. */
 @Composable
 private fun RestoreBanner(onRestore: () -> Unit, onDismiss: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        shape = MaterialTheme.shapes.extraLarge,
-        modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp),
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .padding(horizontal = 16.dp)
+            .padding(top = 28.dp)
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(colors.surfaceContainerLow)
+            .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Restore, null, modifier = Modifier.size(24.dp))
-                Text(
-                    stringResource(R.string.browse_restore_prompt),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.browse_restore_dismiss_cd), modifier = Modifier.size(18.dp))
-                }
-                FilledTonalButton(onClick = onRestore, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-                    Text(stringResource(R.string.browse_restore), style = MaterialTheme.typography.labelLarge)
-                }
-            }
+        Icon(Icons.Rounded.Restore, null, tint = colors.primary, modifier = Modifier.size(24.dp))
+        Text(
+            stringResource(R.string.browse_restore_prompt),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurface,
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+        )
+        FilledTonalButton(onClick = onRestore, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(stringResource(R.string.browse_restore), style = MaterialTheme.typography.labelLarge)
+        }
+        IconButton(onClick = onDismiss) {
+            Icon(Icons.Rounded.Close, stringResource(R.string.browse_restore_dismiss_cd), tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -847,17 +844,19 @@ private fun UpdateSheet(info: UpdateRepository.UpdateInfo, install: HomeViewMode
     }
 }
 
-/** One feed section: emphasized shared header, 32dp rhythm between sections, 12dp down to the row. */
+/** One feed section: emphasized shared header, 32dp rhythm between sections, 12dp down to the row; [top] and [gap] tighten it. */
 @Composable
 private fun Section(
     title: String,
     subtitle: String? = null,
     onSeeAll: (() -> Unit)? = null,
+    top: Dp = 32.dp,
+    gap: Dp = 12.dp,
     content: @Composable () -> Unit,
 ) {
-    Column(Modifier.padding(top = 32.dp)) {
+    Column(Modifier.padding(top = top)) {
         SectionHeader(title, subtitle = subtitle, onSeeAll = onSeeAll, accent = false)
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(gap))
         content()
     }
 }
@@ -872,10 +871,18 @@ fun Wordmark(onDark: Boolean = false) {
 }
 
 
+/** "Episode 12 · 2 jam lalu"; null when the feed says neither. */
+private fun releaseLabel(res: Resources, release: LatestRelease): String? =
+    listOf(release.episodeLabel.trim(), relativeTime(res, release.updatedAt))
+        .filter { it.isNotBlank() }
+        .joinToString(" · ")
+        .ifBlank { null }
+
 /** The hero shelf for anime: the episode to resume first, then this season's most watched. */
 @Composable
 private fun HomeHero(
     pages: List<HeroPage>,
+    feed: HomeFeed,
     favoriteIds: Set<String>,
     onOpen: (Anime) -> Unit,
     onContinue: (WatchHistoryEntity) -> Unit,
@@ -884,6 +891,8 @@ private fun HomeHero(
     val res = LocalContext.current.resources
     // The resumed episode is not part of the ranking.
     val ranked = pages.filterIsInstance<HeroPage.Spotlight>()
+    val releases = remember(feed.latest) { feed.latest.associateBy { it.anime.id } }
+    val today = remember(feed.today) { todayLineup(feed.today, scheduleClock()).associateBy { it.anime.id } }
     val items = pages.map { page ->
         when (page) {
             is HeroPage.Continue -> ShelfItem(
@@ -893,6 +902,7 @@ private fun HomeHero(
                 label = stringResource(R.string.browse_home_continue),
                 meta = remainingLabel(res, page.entry.positionMs, page.entry.durationMs) ?: page.entry.episodeTitle,
                 action = stringResource(R.string.watch_continue_ep, page.entry.episodeNumber),
+                note = page.entry.episodeTitle.takeIf { it.isNotBlank() && remainingLabel(res, page.entry.positionMs, page.entry.durationMs) != null },
                 progress = page.entry.progress,
             )
             is HeroPage.Spotlight -> {
@@ -905,6 +915,10 @@ private fun HomeHero(
                     meta = (listOf(anime.type.takeIf { it.isNotBlank() }?.let { typeLabel(res, it) }.orEmpty(), anime.displayYear) + anime.genres.take(2))
                         .filter { it.isNotBlank() }
                         .joinToString(" · "),
+                    // The freshest thing known about the title: its new episode, else when it airs today, else its audience.
+                    note = releases[anime.id]?.let { releaseLabel(res, it) }
+                        ?: today[anime.id]?.takeIf { it.phase == AirPhase.NEXT || it.phase == AirPhase.LATER }?.let { stringResource(R.string.browse_release_at, it.time) }
+                        ?: anime.views.takeIf { it > 0 }?.let { stringResource(R.string.browse_views, compactNumber(res, it)) },
                     action = stringResource(R.string.system_action_watch),
                     sharedKey = sharedPosterKey(anime.id, "home-hero"),
                     favorite = anime.id in favoriteIds,
