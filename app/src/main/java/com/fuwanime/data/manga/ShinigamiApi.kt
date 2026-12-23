@@ -122,11 +122,13 @@ fun titleKey(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 
 private fun norm(s: String) = titleKey(s)
 
+/** Alt titles are comma-split fragments; a key shorter than this ("Love") would match unrelated titles. */
+internal const val MIN_ALT_KEY = 5
+
 /** True when a Shinigami title (or one of its comma-separated alternative titles) is the same as [title]. */
 fun sameTitle(title: String, shTitle: String, shAlternatives: List<String>): Boolean {
     val want = norm(title).ifEmpty { return false }
-    // Alt titles are comma-split fragments; a short one ("Love") would match unrelated titles.
-    return norm(shTitle) == want || (want.length >= 5 && shAlternatives.any { norm(it) == want })
+    return norm(shTitle) == want || (want.length >= MIN_ALT_KEY && shAlternatives.any { norm(it) == want })
 }
 
 fun ShMangaDto.alternatives(): List<String> = alternativeTitle.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }

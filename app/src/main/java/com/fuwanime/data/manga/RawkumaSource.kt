@@ -5,8 +5,6 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -40,36 +38,29 @@ class RawkumaSource(
     @Volatile private var searchNonce: String? = null
     @Volatile private var searchNonceAt = 0L
 
-    private suspend fun get(url: String, referer: String = "$base/"): String? = withContext(Dispatchers.IO) {
-        runSuspendCatching {
-            val req = Request.Builder().url(url)
-                .header("User-Agent", UA)
-                .header("Referer", referer)
-                .header("Accept-Language", "en-US,en;q=0.9")
-                .build()
-            val call = client.newCall(req)
-            call.timeout().timeout(NETWORK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            call.execute().use { res ->
-                if (!res.isSuccessful) null else res.body?.string()
-            }
-        }.getOrNull()?.takeIf { it.length > 300 && "Just a moment" !in it }
-    }
+    private suspend fun get(url: String, referer: String = "$base/"): String? = runSuspendCatching {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", UA)
+            .header("Referer", referer)
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .build()
+        body(req)
+    }.getOrNull()?.takeIf { it.length > 300 && "Just a moment" !in it }
 
-    private suspend fun post(url: String, form: Map<String, String>): String? = withContext(Dispatchers.IO) {
-        runSuspendCatching {
-            val body = FormBody.Builder().apply { form.forEach { (k, v) -> add(k, v) } }.build()
-            val req = Request.Builder().url(url)
-                .post(body)
-                .header("User-Agent", UA)
-                .header("Referer", "$base/library/")
-                .header("Accept-Language", "en-US,en;q=0.9")
-                .build()
-            val call = client.newCall(req)
-            call.timeout().timeout(NETWORK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-            call.execute().use { res ->
-                if (!res.isSuccessful) null else res.body?.string()
-            }
-        }.getOrNull()?.takeIf { "Just a moment" !in it }
+    private suspend fun post(url: String, form: Map<String, String>): String? = runSuspendCatching {
+        val req = Request.Builder().url(url)
+            .post(FormBody.Builder().apply { form.forEach { (k, v) -> add(k, v) } }.build())
+            .header("User-Agent", UA)
+            .header("Referer", "$base/library/")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .build()
+        body(req)
+    }.getOrNull()?.takeIf { "Just a moment" !in it }
+
+    private suspend fun body(req: Request): String? {
+        val call = client.newCall(req)
+        call.timeout().timeout(NETWORK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        return call.cancellable { res -> if (!res.isSuccessful) null else res.body?.string() }
     }
 
     suspend fun browse(page: Int = 1): MangaPage {

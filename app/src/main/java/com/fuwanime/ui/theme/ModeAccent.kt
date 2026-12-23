@@ -16,12 +16,12 @@ data class AccentColors(
 )
 
 private val MangaDark = AccentColors(
-    primary = Color(0xFFFFB0C9),
-    onPrimary = Color(0xFF5B1236),
-    primaryContainer = Color(0xFF6B2344),
-    onPrimaryContainer = Color(0xFFFFD9E4),
-    secondaryContainer = Color(0xFF4A2538),
-    onSecondaryContainer = Color(0xFFFFD9E4),
+    primary = Color(0xFFF2B8AC),
+    onPrimary = Color(0xFF3D1220),
+    primaryContainer = Color(0xFFA4345D),
+    onPrimaryContainer = Color(0xFFFFE4EB),
+    secondaryContainer = Color(0xFF5C3038),
+    onSecondaryContainer = Color(0xFFFFDAE0),
     tertiary = Color(0xFFFFB7C5),
     onTertiary = Color(0xFF551526),
 )
@@ -37,7 +37,7 @@ private val MangaLight = AccentColors(
     onTertiary = Color(0xFFFFFFFF),
 )
 
-/** Anime keeps the base lavender (null); Manga shifts primary, secondaryContainer, and tertiary to rose-sakura. */
+/** Anime keeps the base scheme (null); Manga shifts primary, secondaryContainer, and tertiary to rose-sakura. */
 fun modeAccent(reading: Boolean, dark: Boolean): AccentColors? =
     if (!reading) null else if (dark) MangaDark else MangaLight
 

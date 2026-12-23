@@ -109,7 +109,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -266,6 +271,9 @@ internal fun tabIcon(tab: Tab, reading: Boolean, selected: Boolean): ImageVector
 private fun NavBackStackEntry.isOverlay() = destination.route in OverlayRoutes
 
 private val OverlayRoutes = setOf(Routes.DETAIL, Routes.PLAYER, Routes.MANGA_DETAIL, Routes.MANGA_READER, Routes.UPCOMING, Routes.UPCOMING_DETAIL)
+
+/** The bottom bar floats as a capsule over the tab content. */
+private val NavCapsule = RoundedCornerShape(36.dp)
 
 private val NavInactive: Color
     @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
@@ -998,28 +1006,41 @@ private fun FuwaNavHostBody(
                     exit = slideOutVertically { it },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
-                    NavigationBar(
-                        modifier = Modifier
+                    // The measured box includes the margins and the system bar, so tab lists clear the whole capsule.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
                             .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
-                            // Hairline on top separates the bar from posters scrolling under it.
-                            .drawBehind { drawLine(colors.outlineVariant, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) },
-                        containerColor = colors.surfaceContainer,
+                            // Fades the content out under the capsule instead of cutting it off.
+                            .drawBehind { drawRect(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(alpha = 0.92f)))) }
+                            .navigationBarsPadding()
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
                     ) {
-                        // Home, Explore | mode switch | Schedule, Library: the switch sits dead centre.
-                        Tab.entries.forEachIndexed { i, tab ->
-                            if (i == 2) {
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    ModeNavButton(reading, onToggle = { setMode(!reading) })
+                        NavigationBar(
+                            modifier = Modifier
+                                .shadow(12.dp, NavCapsule)
+                                .clip(NavCapsule)
+                                .border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), NavCapsule),
+                            containerColor = colors.surfaceContainer,
+                            // Keeps the first and last tab off the capsule's round ends.
+                            windowInsets = WindowInsets(left = 6.dp, right = 6.dp),
+                        ) {
+                            // Home, Explore | mode switch | Schedule, Library: the switch sits dead centre.
+                            Tab.entries.forEachIndexed { i, tab ->
+                                if (i == 2) {
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                        ModeNavButton(reading, onToggle = { setMode(!reading) })
+                                    }
                                 }
+                                val selected = tab == currentTab
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { onTab(tab) },
+                                    icon = { Icon(tabIcon(tab, reading, selected), null) },
+                                    label = { NavLabel(stringResource(tab.label), selected) },
+                                    colors = itemColors,
+                                )
                             }
-                            val selected = tab == currentTab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { onTab(tab) },
-                                icon = { Icon(tabIcon(tab, reading, selected), null) },
-                                label = { NavLabel(stringResource(tab.label), selected) },
-                                colors = itemColors,
-                            )
                         }
                     }
                 }

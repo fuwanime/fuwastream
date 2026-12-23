@@ -79,11 +79,30 @@ fun pickChapters(all: List<MangaChapter>, preferred: String): List<MangaChapter>
 
 /** One entry per title: a later entry whose title matches an earlier one (either side's alt titles) is dropped. */
 fun dedupeByTitle(list: List<Manga>): List<Manga> {
+    val index = TitleIndex()
     val kept = ArrayList<Manga>()
-    for (m in list) {
-        if (kept.none { k -> sameTitle(k.title, m.title, m.altTitles) || sameTitle(m.title, k.title, k.altTitles) }) kept += m
-    }
+    for (m in list) if (index.find(m) == null) { index.add(m, kept.size); kept += m }
     return kept
+}
+
+/** Finds an entry with the same title, by the [sameTitle] rule in either direction, without comparing every pair. */
+internal class TitleIndex {
+    private val titles = HashMap<String, Int>()
+    private val alts = HashMap<String, Int>()
+
+    /** The slot [m]'s title was added under, or null. */
+    fun find(m: Manga): Int? {
+        val key = titleKey(m.title)
+        return titles[key]
+            ?: alts[key].takeIf { key.length >= MIN_ALT_KEY }
+            ?: m.altTitles.firstNotNullOfOrNull { alt -> titleKey(alt).takeIf { it.length >= MIN_ALT_KEY }?.let(titles::get) }
+    }
+
+    /** Later names of a slot may be added too; a name already taken keeps its first slot. */
+    fun add(m: Manga, slot: Int) {
+        titleKey(m.title).takeIf { it.isNotEmpty() }?.let { titles.putIfAbsent(it, slot) }
+        m.altTitles.forEach { alts.putIfAbsent(titleKey(it), slot) }
+    }
 }
 
 /** Source spellings of the same genre, keyed by lowercase, mapped to the one name the app shows and filters by. */
