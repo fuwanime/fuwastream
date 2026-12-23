@@ -22,31 +22,51 @@ fun shelfCaseWidth(index: Int, position: Float, size: ShelfSize): Float {
     return size.spine * sin(rad) + size.cover * cos(rad)
 }
 
-/**
- * X of the edge that the spine and the cover of case [index] share, relative to the middle of the shelf. The shelf
- * slides so the middle of the case at [position] is always centred.
- */
-fun shelfJoint(count: Int, index: Int, position: Float, size: ShelfSize): Float {
-    if (count <= 0) return 0f
-    val last = count - 1
-    val from = floor(position).toInt().coerceIn(0, last)
-    val to = (from + 1).coerceAtMost(last)
-    val fraction = (position - from).coerceIn(0f, 1f)
-    var left = 0f
-    var joint = 0f
-    var fromCentre = 0f
-    var toCentre = 0f
-    for (i in 0..last) {
-        val width = shelfCaseWidth(i, position, size)
-        if (i == index) joint = left + size.spine * sin(shelfAngle(i, position) * PI.toFloat() / 180f)
-        if (i == from) fromCentre = left + width / 2f
-        if (i == to) toCentre = left + width / 2f
-        left += width + size.gap
-    }
-    return joint - (fromCentre + (toCentre - fromCentre) * fraction)
+/** Fewest cases that can loop: with fewer, a case would be missed on one side when it moves to the other. */
+private const val LOOP_MIN = 5
+
+/** Whether a shelf of [count] cases runs round endlessly, so both sides of the front case are always filled. */
+fun shelfLoops(count: Int): Boolean = count >= LOOP_MIN
+
+/** Case shown at shelf place [slot]; on a looping shelf the places go on without end in both directions. */
+fun shelfIndex(count: Int, slot: Int): Int = when {
+    count <= 0 -> 0
+    shelfLoops(count) -> slot.mod(count)
+    else -> slot.coerceIn(0, count - 1)
 }
 
-/** Where the shelf settles after a drag: the nearest case, or the next one on a flick, never more than one from [start]. */
+/** Place where case [index] stands at shelf [position]: on a looping shelf the one nearest to the front. */
+fun shelfSlot(count: Int, index: Int, position: Float): Int =
+    if (shelfLoops(count)) index + count * floor((position - index) / count + 0.5f).toInt() else index
+
+/** Opacity of the case at [slot]: on a looping shelf it is gone by the time it changes sides. */
+fun shelfEdge(count: Int, slot: Int, position: Float): Float =
+    if (shelfLoops(count)) ((count / 2f - abs(slot - position)) * 2f).coerceIn(0f, 1f) else 1f
+
+/**
+ * X of the edge that the spine and the cover of the case at [slot] share, relative to the middle of the shelf. The
+ * shelf slides so the middle of the case at [position] is always centred. Only the two cases around [position] are
+ * turned; all others are as wide as their spine.
+ */
+fun shelfJoint(slot: Int, position: Float, size: ShelfSize): Float {
+    val from = floor(position).toInt()
+    val to = from + 1
+    val fromWidth = shelfCaseWidth(from, position, size)
+    val toWidth = shelfCaseWidth(to, position, size)
+    val step = size.spine + size.gap
+    // Measured from the left edge of the case at `from`.
+    val left = when {
+        slot <= from -> (slot - from) * step
+        slot == to -> fromWidth + size.gap
+        else -> fromWidth + toWidth + 2 * size.gap + (slot - to - 1) * step
+    }
+    val fromCentre = fromWidth / 2f
+    val toCentre = fromWidth + size.gap + toWidth / 2f
+    val centre = fromCentre + (toCentre - fromCentre) * (position - from)
+    return left + size.spine * sin(shelfAngle(slot, position) * PI.toFloat() / 180f) - centre
+}
+
+/** Place where the shelf settles after a drag: the nearest one, or the next on a flick, never more than one from [start]. */
 fun shelfSettle(count: Int, start: Int, position: Float, velocity: Float, flick: Float): Int {
     if (count <= 0) return 0
     val target = when {
@@ -54,14 +74,14 @@ fun shelfSettle(count: Int, start: Int, position: Float, velocity: Float, flick:
         velocity <= -flick -> start + 1
         velocity >= flick -> start - 1
         else -> position.roundToInt()
-    }
-    return target.coerceIn(start - 1, start + 1).coerceIn(0, count - 1)
+    }.coerceIn(start - 1, start + 1)
+    return if (shelfLoops(count)) target else target.coerceIn(0, count - 1)
 }
 
-/** Cover width in dp: about half the screen, smaller on short screens so the title and button stay above the fold. */
+/** Cover width in dp: a little under half the screen, so spines show on both sides and the feed starts above the fold. */
 fun shelfCoverWidthDp(screenWidthDp: Int, screenHeightDp: Int): Float {
-    val tallest = if (screenHeightDp < 720) 164f else 208f
-    return (screenWidthDp * 0.5f).coerceIn(140f, tallest)
+    val widest = if (screenHeightDp < 720) 148f else 200f
+    return (screenWidthDp * 0.46f).coerceIn(132f, widest)
 }
 
 /** Whether black text reads better than white on a spine of this [luminance] (WCAG contrast, equal at 0.179). */
