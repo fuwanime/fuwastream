@@ -34,6 +34,19 @@ class ModeAccentTest {
         assertTrue(contrast(a.primary, DarkScheme.background) >= 3f)
     }
 
+    @Test fun darkTextIsReadableOnEveryVioletSurface() {
+        val surfaces = with(DarkScheme) {
+            listOf(background, surfaceContainerLowest, surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest)
+        }
+        for (surface in surfaces) {
+            assertTrue(contrast(DarkScheme.onSurface, surface) >= 4.5f)
+            assertTrue(contrast(DarkScheme.onSurfaceVariant, surface) >= 4.5f)
+            assertTrue(contrast(DarkScheme.primary, surface) >= 4.5f)
+        }
+        assertTrue(contrast(DarkScheme.onPrimaryContainer, DarkScheme.primaryContainer) >= 4.5f)
+        assertTrue(contrast(DarkScheme.onSecondaryContainer, DarkScheme.secondaryContainer) >= 4.5f)
+    }
+
     @Test fun mangaChangesOnlyModeAccentRoles() {
         for ((base, dark) in listOf(DarkScheme to true, LightScheme to false)) {
             val out = base.withAccent(modeAccent(reading = true, dark = dark))
