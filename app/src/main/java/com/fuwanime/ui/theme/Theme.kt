@@ -75,43 +75,44 @@ internal val LightScheme: ColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE3E2E6),
 )
 
+/** Violet night: every dark surface is a lightness step of the brand purple, so panels separate without borders. */
 internal val DarkScheme: ColorScheme = darkColorScheme(
     primary = Color(0xFFD4BBFF),
     onPrimary = Color(0xFF281157),
-    primaryContainer = Color(0xFF2F346B),
+    primaryContainer = Color(0xFF3F2E7D),
     onPrimaryContainer = Color(0xFFE8DEFF),
     secondary = Color(0xFFC3C3E9),
     onSecondary = Color(0xFF2B2D48),
-    secondaryContainer = Color(0xFF323452),
+    secondaryContainer = Color(0xFF392A6D),
     onSecondaryContainer = Color(0xFFE2E2FF),
     tertiary = Color(0xFFF0B7D4),
     onTertiary = Color(0xFF43102A),
     tertiaryContainer = Color(0xFF6E334E),
     onTertiaryContainer = Color(0xFFFFD8E7),
-    background = Color(0xFF0B0A0F),
-    onBackground = Color(0xFFE6E4EE),
-    surface = Color(0xFF0B0A0F),
-    onSurface = Color(0xFFE6E4EE),
-    surfaceVariant = Color(0xFF464651),
-    onSurfaceVariant = Color(0xFFC6C5D2),
+    background = Color(0xFF150D2B),
+    onBackground = Color(0xFFF3EDFF),
+    surface = Color(0xFF150D2B),
+    onSurface = Color(0xFFF3EDFF),
+    surfaceVariant = Color(0xFF4A3F6B),
+    onSurfaceVariant = Color(0xFFC3B6E0),
     surfaceTint = Color(0xFFD4BBFF),
-    inverseSurface = Color(0xFFE6E4EE),
-    inverseOnSurface = Color(0xFF2B2A32),
+    inverseSurface = Color(0xFFF3EDFF),
+    inverseOnSurface = Color(0xFF2A1E54),
     inversePrimary = Color(0xFF5A4396),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410),
     errorContainer = Color(0xFF8C1D18),
     onErrorContainer = Color(0xFFF9DEDC),
-    outline = Color(0xFF90909C),
-    outlineVariant = Color(0xFF393845),
+    outline = Color(0xFF9488B5),
+    outlineVariant = Color(0xFF43346F),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF363442),
-    surfaceDim = Color(0xFF0B0A0F),
-    surfaceContainerLowest = Color(0xFF07060A),
-    surfaceContainerLow = Color(0xFF14131A),
-    surfaceContainer = Color(0xFF1B1924),
-    surfaceContainerHigh = Color(0xFF242130),
-    surfaceContainerHighest = Color(0xFF2F2C3D),
+    surfaceBright = Color(0xFF46377D),
+    surfaceDim = Color(0xFF150D2B),
+    surfaceContainerLowest = Color(0xFF0F0920),
+    surfaceContainerLow = Color(0xFF1F1540),
+    surfaceContainer = Color(0xFF251A4A),
+    surfaceContainerHigh = Color(0xFF2A1E54),
+    surfaceContainerHighest = Color(0xFF392A6D),
 )
 
 internal fun ColorScheme.toAmoled() = copy(
@@ -157,6 +158,9 @@ private val AppShapes = Shapes(
     large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
+
+/** Feature panels and grouped lists on the Home screens, one step softer than the shape scale. */
+val PanelShape = RoundedCornerShape(32.dp)
 
 /** Whether the app is currently in dark mode, so content-seeded subtrees (anime colour) can match. */
 val LocalFuwaDark = compositionLocalOf { true }
