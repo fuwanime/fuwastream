@@ -105,6 +105,7 @@ class AppContainer(private val app: Application) {
         com.fuwanime.data.wipeLocalState(app, database, apiCache, mangaHttpCache, readerImageLoader)
         aniListSync.reload()
         accountAuthStore.clear()
+        com.fuwanime.data.account.AccountSyncWorker.resetAutoSync(app)
     }
 
     val settingsStore = SettingsStore(app)
@@ -114,7 +115,7 @@ class AppContainer(private val app: Application) {
         it.onEpisodeWatched = {
             runCatching { aniListSync.requestPush() }
             if (accountAuthStore.current() != null) {
-                runCatching { com.fuwanime.data.account.AccountSyncWorker.enqueueNow(app) }
+                runCatching { com.fuwanime.data.account.AccountSyncWorker.enqueueAfterEpisode(app) }
             }
         }
     }

@@ -13,6 +13,11 @@
     <string name="account_action_google_login">Continue with Google</string>
     <string name="account_action_register">Create Account</string>
     <string name="account_status_auto_sync">Auto sync is on</string>
+    <string name="account_action_sync_now">Sync Now</string>
+    <string name="account_auto_sync_title">Auto sync</string>
+    <string name="account_auto_sync_off">Off</string>
+    <string name="account_auto_sync_hourly">Hourly</string>
+    <string name="account_auto_sync_daily">Daily</string>
     <string name="account_action_logout">Sign Out</string>
     <string name="account_status_syncing">Syncing data…</string>
     <string name="account_status_synced">Synced</string>

@@ -13,6 +13,11 @@
     <string name="account_action_google_login">Masuk dengan Google</string>
     <string name="account_action_register">Buat Akun</string>
     <string name="account_status_auto_sync">Sinkron otomatis aktif</string>
+    <string name="account_action_sync_now">Sinkronkan Sekarang</string>
+    <string name="account_auto_sync_title">Sinkron otomatis</string>
+    <string name="account_auto_sync_off">Mati</string>
+    <string name="account_auto_sync_hourly">Tiap jam</string>
+    <string name="account_auto_sync_daily">Tiap hari</string>
     <string name="account_action_logout">Keluar</string>
     <string name="account_status_syncing">Menyinkronkan data…</string>
     <string name="account_status_synced">Tersinkron</string>
