@@ -7,17 +7,19 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,46 +40,61 @@ import com.fuwanime.ui.components.SkeletonBox
 import com.fuwanime.ui.motion.pressScale
 import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.motion.sharedPosterKey
-import com.fuwanime.ui.theme.PanelShape
 import com.fuwanime.util.compactNumber
 import com.fuwanime.util.typeLabel
 
-/** Titles grouped in one rounded panel, a row each: poster, title and [caption]. */
+/** Today's titles side by side with their air time; the one that comes next stands out. */
 @Composable
-fun TitleList(items: List<Anime>, onClick: (Anime) -> Unit, origin: String, caption: @Composable (Anime) -> String?) {
+fun TodayStrip(slots: List<TodaySlot>, onClick: (Anime) -> Unit, origin: String) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(PanelShape).background(colors.surfaceContainerLow)) {
-        items.forEachIndexed { index, anime ->
-            // Lines up with the text, not the poster, so the group reads as one list.
-            if (index > 0) HorizontalDivider(Modifier.padding(start = 82.dp), color = colors.outlineVariant.copy(alpha = 0.5f))
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(slots, key = { it.anime.id }) { slot ->
+            val next = slot.phase == AirPhase.NEXT
+            val accent = if (next) colors.onPrimaryContainer else colors.primary
+            val status = when (slot.phase) {
+                AirPhase.NEXT -> stringResource(R.string.home_live_next)
+                AirPhase.AIRED -> stringResource(R.string.home_live_aired)
+                AirPhase.LATER, AirPhase.UNKNOWN -> null
+            }
+            val time = listOfNotNull(slot.time.takeIf { it.isNotBlank() }, status).joinToString(" · ")
             Row(
                 Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = { onClick(anime) })
-                    .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                    .width(236.dp)
+                    .heightIn(min = StripHeight)
+                    .clip(StripShape)
+                    .background(if (next) colors.primaryContainer else colors.surfaceContainerLow)
+                    .clickable(role = Role.Button, onClick = { onClick(slot.anime) }),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                NetImage(
-                    anime.poster,
-                    Modifier.size(width = 52.dp, height = 70.dp).sharedKey(sharedPosterKey(anime.id, origin)).clip(MaterialTheme.shapes.medium),
-                )
-                Column(Modifier.weight(1f)) {
-                    Text(anime.title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    caption(anime)?.let {
-                        Text(it, style = MaterialTheme.typography.labelMedium, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                NetImage(slot.anime.poster, Modifier.size(width = 54.dp, height = StripHeight).sharedKey(sharedPosterKey(slot.anime.id, origin)).clip(StripShape))
+                Column(Modifier.weight(1f).padding(end = 14.dp, top = 6.dp, bottom = 6.dp)) {
+                    if (time.isNotEmpty()) {
+                        Text(time, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
+                    Text(
+                        slot.anime.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (next) colors.onPrimaryContainer else colors.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = colors.onSurfaceVariant, modifier = Modifier.size(22.dp))
             }
         }
     }
 }
 
 @Composable
-fun TitleListSkeleton() {
-    SkeletonBox(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(272.dp), PanelShape)
+fun TodayStripSkeleton() {
+    Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SkeletonBox(Modifier.size(236.dp, StripHeight), StripShape)
+        SkeletonBox(Modifier.weight(1f).height(StripHeight), StripShape)
+    }
 }
+
+private val StripHeight = 76.dp
+private val StripShape = RoundedCornerShape(20.dp)
 
 /** Most watched titles as numbered capsules, with the view count each one earned. */
 @Composable
