@@ -51,14 +51,14 @@ setiap situs yang dihubungi.
 | Kelompok | Domain |
 | --- | --- |
 | Sumber anime dan video | `animein.net` (katalog di `xyz-api.animein.net`), `kuramanime.ing`, `animekompi.sbs`, `rajadonghua.com`, `pixeldrain.com`, `filedon.co`, `krakenfiles.com`, `blogger.com`, `otakudesu.blog`, `otakudesu.show`, `desustream.net`, `desustream.com`, `odcloud.net`, `odvidhide.com`, `archive.org` |
-| Sumber manga dan novel | `shinigami.io`, `shngm.io`, `shngm.id`, `shinigami.gg`, `komiku.org`, `komiku.to`, `rawkuma.net`, `webtoons.com`, `katamanga.com`, `kakamanga.com`, `natomanga.com`, `nelomanga.com`, `mangapark.cc`, `ranahnovel.com` |
+| Sumber manga dan novel | `shinigami.io`, `shngm.io`, `shngm.id`, `shinigami.gg`, `komiku.org`, `komiku.to`, `rawkuma.net`, `webtoons.com`, `mangagoku.com`, `katamanga.com`, `kakamanga.com`, `nelomanga.com`, `mangapark.cc`, `ranahnovel.com` |
 | Metadata dan lewati intro | `anilist.co`, `aniskip.com` |
 | DNS-over-HTTPS | `dns.google` |
 | Terjemahan manga (hanya teks halaman) | `clients5.google.com`, `translate.googleapis.com` |
 | Pembaruan aplikasi | `github.com`, `githubusercontent.com` |
 | Akun FuwaStream (opsional, server pengembang) | `fuwanime.cyou` |
 | Pemutar trailer (WebView) | `youtube.com`, `youtube-nocookie.com`, `google.com`, `gstatic.com`, `googlevideo.com`, `ytimg.com`, `dailymotion.com`, `dmcdn.net`, `youtu.be` |
-| CDN gambar | `pstatic.net`, `rawkuma.com` |
+| CDN gambar | `pstatic.net`, `rawkuma.com`, `2xstorage.com` |
 
 Situs sumber konten dapat menyajikan video dan gambar dari server lain yang alamatnya baru diketahui
 saat aplikasi berjalan. Daftar sumber manga yang aktif diambil dari GitHub (`raw.githubusercontent.com`);

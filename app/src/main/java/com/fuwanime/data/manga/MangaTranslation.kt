@@ -332,6 +332,8 @@ class MangaTranslator(
                 val request = Request.Builder()
                     .url(candidate)
                     .header("User-Agent", TRANSLATE_USER_AGENT)
+                    // The MangaGoku CDN (and Webtoon's) answer 403 to a request without a Referer.
+                    .apply { mangaImageReferer(candidate)?.let { header("Referer", it) } }
                     .build()
                 httpClient.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("Gagal mengunduh halaman: HTTP ${response.code}")

@@ -21,7 +21,7 @@ val THIRD_PARTY_HOSTS: List<HostGroup> = listOf(
         R.string.legal_hosts_manga,
         listOf(
             "shinigami.io", "shngm.io", "shngm.id", "shinigami.gg", "komiku.org", "komiku.to", "rawkuma.net", "webtoons.com",
-            "katamanga.com", "kakamanga.com", "natomanga.com", "nelomanga.com", "mangapark.cc", "ranahnovel.com",
+            "mangagoku.com", "katamanga.com", "kakamanga.com", "nelomanga.com", "2xstorage.com", "mangapark.cc", "ranahnovel.com",
         ),
     ),
     HostGroup(R.string.legal_hosts_metadata, listOf("anilist.co", "aniskip.com")),

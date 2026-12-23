@@ -29,14 +29,25 @@ import kotlinx.coroutines.CancellationException
  */
 class MangaTranslateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
+    /**
+     * Expedited work calls this before [doWork] runs; the CoroutineWorker default throws
+     * `IllegalStateException: Not implemented`, which is exactly how a translate job died before it
+     * translated a single page. It reads the same input data [doWork] uses.
+     */
+    override suspend fun getForegroundInfo(): ForegroundInfo = info(notificationTitle(), 0, 0)
+
+    private fun notificationTitle(): String {
+        val mangaTitle = inputData.getString(KEY_MANGA_TITLE).orEmpty()
+        val chapterLabel = inputData.getString(KEY_CHAPTER_LABEL).orEmpty()
+        return if (chapterLabel.isBlank()) mangaTitle.ifBlank { applicationContext.getString(R.string.manga_translate_notif_fallback) }
+        else applicationContext.getString(R.string.manga_translate_notif, mangaTitle.ifBlank { chapterLabel }, chapterLabel)
+    }
+
     override suspend fun doWork(): Result {
         val chapterId = inputData.getString(KEY_CHAPTER) ?: return Result.failure()
         val sourceLanguage = mangaTranslateSourceLanguage(chapterId, inputData.getString(KEY_SOURCE_LANGUAGE))
-        val mangaTitle = inputData.getString(KEY_MANGA_TITLE).orEmpty()
-        val chapterLabel = inputData.getString(KEY_CHAPTER_LABEL).orEmpty()
         val c = (applicationContext as FuwaApp).container
-        val title = if (chapterLabel.isBlank()) mangaTitle.ifBlank { applicationContext.getString(R.string.manga_translate_notif_fallback) }
-        else applicationContext.getString(R.string.manga_translate_notif, mangaTitle.ifBlank { chapterLabel }, chapterLabel)
+        val title = notificationTitle()
         return try {
             runCatching { setForeground(info(title, 0, 0)) }
             val pages = c.mangaRepository.pages(chapterId)
