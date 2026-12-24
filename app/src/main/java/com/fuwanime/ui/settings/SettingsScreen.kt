@@ -793,7 +793,9 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
     }
 }
 
-private val SOURCE_NAMES = mapOf("od" to "Otakudesu", "kr" to "Kuramanime", "ak" to "Animekompi")
+private val SOURCE_NAMES = mapOf(
+    "opl" to "Oploverz", "od" to "Otakudesu", "kr" to "Kuramanime", "ak" to "Animekompi", "ab" to "Anoboy",
+)
 
 /** Reorders the anime catalogues; every move is saved at once. */
 @Composable

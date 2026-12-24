@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SourceOrderTest {
-    @Test fun defaultPutsBestResolutionFirst() = assertEquals(listOf("od", "kr", "ak"), DEFAULT_SOURCE_ORDER)
+    @Test fun defaultPutsBestResolutionFirst() = assertEquals(listOf("opl", "od", "kr", "ak", "ab"), DEFAULT_SOURCE_ORDER)
 
     @Test fun nullOrBlankFallsBackToDefault() {
         assertEquals(DEFAULT_SOURCE_ORDER, sourceOrder(null))
@@ -15,11 +15,11 @@ class SourceOrderTest {
         assertEquals(DEFAULT_SOURCE_ORDER, sourceOrder(" , "))
     }
 
-    @Test fun customOrderIsKept() = assertEquals(listOf("ak", "od", "kr"), sourceOrder("ak,od,kr"))
+    @Test fun customOrderIsKept() = assertEquals(listOf("ak", "od", "kr", "opl", "ab"), sourceOrder("ak,od,kr"))
 
-    @Test fun unknownAndDuplicateIdsAreDropped() = assertEquals(listOf("ak", "od", "kr"), sourceOrder("ak, xx ,ak"))
+    @Test fun unknownAndDuplicateIdsAreDropped() = assertEquals(listOf("ak", "opl", "od", "kr", "ab"), sourceOrder("ak, xx ,ak"))
 
-    @Test fun missingIdsAreAppendedInDefaultOrder() = assertEquals(listOf("kr", "od", "ak"), sourceOrder("kr"))
+    @Test fun missingIdsAreAppendedInDefaultOrder() = assertEquals(listOf("kr", "opl", "od", "ak", "ab"), sourceOrder("kr"))
 
     @Test fun branchesFollowTheOrder() {
         val branches = listOf("od:" to 1, "kr:" to 2, "ak:" to 3)

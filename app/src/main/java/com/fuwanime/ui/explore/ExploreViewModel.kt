@@ -121,6 +121,8 @@ data class ExploreUiState(
     val animekompiLoading: Boolean = false,
     val otakudesuLoading: Boolean = false,
     val donghuaLoading: Boolean = false,
+    val oploverzLoading: Boolean = false,
+    val anoboyLoading: Boolean = false,
 )
 
 class ExploreViewModel(
@@ -149,7 +151,7 @@ class ExploreViewModel(
     private var legacyEnd = false
 
     /** Next browse page and exhaustion per extra catalogue ("kr", "ak", "od"); the first pages come from the search* loaders. */
-    private val cataloguePage = mutableMapOf("kr" to 4, "ak" to 4, "od" to 2)
+    private val cataloguePage = mutableMapOf("kr" to 4, "ak" to 4, "od" to 2, "opl" to 2, "ab" to 2)
     private val catalogueEnd = mutableSetOf<String>()
     private var loadJob: Job? = null
     private var debounceJob: Job? = null
@@ -164,6 +166,10 @@ class ExploreViewModel(
     private var donghuaRaw = emptyList<Anime>()
     private var donghuaPage = 0
     private var donghuaEnd = false
+    private var oploverzJob: Job? = null
+    private var oploverzRaw = emptyList<Anime>()
+    private var anoboyJob: Job? = null
+    private var anoboyRaw = emptyList<Anime>()
 
     init {
         viewModelScope.launch {
@@ -245,18 +251,22 @@ class ExploreViewModel(
         kuramanimeJob?.cancel()
         animekompiJob?.cancel()
         otakudesuJob?.cancel()
+        oploverzJob?.cancel()
+        anoboyJob?.cancel()
         val f = _state.value.filters
         raw.clear()
         seen.clear()
         nextPage = 0
         legacyEnd = false
-        cataloguePage.putAll(mapOf("kr" to 4, "ak" to 4, "od" to 2))
+        cataloguePage.putAll(mapOf("kr" to 4, "ak" to 4, "od" to 2, "opl" to 2, "ab" to 2))
         catalogueEnd.clear()
         // Keyword searches return one result list; only idle browsing has more catalogue pages.
-        if (f.query.trim().length >= 2 || f.type == TypeFilter.DONGHUA) catalogueEnd.addAll(listOf("kr", "ak", "od"))
+        if (f.query.trim().length >= 2 || f.type == TypeFilter.DONGHUA) catalogueEnd.addAll(listOf("kr", "ak", "od", "opl", "ab"))
         kuramanimeRaw = emptyList()
         animekompiRaw = emptyList()
         otakudesuRaw = emptyList()
+        oploverzRaw = emptyList()
+        anoboyRaw = emptyList()
         donghuaRaw = emptyList()
         donghuaPage = 0
         donghuaEnd = false
@@ -276,7 +286,12 @@ class ExploreViewModel(
             animekompiJob?.cancel()
             otakudesuJob?.cancel()
             donghuaJob?.cancel()
-            _state.update { it.copy(kuramanimeLoading = false, animekompiLoading = false, otakudesuLoading = false, donghuaLoading = false, mangaLoading = false) }
+            _state.update {
+                it.copy(
+                    kuramanimeLoading = false, animekompiLoading = false, otakudesuLoading = false,
+                    donghuaLoading = false, mangaLoading = false, oploverzLoading = false, anoboyLoading = false,
+                )
+            }
         } else if (f.type == TypeFilter.DONGHUA) {
             // Donghua owns its pager; the normal anime catalogs stay out of the list.
             kuramanimeJob?.cancel()
@@ -289,6 +304,8 @@ class ExploreViewModel(
             searchKuramanime(f.query)
             searchAnimekompi(f.query)
             searchOtakudesu(f.query)
+            searchOploverz(f.query)
+            searchAnoboy(f.query)
         }
         if (f.kind.includesManga) searchManga(f.query) else _state.update { it.copy(mangaResults = emptyList(), mangaLoading = false) }
     }
@@ -349,6 +366,61 @@ class ExploreViewModel(
             }
             kuramanimeRaw = result.getOrDefault(emptyList()).let { if (q.length >= 2) it.take(50) else it }
             _state.update { it.copy(kuramanimeLoading = false) }
+            refilter(fillPage = false)
+        }
+    }
+
+    /**
+     * Oploverz as an additive anime source: it is the only catalogue that reliably carries 1080p.
+     * Search when typing, newest-first browse when the query is empty.
+     */
+    private fun searchOploverz(query: String) {
+        oploverzJob?.cancel()
+        val q = query.trim()
+        oploverzJob = viewModelScope.launch {
+            _state.update { it.copy(oploverzLoading = true) }
+            val result = try {
+                if (q.length >= 2) {
+                    repo.oploverzSearch(q, includeMature())
+                } else {
+                    coroutineScope {
+                        (1..2).map { page -> async { repo.oploverzBrowse(page, includeMature()).getOrDefault(emptyList()) } }
+                            .awaitAll().flatten().let { Result.success(it) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            oploverzRaw = result.getOrDefault(emptyList()).let { if (q.length >= 2) it.take(50) else it }
+            _state.update { it.copy(oploverzLoading = false) }
+            refilter(fillPage = false)
+        }
+    }
+
+    /** Anoboy as an additive anime source (720p ceiling): search when typing, browse when empty. */
+    private fun searchAnoboy(query: String) {
+        anoboyJob?.cancel()
+        val q = query.trim()
+        anoboyJob = viewModelScope.launch {
+            _state.update { it.copy(anoboyLoading = true) }
+            val result = try {
+                if (q.length >= 2) {
+                    repo.anoboySearch(q, includeMature())
+                } else {
+                    coroutineScope {
+                        (1..2).map { page -> async { repo.anoboyBrowse(page, includeMature()).getOrDefault(emptyList()) } }
+                            .awaitAll().flatten().let { Result.success(it) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            anoboyRaw = result.getOrDefault(emptyList()).let { if (q.length >= 2) it.take(50) else it }
+            _state.update { it.copy(anoboyLoading = false) }
             refilter(fillPage = false)
         }
     }
@@ -430,7 +502,7 @@ class ExploreViewModel(
                     progressed = true
                 }
                 if (loadCataloguePages()) progressed = true
-                val end = exploreEnded(legacyEnd, listOf("kr", "ak", "od").map { it in catalogueEnd })
+                val end = exploreEnded(legacyEnd, listOf("kr", "ak", "od", "opl", "ab").map { it in catalogueEnd })
                 if (end) _state.update { it.copy(endReached = true) }
                 val matches = refilter(fillPage = false)
                 if (end || !progressed || matches - startCount >= MIN_BATCH) {
@@ -458,7 +530,13 @@ class ExploreViewModel(
                     .let { pages -> if (pages.all { it == null }) null else pages.filterNotNull().flatten() }
             }.also { otakudesuRaw = it }
         } else null
-        listOfNotNull(krJob, akJob, odJob).awaitAll().isNotEmpty()
+        val oplJob = if ("opl" !in catalogueEnd && idle(oploverzJob)) async {
+            nextCataloguePage("opl", oploverzRaw) { repo.oploverzBrowse(it, inc).getOrNull() }.also { oploverzRaw = it }
+        } else null
+        val abJob = if ("ab" !in catalogueEnd && idle(anoboyJob)) async {
+            nextCataloguePage("ab", anoboyRaw) { repo.anoboyBrowse(it, inc).getOrNull() }.also { anoboyRaw = it }
+        } else null
+        listOfNotNull(krJob, akJob, odJob, oplJob, abJob).awaitAll().isNotEmpty()
     }
 
     /** [current] plus the next page of a catalogue; a failed, empty or repeated page marks it exhausted. */
@@ -556,8 +634,25 @@ class ExploreViewModel(
                     StatusFilter.FINISHED -> !a.isOngoing && !a.isUpcoming
                 } && f.type.matches(a) && animeAllowed(a)
         }
-        // Sources merge into one deduped list, Otakudesu first (it carries the 1080p downloads); donghua only ever appears through its own chip.
-        val merged = (odFiltered + filtered + krFiltered + akFiltered + rjdFiltered)
+        val oplFiltered = if (!f.kind.includesAnime || f.type == TypeFilter.DONGHUA) emptyList() else oploverzRaw.filter { a ->
+            (f.query.trim().length >= 2 || matchesGenres(a, f.genres)) &&
+                when (f.status) {
+                    StatusFilter.ALL -> true
+                    StatusFilter.ONGOING -> a.isOngoing
+                    StatusFilter.FINISHED -> !a.isOngoing && !a.isUpcoming
+                } && f.type.matches(a) && animeAllowed(a)
+        }
+        val abFiltered = if (!f.kind.includesAnime || f.type == TypeFilter.DONGHUA) emptyList() else anoboyRaw.filter { a ->
+            (f.query.trim().length >= 2 || matchesGenres(a, f.genres)) &&
+                when (f.status) {
+                    StatusFilter.ALL -> true
+                    StatusFilter.ONGOING -> a.isOngoing
+                    StatusFilter.FINISHED -> !a.isOngoing && !a.isUpcoming
+                } && f.type.matches(a) && animeAllowed(a)
+        }
+        // Sources merge into one deduped list, Oploverz first (it carries 1080p), then Otakudesu;
+        // donghua only ever appears through its own chip.
+        val merged = (oplFiltered + odFiltered + filtered + krFiltered + akFiltered + abFiltered + rjdFiltered)
             .distinctBy { it.id }
             .distinctBy { titleKey(it.title).ifEmpty { it.title.trim().lowercase() } }
         val mangaShown = if (f.kind.includesManga) {

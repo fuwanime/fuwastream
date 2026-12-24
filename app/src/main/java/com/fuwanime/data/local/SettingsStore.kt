@@ -45,8 +45,8 @@ data class AppSettings(
     val preferredQuality: Int = 720,
     /** Quality preset: "auto" (network-aware), "data_saver", "best", or "manual" ([preferredQuality]). */
     val qualityMode: String = "auto",
-    /** Catalogue priority for fallback streams and the 1080p upgrade, e.g. "od,kr,ak"; parsed by sourceOrder. */
-    val sourceOrder: String = "od,kr,ak",
+    /** Catalogue priority for fallback streams and the 1080p upgrade, e.g. "opl,od,kr,ak,ab"; parsed by sourceOrder. */
+    val sourceOrder: String = "opl,od,kr,ak,ab",
     val autoPlayNext: Boolean = true,
     val autoPip: Boolean = true,
     val doubleTapSeekSeconds: Int = 10,

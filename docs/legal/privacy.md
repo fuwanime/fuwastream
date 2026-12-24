@@ -50,7 +50,7 @@ setiap situs yang dihubungi.
 
 | Kelompok | Domain |
 | --- | --- |
-| Sumber anime dan video | `animein.net` (katalog di `xyz-api.animein.net`), `kuramanime.ing`, `animekompi.sbs`, `rajadonghua.com`, `pixeldrain.com`, `filedon.co`, `krakenfiles.com`, `blogger.com`, `otakudesu.blog`, `otakudesu.show`, `desustream.net`, `desustream.com`, `odcloud.net`, `odvidhide.com`, `archive.org` |
+| Sumber anime dan video | `animein.net`, `kuramanime.ing`, `animekompi.sbs`, `rajadonghua.com`, `pixeldrain.com`, `filedon.co`, `krakenfiles.com`, `blogger.com`, `otakudesu.blog`, `otakudesu.show`, `desustream.net`, `desustream.com`, `odcloud.net`, `odvidhide.com`, `archive.org`, `oploverz.mov`, `oploverz.xin`, `backapi.oploverz.ac`, `vikingfile.com`, `anoboy.id` |
 | Sumber manga dan novel | `shinigami.io`, `shngm.io`, `shngm.id`, `shinigami.gg`, `komiku.org`, `komiku.to`, `rawkuma.net`, `webtoons.com`, `mangagoku.com`, `katamanga.com`, `kakamanga.com`, `nelomanga.com`, `mangapark.cc`, `ranahnovel.com` |
 | Metadata dan lewati intro | `anilist.co`, `aniskip.com` |
 | DNS-over-HTTPS | `dns.google` |

@@ -15,5 +15,9 @@
         <domain includeSubdomains="true">youtube.com</domain>
         <domain includeSubdomains="true">dailymotion.com</domain>
         <domain includeSubdomains="true">fuwanime.cyou</domain>
+        <domain includeSubdomains="true">oploverz.mov</domain>
+        <domain includeSubdomains="true">oploverz.xin</domain>
+        <domain includeSubdomains="true">backapi.oploverz.ac</domain>
+        <domain includeSubdomains="true">anoboy.id</domain>
     </domain-config>
 </network-security-config>

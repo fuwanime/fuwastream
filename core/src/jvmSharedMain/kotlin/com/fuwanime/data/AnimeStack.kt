@@ -2,7 +2,9 @@ package com.fuwanime.data
 
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.AnimekompiSource
+import com.fuwanime.data.remote.AnoboySource
 import com.fuwanime.data.remote.KuramanimeSource
+import com.fuwanime.data.remote.OploverzSource
 import com.fuwanime.data.remote.OtakudesuSource
 import com.fuwanime.data.remote.RajadonghuaSource
 import okhttp3.Interceptor
@@ -33,6 +35,8 @@ class AnimeStack(
         animekompi = AnimekompiSource(httpClient, mature = { !hideMature() }, base = akBase),
         rajadonghua = RajadonghuaSource(httpClient, mature = { !hideMature() }, base = base("rj", RajadonghuaSource.BASE)),
         otakudesu = OtakudesuSource(httpClient, base = base("od", OtakudesuSource.BASE)),
+        oploverz = OploverzSource(httpClient, base = base("opl", OploverzSource.BASE)),
+        anoboy = AnoboySource(httpClient, base = base("ab", AnoboySource.BASE)),
         enabled = enabled,
         mature = { !hideMature() },
         order = order,
