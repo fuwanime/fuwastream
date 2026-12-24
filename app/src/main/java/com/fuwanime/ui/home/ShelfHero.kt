@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -128,17 +129,16 @@ private const val COVER_RATIO = 0.7f
 private val SpineWidth = 48.dp
 private val CaseGap = 10.dp
 private val ShelfTop = 14.dp
-/** A flat board is one 6dp line; a layered one is a stack of thinner ones. */
-private val LipHeight = 6.dp
-private val LipLayerHeight = 2.4.dp
+/** How far the shade under the cases reaches down before the stage has its own colour again. */
+private val FloorDepth = 24.dp
 private val StageShape = RoundedCornerShape(40.dp)
 // Its lower edge runs on under the box that covers it.
 private val CoveredStageShape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
 
-// The box with the title and the buttons hangs from the board, so only its lower corners are round.
-private val HangingShape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)
-private val HangingMargin = 16.dp
-private val HangingGap = 10.dp
+// On Home the stage ends in round corners of its own, clear of the first box below. The room between the two is wider
+// than any space inside them, so they read as two parts.
+private val StageEndShape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)
+private val StageGap = 40.dp
 
 // The hinge side stays tighter than the free side, so a turning case reads as one solid object.
 private val CoverShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp)
@@ -269,9 +269,8 @@ fun ShelfHero(
                 }
             }
         }
-        ShelfLip()
         val hasNotes = items.any { it.note != null }
-        HangingBox(hangs = underlap > 0.dp) {
+        StageFront(underlap) {
             Crossfade(
                 current,
                 animationSpec = if (reduceMotion) tween(0) else tween(Motion.Short),
@@ -295,41 +294,47 @@ private fun ShelfStage(modifier: Modifier = Modifier, underlap: Dp = 0.dp, conte
     val covered = underlap > 0.dp
     Column(
         modifier.fillMaxWidth().clip(if (covered) CoveredStageShape else StageShape)
-            .background(if (covered) shelf.gap else shelf.stage)
-            .padding(bottom = if (covered) HangingGap + underlap else 24.dp),
+            .background(shelf.stage)
+            .padding(bottom = if (covered) 0.dp else 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
     )
 }
 
-/** On Home the text and buttons get a box of their own under the board, with the plain gap around it. */
+/**
+ * The text and buttons in front of the cases. With an [underlap] the stage ends here and the plain gap follows. Only this
+ * part has the gap's colour under it: anywhere else it would show through along the stage's round top corners.
+ */
 @Composable
-private fun HangingBox(hangs: Boolean, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        if (hangs) {
-            Modifier.padding(horizontal = HangingMargin).fillMaxWidth()
-                .background(currentShelfColors().stage, HangingShape).padding(bottom = 14.dp)
-        } else {
+private fun StageFront(underlap: Dp, content: @Composable ColumnScope.() -> Unit) {
+    val shelf = currentShelfColors()
+    val covered = underlap > 0.dp
+    Box(if (covered) Modifier.fillMaxWidth().background(shelf.gap).padding(bottom = StageGap + underlap) else Modifier.fillMaxWidth()) {
+        Column(
             Modifier.fillMaxWidth()
-        },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        content = content,
-    )
+                .then(if (covered) Modifier.background(shelf.stage, StageEndShape) else Modifier)
+                .shelfFloor()
+                .padding(bottom = if (covered) 14.dp else 0.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
+    }
 }
 
-/** The light on the wall behind the cases: it starts as the stage and changes only on its way down to the board. */
+/** The light on the wall behind the cases: it starts as the stage and changes only on its way down to the floor. */
 @Composable
 private fun Modifier.shelfWall(): Modifier {
     val shelf = currentShelfColors()
     return background(Brush.verticalGradient(listOf(shelf.stage, shelf.glow)))
 }
 
-/** The board the cases stand on, from edge to edge. */
+/** The shade the cases stand in, from edge to edge: it keeps them on the ground without a board or a line. */
 @Composable
-private fun ShelfLip() {
-    val layers = currentShelfColors().lip
-    Column(Modifier.fillMaxWidth()) {
-        layers.forEach { Box(Modifier.fillMaxWidth().height(if (layers.size == 1) LipHeight else LipLayerHeight).background(it)) }
+private fun Modifier.shelfFloor(): Modifier {
+    val shelf = currentShelfColors()
+    return drawBehind {
+        val depth = FloorDepth.toPx()
+        drawRect(Brush.verticalGradient(listOf(shelf.floor, shelf.stage), endY = depth), size = size.copy(height = depth))
     }
 }
 
@@ -494,7 +499,7 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
         (titleStyle.lineHeight * 2).toDp() + metaStyle.lineHeight.toDp() + if (reserveNote) noteStyle.lineHeight.toDp() + 4.dp else 0.dp
     }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -580,9 +585,8 @@ fun ShelfHeroSkeleton(modifier: Modifier = Modifier, underlap: Dp = 0.dp) {
                 repeat(2) { SkeletonBox(Modifier.size(SpineWidth, coverHeight), SpineShape) }
             }
         }
-        ShelfLip()
-        HangingBox(hangs = underlap > 0.dp) {
-            SkeletonBox(Modifier.padding(top = 26.dp).size(220.dp, 22.dp), CircleShape)
+        StageFront(underlap) {
+            SkeletonBox(Modifier.padding(top = 22.dp).size(220.dp, 22.dp), CircleShape)
             SkeletonBox(Modifier.padding(top = 12.dp).size(140.dp, 12.dp), CircleShape)
             SkeletonBox(Modifier.padding(top = 28.dp).size(176.dp, 48.dp), CircleShape)
         }

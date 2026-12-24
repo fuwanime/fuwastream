@@ -6,22 +6,22 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 
-/** The colours around the Home shelf: the light that falls on it, the board it stands on and the cases themselves. */
+/** The colours around the Home shelf: the light that falls on it, the floor it stands on and the cases themselves. */
 @Immutable
 data class ShelfColors(
     /** Top of the app's top bar, fading into the page. */
     val header: Color,
-    /** The stage where it starts and below the board. */
+    /** The stage where it starts and in front of the cases. */
     val stage: Color,
-    /** The stage right behind the board; the wall behind the cases runs from [stage] to here. */
+    /** The stage right behind the foot of the cases; the wall behind the cases runs from [stage] to here. */
     val glow: Color,
     val onStage: Color,
     val onStageVariant: Color,
     /** The line on what is new about a title. */
     val note: Color,
-    /** The board the cases stand on, as layers from top to bottom. */
-    val lip: List<Color>,
-    /** The plain strip around the box that hangs from the board on Home. */
+    /** The shade at the foot of the cases, fading into [stage]. */
+    val floor: Color,
+    /** The plain strip between the stage and the first box on Home. */
     val gap: Color,
     val spineTop: Color,
     val spineBottom: Color,
@@ -51,10 +51,7 @@ data class ShelfColors(
 /** How much of [ShelfColors.navBar] the frosted bar keeps; its labels stay readable even over a white poster. */
 internal const val NavGlass = 0.76f
 
-/** Purple fading to a bluish white in five layers, like the sleeve edges of the murasaki no usuyo robe set. */
-private val Usuyo = listOf(Color(0xFFE3F1F6), Color(0xFFE5C6E8), Color(0xFFC797CC), Color(0xFFA468A8), Color(0xFF8A4A86))
-
-/** Anime: dark at the top, light on the board. */
+/** Anime: dark at the top, light at the foot of the cases. */
 private val AnimeShelf = ShelfColors(
     header = Color(0xFF522759),
     stage = Color(0xFF763568),
@@ -62,7 +59,7 @@ private val AnimeShelf = ShelfColors(
     onStage = Color(0xFFFDF4FF),
     onStageVariant = Color(0xFFE6CFEA),
     note = Color(0xFFB9E0EC),
-    lip = Usuyo,
+    floor = Color(0xFF51244E),
     gap = Color(0xFF24102E),
     spineTop = Color(0xFF784773),
     spineBottom = Color(0xFF462048),
@@ -82,7 +79,7 @@ private val AnimeShelf = ShelfColors(
     onNavPill = Color(0xFFFDF4FF),
 )
 
-/** Manga turns the light around: bright at the top, deep on the board. */
+/** Manga turns the light around: bright at the top, deep at the foot of the cases. */
 private val MangaShelf = AnimeShelf.copy(
     header = Color(0xFF8A4A86),
     glow = Color(0xFF4A2350),
@@ -101,7 +98,7 @@ internal fun ColorScheme.shelfColors(): ShelfColors {
         onStage = onBackground,
         onStageVariant = onSurfaceVariant,
         note = primary,
-        lip = listOf(lerp(stage, onBackground, 0.18f)),
+        floor = lerp(stage, Color.Black, 0.12f),
         gap = background,
         spineTop = spine,
         spineBottom = spine,
@@ -162,7 +159,7 @@ internal fun lerp(a: ShelfColors, b: ShelfColors, t: Float) = ShelfColors(
     onStage = lerp(a.onStage, b.onStage, t),
     onStageVariant = lerp(a.onStageVariant, b.onStageVariant, t),
     note = lerp(a.note, b.note, t),
-    lip = a.lip.zip(b.lip) { from, to -> lerp(from, to, t) },
+    floor = lerp(a.floor, b.floor, t),
     gap = lerp(a.gap, b.gap, t),
     spineTop = lerp(a.spineTop, b.spineTop, t),
     spineBottom = lerp(a.spineBottom, b.spineBottom, t),

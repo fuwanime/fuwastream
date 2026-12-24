@@ -106,7 +106,16 @@ class ModeAccentTest {
         assertEquals(anime.stage, manga.stage)
         assertTrue(anime.header.luminance() < anime.stage.luminance() && anime.glow.luminance() > anime.stage.luminance())
         assertTrue(manga.header.luminance() > manga.stage.luminance() && manga.glow.luminance() < manga.stage.luminance())
-        assertEquals(anime.lip.size, lerp(anime, manga, 0.5f).lip.size)
+    }
+
+    @Test fun shelfFloorIsAShadeAndNeverABrightLine() {
+        for ((base, fixed) in listOf(DarkScheme to true, DarkScheme.toAmoled() to true, LightScheme to false)) {
+            for (reading in listOf(false, true)) {
+                val shelf = shelfColors(base, reading, fixed)
+                assertTrue(shelf.floor.luminance() < shelf.stage.luminance())
+                assertTrue(contrast(shelf.onStage, shelf.floor) >= 4.5f)
+            }
+        }
     }
 
     @Test fun amoledPageStaysBlackAroundTheShelf() {
