@@ -1,5 +1,8 @@
 package com.fuwanime.ui.navigation
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import com.fuwanime.ui.theme.LocalShelfColors
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -33,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -66,8 +70,16 @@ fun ModeTopBar(
     accountSignedIn: Boolean = false,
     onAccount: () -> Unit = {},
     modifier: Modifier = Modifier,
+    /** Turns the bar's own colours into those of what is passing under it; asked on every draw. */
+    tint: (Color) -> Color = { it },
 ) {
-    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+    val page = MaterialTheme.colorScheme.surface
+    val top = LocalShelfColors.current?.header ?: page
+    Surface(
+        modifier.fillMaxWidth().drawBehind { drawRect(Brush.verticalGradient(listOf(tint(top), tint(page)))) },
+        color = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
         Column(Modifier.statusBarsPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),

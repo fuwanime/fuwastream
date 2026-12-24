@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Mirrors DarkScheme; see values/widget_colors.xml. -->
 <resources>
-    <color name="widget_surface">#FF18242A</color>
-    <color name="widget_surface_variant">#FF3A4C54</color>
-    <color name="widget_primary">#FFF68C50</color>
-    <color name="widget_primary_container">#FF763568</color>
-    <color name="widget_secondary_container">#FF34454C</color>
-    <color name="widget_tertiary_container">#FF4A4614</color>
+    <color name="widget_surface">#FF763568</color>
+    <color name="widget_surface_variant">#FF54295C</color>
+    <color name="widget_primary">#FFF1DCF4</color>
+    <color name="widget_primary_container">#FF54295C</color>
+    <color name="widget_secondary_container">#FF54295C</color>
+    <color name="widget_tertiary_container">#FF8A4A86</color>
 </resources>

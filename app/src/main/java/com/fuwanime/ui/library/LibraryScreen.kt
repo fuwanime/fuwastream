@@ -1,5 +1,6 @@
 package com.fuwanime.ui.library
 
+import com.fuwanime.ui.components.ProgressLine
 import com.fuwanime.ui.manga.MangaShelfViewModel
 import com.fuwanime.ui.manga.MangaDownloadRows
 import com.fuwanime.ui.manga.MangaLibraryTab
@@ -581,14 +582,7 @@ private fun HistoryRow(
                     .background(ImageScrim.copy(alpha = 0.78f))
                     .padding(horizontal = 7.dp, vertical = 2.dp),
             )
-            LinearProgressIndicator(
-                progress = { entry.progress },
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
-                color = MaterialTheme.colorScheme.tertiary,
-                trackColor = Color.White.copy(alpha = 0.2f),
-                drawStopIndicator = {},
-                gapSize = 0.dp,
-            )
+            ProgressLine(entry.progress, Color.White.copy(alpha = 0.2f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

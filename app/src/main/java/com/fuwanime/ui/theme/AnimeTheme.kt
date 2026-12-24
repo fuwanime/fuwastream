@@ -17,11 +17,11 @@ import kotlinx.coroutines.withContext
 /**
  * Overrides the Material 3 scheme with one generated from an anime's poster seed colour, so detail /
  * player / manga screens wear the title's own palette ("Material You from content"). Falls through
- * unchanged when no seed is known yet.
+ * unchanged when no seed is known yet, and in the app's own dark palette, which stays purple on every screen.
  */
 @Composable
 fun AnimeTheme(seed: Color?, content: @Composable () -> Unit) {
-    if (seed == null) {
+    if (seed == null || LocalMurasaki.current) {
         content()
         return
     }
