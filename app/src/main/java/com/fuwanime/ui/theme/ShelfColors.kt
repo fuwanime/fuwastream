@@ -19,7 +19,10 @@ data class ShelfColors(
     val onStageVariant: Color,
     /** The line on what is new about a title. */
     val note: Color,
-    /** The shade at the foot of the cases, fading into [stage]. */
+    /**
+     * What the floor starts with at the foot of the cases, fading into [stage]. The same as [glow] lets the light on the
+     * wall run on without an edge; anything darker is a shade the cases stand in.
+     */
     val floor: Color,
     /** The plain strip between the stage and the first box on Home. */
     val gap: Color,
@@ -48,6 +51,9 @@ data class ShelfColors(
     val onNavPill: Color,
 )
 
+/** Whether the light behind the cases falls on across the floor, with no shade or line at their foot. */
+internal val ShelfColors.lightRunsOn: Boolean get() = floor == glow
+
 /** How much of [ShelfColors.navBar] the frosted bar keeps; its labels stay readable even over a white poster. */
 internal const val NavGlass = 0.76f
 
@@ -59,7 +65,7 @@ private val AnimeShelf = ShelfColors(
     onStage = Color(0xFFFDF4FF),
     onStageVariant = Color(0xFFE6CFEA),
     note = Color(0xFFB9E0EC),
-    floor = Color(0xFF51244E),
+    floor = Color(0xFF96508F),
     gap = Color(0xFF24102E),
     spineTop = Color(0xFF784773),
     spineBottom = Color(0xFF462048),
@@ -83,6 +89,7 @@ private val AnimeShelf = ShelfColors(
 private val MangaShelf = AnimeShelf.copy(
     header = Color(0xFF8A4A86),
     glow = Color(0xFF4A2350),
+    floor = Color(0xFF4A2350),
     spineTop = Color(0xFF5E2C60),
     spineBottom = Color(0xFF895087),
 )

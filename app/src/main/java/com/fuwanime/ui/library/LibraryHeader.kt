@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -80,6 +81,7 @@ import com.fuwanime.ui.stats.WeekSummary
 import com.fuwanime.ui.stats.watchTimeLabel
 import com.fuwanime.ui.theme.LocalShelfColors
 import com.fuwanime.ui.theme.ShelfColors
+import com.fuwanime.ui.theme.lightRunsOn
 import com.fuwanime.ui.theme.layerScheme
 import com.fuwanime.ui.theme.shelfColors
 import kotlin.math.abs
@@ -312,9 +314,22 @@ internal fun LibrarySwitch(titles: List<String>, selected: Int, onSelect: (Int) 
     }
 }
 
-/** The board from Home's shelf, thinner: it closes the header and stays in sight while the collection scrolls under it. */
+/**
+ * The page sinking into the colour of the list under it, for what stands on the edge between the two. Parts one below the
+ * other share the way down: [from] and [to] say which stretch of it is theirs.
+ */
+@Composable
+internal fun Modifier.sinkIntoList(from: Float = 0f, to: Float = 1f): Modifier {
+    val shelf = libraryShelfColors()
+    if (!shelf.lightRunsOn) return this
+    val list = shelf.layers[LAYER_TODAY]
+    return background(Brush.verticalGradient(listOf(list.copy(alpha = from), list.copy(alpha = to))))
+}
+
+/** A thin board that closes the header; not needed where the header already ends in the colour of the list. */
 @Composable
 internal fun LibraryBoard() {
+    if (libraryShelfColors().lightRunsOn) return
     Box(Modifier.fillMaxWidth().height(3.dp).background(libraryShelfColors().floor))
 }
 
@@ -335,7 +350,7 @@ internal fun LibraryDividers(
     onFilter: (() -> Unit)?,
 ) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
+    Row(Modifier.fillMaxWidth().sinkIntoList().padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
         Row(
             Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(start = 16.dp).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
