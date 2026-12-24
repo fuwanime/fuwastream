@@ -346,12 +346,12 @@ class AnimeRepository(
      * blocked (storages.animein.net currently answers every media request with a Cloudflare 403).
      * Matching is exact after normalising case/punctuation, so it never silently plays a different show.
      */
-    suspend fun alternateStream(title: String, episodeNumber: String): Result<EpisodeStream> = io {
+    suspend fun alternateStream(title: String, episodeNumber: String, skipPrefix: String? = null): Result<EpisodeStream> = io {
         val key = matchKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
         if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
         // One branch per catalogue, run in parallel; the user's source order decides priority however fast the others answer (#135).
-        val branches = catalogueBranches(title, key, number).map { it.second }
+        val branches = catalogueBranches(title, key, number).filter { it.first != skipPrefix }.map { it.second }
         firstByPriority(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
         throw IOException("No alternate source")
     }

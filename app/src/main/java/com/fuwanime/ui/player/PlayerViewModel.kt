@@ -21,6 +21,7 @@ import com.fuwanime.data.SourceReliability
 import com.fuwanime.data.reliabilityKey
 import com.fuwanime.data.smartOrder
 import com.fuwanime.data.upgradeTarget
+import com.fuwanime.data.withFallback
 import com.fuwanime.data.remote.AK_PREFIX
 import com.fuwanime.data.remote.KR_PREFIX
 import com.fuwanime.data.remote.OD_PREFIX
@@ -241,21 +242,13 @@ class PlayerViewModel(
             if (playOffline(episode, resumeAt)) return@launch
             val pre = prefetched?.takeIf { it.fresh(System.currentTimeMillis(), episode.id) }?.value
             prefetched = null
-            var stream = pre ?: repo.stream(episode.id).getOrElse { e ->
+            val primary = pre?.let { Result.success(it) } ?: repo.stream(episode.id)
+            // No stream, an empty one, or only files on the blocked legacy host: try the other catalogues.
+            val stream = repo.withFallback(primary, episode.id, episode.number.ifBlank { _state.value.episode.number }) {
+                _state.value.anime?.title.orEmpty().ifBlank { repo.detailWithSeasons(animeId).getOrNull()?.anime?.title.orEmpty() }
+            }.getOrElse { e ->
                 _state.update { it.copy(loading = false, error = e.friendlyText()) }
                 return@launch
-            }
-            // The legacy API's file host now answers with a Cloudflare challenge, so every one of its
-            // sources fails with HTTP 403. Resolve the same title/episode on the other catalogues.
-            if (stream.sources.isNotEmpty() && stream.sources.all { isBlockedStorage(it.url) }) {
-                val cachedTitle = _state.value.anime?.title.orEmpty()
-                val title = cachedTitle.ifBlank {
-                    repo.detailWithSeasons(animeId).getOrNull()?.anime?.title.orEmpty()
-                }
-                val number = episode.number.ifBlank { _state.value.episode.number }
-                repo.alternateStream(title, number).getOrNull()
-                    ?.takeIf { it.sources.isNotEmpty() }
-                    ?.let { stream = it }
             }
             if (stream.sources.isEmpty()) {
                 _state.update { it.copy(loading = false, error = UiText(R.string.watch_err_no_source)) }
@@ -397,12 +390,6 @@ class PlayerViewModel(
     private fun recordSourceFailure(source: StreamSource) {
         if (_state.value.offline) return
         appScope.launch { runCatching { library.recordSourceOutcome(source.reliabilityKey(), success = false) } }
-    }
-
-    /** Legacy API files are served from a host that now challenges every request with a Cloudflare 403. */
-    private fun isBlockedStorage(url: String): Boolean {
-        val host = runCatching { Uri.parse(url).host.orEmpty().lowercase() }.getOrDefault("")
-        return host == "storages.animein.net" || host.endsWith(".animein.net")
     }
 
     /**
