@@ -1,6 +1,7 @@
 package com.fuwanime
 
 import com.fuwanime.data.matchKey
+import com.fuwanime.data.searchQueries
 import com.fuwanime.data.searchQuery
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -36,5 +37,13 @@ class CrossCatalogueTitleTest {
         assertEquals("Hyouken no Majutsushi ga Sekai wo Suberu", searchQuery("Hyouken no Majutsushi ga Sekai wo Suberu II"))
         assertEquals("Koori no Jouheki", searchQuery("Koori no Jouheki 2nd Season"))
         assertEquals("Kaiju No. 8", searchQuery("Kaiju No. 8"))
+    }
+
+    @Test
+    fun searchTriesBothSpellingsAroundAColon() {
+        val spellings = setOf("Re:Zero kara Hajimeru Isekai Seikatsu", "Re: Zero kara Hajimeru Isekai Seikatsu")
+        assertEquals(spellings, searchQueries("Re: Zero kara Hajimeru Isekai Seikatsu (Episode 1 &#8211; 25) Subtitle Indonesia").toSet())
+        assertEquals(spellings, searchQueries("Re:Zero kara Hajimeru Isekai Seikatsu 3rd Season").toSet())
+        assertEquals(listOf("Sousou no Frieren"), searchQueries("Sousou no Frieren"))
     }
 }

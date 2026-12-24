@@ -41,6 +41,12 @@ enum class SortOrder(val apiValue: String) {
 /** Overall cap for the fallback lookup so a dead mirror cannot hold the player spinner. */
 private const val ALTERNATE_TIMEOUT_MS = 12_000L
 
+/** Stands for the main catalogue in the fallback lookup: its ids carry no prefix. */
+internal const val MAIN_PREFIX = ""
+
+/** Pages of 30 matches read while looking for one episode number on the main catalogue. */
+private const val MAIN_EPISODE_PAGES = 5
+
 class AnimeRepository(
     private val api: AnimeApiService,
     private val cachedApi: AnimeApiService = api,
@@ -54,6 +60,8 @@ class AnimeRepository(
     private val mature: suspend () -> Boolean = { false },
     /** User's catalogue priority for fallback streams and the quality upgrade (see [sourceOrder]). */
     private val order: suspend () -> List<String> = { DEFAULT_SOURCE_ORDER },
+    /** True when a video link answers on this device (see [LinkCheck]); null skips the check and distrusts the legacy storage host. */
+    private val linkOpens: (suspend (String) -> Boolean)? = null,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) {
     // Flights only (nothing cached afterwards): stream URLs carry expiring tokens.
@@ -341,17 +349,58 @@ class AnimeRepository(
         }
     }
 
+    /** Whether at least one link of [stream] opens on this device; the first one alone settles the usual case. */
+    internal suspend fun plays(stream: EpisodeStream): Boolean {
+        val check = linkOpens ?: return stream.sources.any { !isBlockedStorage(it.url) }
+        val first = stream.sources.firstOrNull() ?: return false
+        if (check(first.url)) return true
+        return coroutineScope { stream.sources.drop(1).map { s -> async { check(s.url) } }.awaitAll() }.any { it }
+    }
+
+    /** [stream] with only the links that open on this device, or null when none does. */
+    private suspend fun playable(stream: EpisodeStream): EpisodeStream? {
+        val check = linkOpens ?: return stream.takeIf { s -> s.sources.any { !isBlockedStorage(it.url) } }
+        val open = coroutineScope { stream.sources.map { s -> async { s.takeIf { check(it.url) } } }.awaitAll().filterNotNull() }
+        return if (open.isEmpty()) null else stream.copy(sources = open)
+    }
+
+    /** The same title and episode on the main catalogue, which knows shows the scraped sites spell differently or lost. */
+    private suspend fun mainCatalogueStream(title: String, key: String, number: String): EpisodeStream? {
+        for (query in searchQueries(title)) {
+            val hits = api.explore(page = 0, sort = SortOrder.POPULAR.apiValue, keyword = query).data?.movie.orEmpty()
+            for (hit in hits.map { it.toAnime() }.filter { matchKey(it.title) == key }) {
+                val episode = mainCatalogueEpisode(hit.id, number) ?: continue
+                loadStream(episode.id).getOrNull()?.let { playable(it) }?.let { return it }
+            }
+        }
+        return null
+    }
+
+    /** The server matches numbers as text and lists the newest first, so "1" can sit behind 100, 110 and the rest. */
+    private suspend fun mainCatalogueEpisode(animeId: String, number: String): Episode? {
+        for (page in 0 until MAIN_EPISODE_PAGES) {
+            val list = api.episodes(animeId, page = page, search = number).data?.episode.orEmpty().map { it.toEpisode() }
+            list.firstOrNull { episodeKey(it.number) == number }?.let { return it }
+            if (list.size < AnimeApiService.EPISODE_PAGE_SIZE) break
+        }
+        return null
+    }
+
     /**
-     * Finds the same title and episode on another catalogue when the legacy API's storage host is
-     * blocked (storages.animein.net currently answers every media request with a Cloudflare 403).
-     * Matching is exact after normalising case/punctuation, so it never silently plays a different show.
+     * Finds the same title and episode on another catalogue when the one being watched has nothing that plays.
+     * The main catalogue is asked too, after the user's own order. Matching is exact after normalising
+     * case/punctuation, so it never silently plays a different show.
      */
     suspend fun alternateStream(title: String, episodeNumber: String, skipPrefix: String? = null): Result<EpisodeStream> = io {
         val key = matchKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
         if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
         // One branch per catalogue, run in parallel; the user's source order decides priority however fast the others answer (#135).
-        val branches = catalogueBranches(title, key, number).filter { it.first != skipPrefix }.map { it.second }
+        val scraped = catalogueBranches(title, key, number).map { (prefix, lookup) ->
+            Pair(prefix, suspend { lookup(::playable) })
+        }
+        val main = Pair(MAIN_PREFIX, suspend { mainCatalogueStream(title, key, number) })
+        val branches = (scraped + main).filter { it.first != skipPrefix }.map { it.second }
         firstByPriority(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
         throw IOException("No alternate source")
     }
@@ -365,7 +414,7 @@ class AnimeRepository(
         val branches = catalogueBranches(title, key, number).filter { it.first != skipPrefix }.map { it.second }
         // Detached scope: a branch stuck in a blocking call ignores cancellation, so it must not hold the timeout.
         val scope = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
-        val jobs = branches.map { b -> scope.async { runCatching { b() }.getOrNull() } }
+        val jobs = branches.map { b -> scope.async { runCatching { b { it } }.getOrNull() } }
         try {
             withTimeoutOrNull(ALTERNATE_TIMEOUT_MS) { jobs.awaitAll() }
             jobs.filter { it.isCompleted && !it.isCancelled }.flatMap { it.getCompleted()?.sources.orEmpty() }
@@ -373,25 +422,34 @@ class AnimeRepository(
         } finally { scope.cancel() }
     }
 
-    /** One lookup per enabled catalogue as (episode id prefix, lookup), in the user's source order. */
-    private suspend fun catalogueBranches(title: String, key: String, number: String): List<Pair<String, suspend () -> EpisodeStream?>> {
+    /**
+     * One lookup per enabled catalogue as (episode id prefix, lookup), in the user's source order. The lookup takes a
+     * filter that may drop links or refuse a stream; a refused one moves on to the next hit.
+     */
+    private suspend fun catalogueBranches(title: String, key: String, number: String): List<Pair<String, CatalogueLookup>> {
         suspend fun branch(
             search: suspend (String) -> List<Anime>,
             episodes: suspend (String) -> List<Episode>,
             stream: suspend (String) -> EpisodeStream?,
+            accept: suspend (EpisodeStream) -> EpisodeStream?,
         ): EpisodeStream? {
-            for (candidate in runCatching { search(searchQuery(title)) }.getOrDefault(emptyList()).filter { matchKey(it.title) == key }) {
-                val episode = runCatching { episodes(candidate.id) }.getOrDefault(emptyList())
-                    .firstOrNull { episodeKey(it.number) == number } ?: continue
-                val s = runCatching { stream(episode.id) }.getOrNull()
-                if (s != null && s.sources.isNotEmpty()) return s
+            val seen = HashSet<String>()
+            for (query in searchQueries(title)) {
+                // A site that does not answer will not answer another spelling either.
+                val hits = runCatching { search(query) }.getOrNull() ?: return null
+                for (candidate in hits.filter { matchKey(it.title) == key && seen.add(it.id) }) {
+                    val episode = runCatching { episodes(candidate.id) }.getOrDefault(emptyList())
+                        .firstOrNull { episodeKey(it.number) == number } ?: continue
+                    val s = runCatching { stream(episode.id) }.getOrNull()
+                    if (s != null && s.sources.isNotEmpty()) accept(s)?.let { return it }
+                }
             }
             return null
         }
-        return listOfNotNull<Pair<String, suspend () -> EpisodeStream?>>(
-            otakudesu?.takeIf { enabled("od") }?.let { od -> "od:" to { branch(od::search, od::episodes, od::stream) } },
-            kuramanime?.takeIf { enabled("kr") }?.let { kr -> "kr:" to { branch(kr::search, kr::episodes, kr::stream) } },
-            animekompi?.takeIf { enabled("ak") }?.let { ak -> "ak:" to { branch(ak::search, ak::episodes, ak::stream) } },
+        return listOfNotNull<Pair<String, CatalogueLookup>>(
+            otakudesu?.takeIf { enabled("od") }?.let { od -> "od:" to { accept -> branch(od::search, od::episodes, od::stream, accept) } },
+            kuramanime?.takeIf { enabled("kr") }?.let { kr -> "kr:" to { accept -> branch(kr::search, kr::episodes, kr::stream, accept) } },
+            animekompi?.takeIf { enabled("ak") }?.let { ak -> "ak:" to { accept -> branch(ak::search, ak::episodes, ak::stream, accept) } },
         ).byOrder(order())
     }
 
@@ -517,6 +575,9 @@ class AnimeRepository(
     }
 }
 
+/** Finds an episode on one catalogue; the argument filters or refuses the stream it found. */
+private typealias CatalogueLookup = suspend (suspend (EpisodeStream) -> EpisodeStream?) -> EpisodeStream?
+
 private val ROMAN_SEASON = mapOf("ii" to 2, "iii" to 3, "iv" to 4, "v" to 5, "vi" to 6)
 private val SEASON_PATTERNS = listOf(
     Regex("""\s+season\s+(\d+)$""", RegexOption.IGNORE_CASE),
@@ -550,3 +611,12 @@ fun matchKey(title: String): String {
 
 /** What to type into another catalogue's search: the base name, since site search misses "II" or "2nd Season". */
 fun searchQuery(title: String): String = splitSeason(title).first
+
+/**
+ * [searchQuery] plus its spellings around a colon. Site search compares text literally and the catalogues disagree:
+ * Otakudesu lists the first season as "Re: Zero", every other one and Animekompi as "Re:Zero".
+ */
+fun searchQueries(title: String): List<String> {
+    val query = searchQuery(title)
+    return listOf(query, query.replace(Regex(""":\s+"""), ":"), query.replace(Regex(""":(?=\S)"""), ": ")).distinct()
+}
