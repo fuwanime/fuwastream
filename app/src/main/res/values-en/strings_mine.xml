@@ -42,7 +42,7 @@
     <string name="mine_week_cd_empty">Stats. Nothing watched this week yet. Open stats</string>
     <string name="mine_this_week">This week</string>
     <string name="mine_week_start">Start watching to see your stats</string>
-    <string name="mine_see_stats">See stats ›</string>
+    <string name="mine_filter_sort">Filter and sort</string>
     <string name="mine_stats_title">Stats</string>
     <string name="mine_stats_empty_title">No stats yet</string>
     <string name="mine_stats_empty_body">Watch an episode first and the numbers will appear here.</string>

@@ -42,7 +42,7 @@
     <string name="mine_week_cd_empty">统计。本周还没有观看记录。打开统计</string>
     <string name="mine_this_week">本周</string>
     <string name="mine_week_start">开始观看即可查看你的统计</string>
-    <string name="mine_see_stats">查看统计 ›</string>
+    <string name="mine_filter_sort">筛选和排序</string>
     <string name="mine_stats_title">统计</string>
     <string name="mine_stats_empty_title">暂无统计</string>
     <string name="mine_stats_empty_body">先看一集，数据就会显示在这里。</string>
