@@ -1,4 +1,5 @@
 package com.fuwanime.ui.home
+import com.fuwanime.ui.components.ProgressLine
 import android.content.res.Resources
 import androidx.compose.ui.unit.Dp
 import com.fuwanime.data.LatestRelease
@@ -62,6 +63,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -75,7 +77,6 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +91,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import com.fuwanime.ui.motion.LocalReduceMotion
 import com.fuwanime.ui.motion.Motion
 import com.fuwanime.ui.motion.sharedPosterKey
 import com.fuwanime.ui.motion.sharedKey
@@ -223,6 +225,12 @@ private fun HomeScreen(
     onToggleFavorite: (Anime) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
+    val reduceMotion = LocalReduceMotion.current
+    val tracker = LocalHomeLayerTracker.current
+    DisposableEffect(tracker, listState) {
+        tracker?.follow(listState)
+        onDispose { tracker?.release(listState) }
+    }
     val feed = state.feed
     val heroPages = remember(state.feed, state.continueItems) { state.heroPages }
     ReportDrawnWhen { feed.popular.isNotEmpty() }
@@ -230,12 +238,22 @@ private fun HomeScreen(
     var showNobarSheet by remember { mutableStateOf(false) }
 
     PullToRefreshBox(isRefreshing = feed.refreshing, onRefresh = onRefresh, modifier = Modifier.fillMaxSize()) {
-        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current), modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(bottom = 24.dp + LocalNavBarPadding.current),
+            modifier = Modifier.fillMaxSize().homeLayerBackdrop(listState),
+        ) {
+            // Stays put while the boxes below slide over it.
             item(key = "hero") {
                 val heroLoading = feed.loading && heroPages.pages.isEmpty()
-                Crossfade(heroLoading, animationSpec = tween(Motion.Medium), label = "hero") { loading ->
+                Crossfade(
+                    heroLoading,
+                    modifier = Modifier.pinnedShelf(listState, pin = !reduceMotion),
+                    animationSpec = tween(Motion.Medium),
+                    label = "hero",
+                ) { loading ->
                     if (loading) {
-                        ShelfHeroSkeleton()
+                        ShelfHeroSkeleton(underlap = LayerOverlap)
                     } else if (heroPages.pages.isNotEmpty()) {
                         HomeHero(heroPages.pages, feed, state.favoriteIds, { onAnimeClick(it, "home-hero") }, onContinue, onToggleFavorite)
                     } else {
@@ -244,9 +262,11 @@ private fun HomeScreen(
                 }
             }
 
+            val boxes = HomeLayerScope(this)
+
             // Right under the hero, so the first screen always shows what today brings.
             if (feed.loading || feed.today.isNotEmpty()) {
-                item(key = "today") {
+                boxes.item(LAYER_TODAY, key = "today") {
                     Section(stringResource(R.string.browse_home_today), subtitle = todayLabel, onSeeAll = onSchedule, top = 16.dp, gap = 8.dp) {
                         if (feed.today.isEmpty()) {
                             TodayStripSkeleton()
@@ -261,18 +281,18 @@ private fun HomeScreen(
 
             // At most one banner, so the feed stays breathable.
             when {
-                update != null -> item(key = "updateBanner") {
+                update != null -> boxes.item(LAYER_TODAY, key = "updateBanner") {
                     UpdateBanner(update, onClick = { showUpdateSheet = true }, onDismiss = onDismissUpdate)
                 }
-                !showRestore && state.updates.total > 0 -> item(key = "updatesSummary") { UpdatesSummary(state.updates) }
+                !showRestore && state.updates.total > 0 -> boxes.item(LAYER_TODAY, key = "updatesSummary") { UpdatesSummary(state.updates) }
             }
 
             if (feed.error != null && feed.popular.isEmpty()) {
-                item { ErrorState(feed.error, onRefresh) }
+                boxes.item(LAYER_TODAY, key = "error") { ErrorState(feed.error, onRefresh) }
             }
 
             if (heroPages.continueRemainder.isNotEmpty()) {
-                item(key = "cw") {
+                boxes.item(LAYER_TODAY, key = "cw") {
                     Section(stringResource(R.string.browse_home_continue)) {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -307,7 +327,7 @@ private fun HomeScreen(
             }
 
             if (state.collectionLatest.isNotEmpty()) {
-                item(key = "collectionLatest") {
+                boxes.item(LAYER_TODAY, key = "collectionLatest") {
                     Section(stringResource(R.string.ux_collection_updates)) {
                         PosterRow(
                             state.collectionLatest.map { it.anime },
@@ -322,8 +342,8 @@ private fun HomeScreen(
             }
 
             if (feed.loading || feed.latest.isNotEmpty()) {
-                item(key = "latest") {
-                    Section(stringResource(R.string.browse_home_latest)) {
+                boxes.item(LAYER_LATEST, key = "latest") {
+                    Section(stringResource(R.string.browse_home_latest), top = 24.dp) {
                         val releases = remember(feed.latest) { feed.latest.associateBy { it.anime.id } }
                         val res = LocalContext.current.resources
                         PosterRow(feed.latest.map { it.anime }, feed.loading, { onAnimeClick(it, "home-latest") }, origin = "home-latest", flat = true, isNew = { true }, caption = { a ->
@@ -335,10 +355,10 @@ private fun HomeScreen(
 
             // A fresh install has little of its own yet, so the offer waits below what there is to watch.
             if (update == null && showRestore) {
-                item(key = "restoreBanner") { RestoreBanner(onRestore, onDismissRestore) }
+                boxes.item(LAYER_LATEST, key = "restoreBanner") { RestoreBanner(onRestore, onDismissRestore) }
             }
 
-            item(key = "home-features") {
+            boxes.item(LAYER_LATEST, key = "home-features") {
                 HomeFeatureCards(
                     nobarAvailable = nobarAvailable,
                     onNobarClick = { showNobarSheet = true },
@@ -347,11 +367,11 @@ private fun HomeScreen(
             }
 
             if (goal != null) {
-                item(key = "home-goal") { HomeGoalCard(goal, onOpenLeaderboard) }
+                boxes.item(LAYER_LATEST, key = "home-goal") { HomeGoalCard(goal, onOpenLeaderboard) }
             }
 
             if (feed.loading || feed.thisSeason.isNotEmpty()) {
-                item(key = "season") {
+                boxes.item(LAYER_LATEST, key = "season") {
                     Section(stringResource(R.string.browse_home_airing), subtitle = stringResource(R.string.browse_home_airing_subtitle)) {
                         val seasonRes = LocalContext.current.resources
                         val viewsFmt = stringResource(R.string.browse_views, "%1\$s")
@@ -363,8 +383,8 @@ private fun HomeScreen(
                 }
             }
 
-            item(key = "popular") {
-                Section(stringResource(R.string.common_sort_popular), subtitle = stringResource(R.string.browse_home_popular_subtitle), onSeeAll = { onExplore(null) }) {
+            boxes.item(LAYER_POPULAR, key = "popular") {
+                Section(stringResource(R.string.common_sort_popular), subtitle = stringResource(R.string.browse_home_popular_subtitle), onSeeAll = { onExplore(null) }, top = 24.dp) {
                     val top = feed.popular.take(4)
                     if (top.isEmpty()) {
                         PosterRow(top, feed.loading, { onAnimeClick(it, "home-popular") }, flat = true)
@@ -375,7 +395,7 @@ private fun HomeScreen(
             }
 
             if (feed.upcoming.isNotEmpty()) {
-                item(key = "upcoming") {
+                boxes.item(LAYER_POPULAR, key = "upcoming") {
                     Section(stringResource(R.string.browse_home_upcoming), onSeeAll = onUpcomingAll) {
                         PosterRow(
                             feed.upcoming.take(12),
@@ -389,7 +409,7 @@ private fun HomeScreen(
                 }
             }
 
-            item(key = "genres") {
+            boxes.item(LAYER_POPULAR, key = "genres") {
                 Section(stringResource(R.string.browse_home_genres)) {
                     FlowRow(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -747,13 +767,10 @@ internal fun MangaContinueCard(entry: MangaHistoryEntity, onClick: () -> Unit, o
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp).fillMaxWidth().height(3.dp).clip(CircleShape),
-                        color = colors.primary,
-                        trackColor = colors.onSurface.copy(alpha = 0.14f),
-                        drawStopIndicator = {},
-                        gapSize = 0.dp,
+                    ProgressLine(
+                        progress,
+                        colors.onSurface.copy(alpha = 0.14f),
+                        Modifier.padding(top = 6.dp, bottom = 2.dp).fillMaxWidth().height(3.dp).clip(CircleShape),
                     )
                 }
             }
@@ -935,6 +952,7 @@ private fun HomeHero(
             }
         },
         autoAdvance = true,
+        underlap = LayerOverlap,
         onToggleFavorite = { i -> (pages[i] as? HeroPage.Spotlight)?.let { onToggleFavorite(it.anime) } },
     )
 }

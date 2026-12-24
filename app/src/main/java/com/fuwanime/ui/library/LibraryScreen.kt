@@ -1,5 +1,6 @@
 package com.fuwanime.ui.library
 
+import com.fuwanime.ui.components.ProgressLine
 import com.fuwanime.ui.manga.MangaShelfViewModel
 import com.fuwanime.ui.manga.MangaDownloadRows
 import com.fuwanime.ui.manga.MangaLibraryTab
@@ -17,24 +18,14 @@ import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.contentDescription
 import com.fuwanime.ui.stats.WeekSummary
-import com.fuwanime.ui.stats.watchTimeLabel
 import com.fuwanime.ui.stats.weekSummary
 import com.fuwanime.util.epochDay
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.runtime.LaunchedEffect
-import com.fuwanime.ui.components.TagChip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +38,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -82,6 +72,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.fuwanime.util.remainingLabel
@@ -90,8 +81,6 @@ import com.fuwanime.ui.components.ImageScrim
 import androidx.compose.foundation.background
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
@@ -102,6 +91,7 @@ import androidx.lifecycle.viewModelScope
 import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.motion.sharedEpisodeKey
 import com.fuwanime.ui.motion.OpenAnime
+import com.fuwanime.ui.motion.LocalReduceMotion
 import com.fuwanime.data.Anime
 import com.fuwanime.util.formatBytes
 import com.fuwanime.data.local.DownloadEntity
@@ -114,7 +104,6 @@ import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.DownloadForOffline
-import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Delete
 import com.fuwanime.data.LibraryRepository
 import com.fuwanime.data.CollectionListRepository
@@ -133,6 +122,7 @@ import com.fuwanime.util.fuwaViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import com.fuwanime.data.local.SettingsStore
@@ -285,6 +275,10 @@ fun LibraryRoute(
     val scope = rememberCoroutineScope()
     // Which Koleksi tab is open: Riwayat (permanent), Semua (favourites) or a custom list's id.
     var collectionTab by rememberSaveable { mutableStateOf(TAB_HISTORY) }
+    var statusFilter by rememberSaveable { mutableStateOf<CollectionStatus?>(null) }
+    val header = rememberLibraryHeaderState()
+    val reduceMotion = LocalReduceMotion.current
+    var filterOpen by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var confirmDeleteSelected by remember { mutableStateOf(false) }
     var addToListOpen by remember { mutableStateOf(false) }
@@ -303,9 +297,13 @@ fun LibraryRoute(
     // Selection belongs to one tab; leaving it (or pressing back) ends multi-select without deleting anything.
     LaunchedEffect(pager.currentPage, collectionTab) { vm.clearSelection() }
     BackHandler(enabled = selecting) { vm.clearSelection() }
+    // Another page or tab starts at its top, and an empty one cannot be scrolled, so it opens with the whole header.
+    LaunchedEffect(header) {
+        snapshotFlow { pager.currentPage to collectionTab }.drop(1).collect { header.settle(0f, reduceMotion) }
+    }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val title: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selecting) {
                 IconButton(onClick = { vm.clearSelection() }, modifier = Modifier.padding(end = 4.dp)) { Icon(Icons.Rounded.Close, stringResource(R.string.mine_cancel_select)) }
                 Text(stringResource(R.string.mine_selected_count, selection.size), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -336,17 +334,21 @@ fun LibraryRoute(
                 IconWithTooltip(stringResource(R.string.mine_qr_transfer), Icons.Rounded.QrCode2, { transferChooser = true })
             }
         }
-        week?.takeIf { !selecting }?.let { WeekCard(it, onStats) }
-        SegmentedTabs(
+        week?.takeIf { !selecting }?.let { WeekLine(it, onStats) }
+    }
+    val switch: @Composable () -> Unit = {
+        // Selecting belongs to one tab, so the way to the other pages steps aside until it is done.
+        if (!selecting) LibrarySwitch(
             listOf(R.string.mine_tab_collection to favorites?.size, R.string.manga_tab to null, R.string.mine_tab_downloads to downloads?.size?.plus(mangaDownloads?.size ?: 0))
                 .map { (label, count) -> stringResource(label).let { if (count != null && count > 0) stringResource(R.string.mine_tab_with_count, it, count) else it } },
             selected = pager.currentPage,
             onSelect = { scope.launch { pager.animateScrollToPage(it) } },
         )
+    }
+    val pages: @Composable () -> Unit = {
         HorizontalPager(pager, Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) { page ->
             when (page) {
                 0 -> Column(Modifier.fillMaxSize()) {
-                    CollectionTabs(lists, collectionTab, onSelect = { collectionTab = it }, onCreate = { createListOpen = true })
                     val openList = lists.firstOrNull { it.id == collectionTab }
                     // Manage affordance for the open custom list only; Riwayat and Semua have none.
                     if (openList != null) {
@@ -365,7 +367,7 @@ fun LibraryRoute(
                         when {
                             collectionTab == TAB_HISTORY -> HistoryList(history, onResume, onAnimeClick, onRemove = { vm.removeHistory(it) }, selection, vm::toggleSelect)
                             collectionTab == TAB_ALL -> FavoriteGrid(
-                                favoriteCards, favoriteSort, vm::setFavoriteSort, onAnimeClick, selection, vm::toggleSelect,
+                                favoriteCards, statusFilter, onClearFilter = { statusFilter = null }, onAnimeClick, selection, vm::toggleSelect,
                                 preferences = animePreferences,
                             )
                             openList != null -> CollectionListGrid(
@@ -387,6 +389,42 @@ fun LibraryRoute(
                 }
             }
         }
+    }
+
+    LibraryFrame(
+        state = header,
+        keepSwitch = pager.currentPage != 0,
+        pinned = selecting,
+        reduceMotion = reduceMotion,
+        title = title,
+        switch = switch,
+        shelf = {
+            if (pager.currentPage == 0) {
+                LibraryDividers(
+                    lists,
+                    collectionTab,
+                    statusFilter.takeIf { !favorites.isNullOrEmpty() },
+                    onSelect = { collectionTab = it },
+                    onCreate = { createListOpen = true },
+                    onFilter = { filterOpen = true }.takeIf { collectionTab == TAB_ALL && !favorites.isNullOrEmpty() },
+                )
+            } else {
+                Spacer(Modifier.height(8.dp))
+            }
+            LibraryBoard()
+        },
+        body = { LibraryBody(pages) },
+    )
+
+    if (filterOpen) {
+        LibraryFilterSheet(
+            status = statusFilter,
+            counts = remember(favorites) { favorites.orEmpty().groupingBy { it.collectionStatus }.eachCount() },
+            sort = favoriteSort,
+            onStatus = { statusFilter = it },
+            onSort = { vm.setFavoriteSort(it) },
+            onDismiss = { filterOpen = false },
+        )
     }
 
     if (confirmDeleteSelected) {
@@ -581,13 +619,7 @@ private fun HistoryRow(
                     .background(ImageScrim.copy(alpha = 0.78f))
                     .padding(horizontal = 7.dp, vertical = 2.dp),
             )
-            LinearProgressIndicator(
-                progress = { entry.progress },
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp),
-                trackColor = Color.White.copy(alpha = 0.2f),
-                drawStopIndicator = {},
-                gapSize = 0.dp,
-            )
+            ProgressLine(entry.progress, Color.White.copy(alpha = 0.2f), Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -631,53 +663,12 @@ private fun HistoryRow(
     }
 }
 
-/** M3 segmented button: one connected fully rounded container, active segment filled with the secondary container. */
-@Composable
-private fun SegmentedTabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(50)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        titles.forEachIndexed { i, title ->
-            // Dividers only between two unselected segments, as in the M3 segmented button spec.
-            if (i > 0 && i != selected && i - 1 != selected) {
-                Box(Modifier.width(1.dp).height(24.dp).background(MaterialTheme.colorScheme.outlineVariant))
-            }
-            val on = i == selected
-            Box(
-                Modifier
-                    .weight(1f)
-                    .heightIn(min = 40.dp)
-                    .background(if (on) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                    .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
-                    color = if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    // Four tabs share a phone's width; a label that still doesn't fit ends in "…" instead of being cut mid-word.
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
-                )
-            }
-        }
-    }
-}
-
-/** The "Semua" tab: every favourite with its status/sort filters and multi-select. */
+/** The "Semua" tab: every favourite in the chosen order, narrowed to [statusFilter], with multi-select. */
 @Composable
 private fun FavoriteGrid(
     items: List<Pair<FavoriteEntity, Int>>?,
-    sort: FavoriteSort,
-    onSort: (FavoriteSort) -> Unit,
+    statusFilter: CollectionStatus?,
+    onClearFilter: () -> Unit,
     onAnimeClick: OpenAnime,
     selection: Set<String>,
     onToggleSelect: (String) -> Unit,
@@ -686,7 +677,6 @@ private fun FavoriteGrid(
     if (items == null) return
     val res = LocalContext.current.resources
     val selecting = selection.isNotEmpty()
-    var statusFilter by rememberSaveable { mutableStateOf<CollectionStatus?>(null) }
     val shown = remember(items, statusFilter) {
         statusFilter?.let { filter -> items.filter { it.first.collectionStatus == filter.name } } ?: items
     }
@@ -700,29 +690,16 @@ private fun FavoriteGrid(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "sort", span = { GridItemSpan(maxLineSpan) }) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TagChip(stringResource(R.string.ux_status_all), onClick = { statusFilter = null }, selected = statusFilter == null)
-                    CollectionStatus.entries.forEach { option ->
-                        TagChip(stringResource(option.collectionLabel()), onClick = { statusFilter = option }, selected = option == statusFilter)
-                    }
-                }
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FavoriteSort.entries.forEach { option ->
-                        TagChip(stringResource(option.label), onClick = { onSort(option) }, selected = option == sort)
-                    }
-                }
-            }
-        }
         if (shown.isEmpty()) {
             item(key = "emptyFilter", span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    stringResource(R.string.ux_collection_empty_filter),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 8.dp),
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(vertical = 24.dp)) {
+                    Text(
+                        stringResource(R.string.ux_collection_empty_filter),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = onClearFilter) { Text(stringResource(R.string.browse_clear_filters)) }
+                }
             }
         }
         items(shown, key = { it.first.animeId }) { (fav, newCount) ->
@@ -772,7 +749,7 @@ private fun CollectionListGrid(
     }
 }
 
-private fun CollectionStatus.collectionLabel() = when (this) {
+internal fun CollectionStatus.collectionLabel() = when (this) {
     CollectionStatus.PLANNED -> R.string.ux_status_planned
     CollectionStatus.IN_PROGRESS -> R.string.ux_status_in_progress
     CollectionStatus.WAITING -> R.string.ux_status_waiting
@@ -922,53 +899,5 @@ private fun DownloadList(
             },
             dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.mine_close)) } },
         )
-    }
-}
-
-/** Koleksi's way into Statistik: this week at a glance, the whole card opens the full screen. */
-@Composable
-private fun WeekCard(week: WeekSummary, onClick: () -> Unit) {
-    val watchedAny = week.watchedMs > 0 || week.episodes > 0
-    val summary = pluralStringResource(R.plurals.mine_week_summary, week.episodes, watchTimeLabel(LocalContext.current.resources, week.watchedMs), week.episodes)
-    val cd = if (watchedAny) stringResource(R.string.mine_week_cd_watched, summary) else stringResource(R.string.mine_week_cd_empty)
-    // Tonal primaryContainer summary card; the bar chart and labels all pair with onPrimaryContainer.
-    val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.primaryContainer)
-            .clickable(onClick = onClick)
-            .semantics(mergeDescendants = true) {
-                contentDescription = cd
-            }
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.mine_this_week), style = MaterialTheme.typography.labelMedium, color = onContainer.copy(alpha = 0.8f))
-            if (watchedAny) {
-                Text(summary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = onContainer)
-            } else {
-                Text(stringResource(R.string.mine_week_start), style = MaterialTheme.typography.bodyMedium, color = onContainer)
-            }
-        }
-        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val max = (week.days.maxOfOrNull { it.minutes } ?: 0).coerceAtLeast(1)
-            Canvas(Modifier.width(84.dp).height(32.dp)) {
-                val slot = size.width / week.days.size
-                val w = slot * 0.6f
-                week.days.forEachIndexed { i, d ->
-                    val h = (size.height * d.minutes / max).coerceAtLeast(3.dp.toPx())
-                    val color = if (i == week.days.lastIndex) onContainer else onContainer.copy(alpha = 0.4f)
-                    drawRoundRect(color, Offset(slot * i + (slot - w) / 2, size.height - h), Size(w, h), CornerRadius(w / 2))
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(stringResource(R.string.mine_see_stats), style = MaterialTheme.typography.labelLarge, color = onContainer)
-                Icon(Icons.Rounded.ArrowForward, null, Modifier.size(16.dp), tint = onContainer)
-            }
-        }
     }
 }

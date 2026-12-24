@@ -42,7 +42,7 @@
     <string name="mine_week_cd_empty">Statistik. Belum ada tontonan minggu ini. Buka statistik</string>
     <string name="mine_this_week">Minggu ini</string>
     <string name="mine_week_start">Mula menonton untuk melihat statistik anda</string>
-    <string name="mine_see_stats">Lihat statistik ›</string>
+    <string name="mine_filter_sort">Penapis dan isihan</string>
     <string name="mine_stats_title">Statistik</string>
     <string name="mine_stats_empty_title">Belum ada statistik</string>
     <string name="mine_stats_empty_body">Tonton satu episod dahulu, angkanya akan muncul di sini.</string>

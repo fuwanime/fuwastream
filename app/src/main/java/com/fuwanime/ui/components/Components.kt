@@ -1,5 +1,6 @@
 package com.fuwanime.ui.components
 
+import com.fuwanime.ui.theme.LocalMurasaki
 import com.fuwanime.util.text
 import com.fuwanime.util.UiText
 import androidx.compose.ui.res.stringResource
@@ -52,7 +53,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -238,10 +238,10 @@ fun FuwaChip(
             containerColor = colors.surfaceContainerLow,
             labelColor = colors.onSurfaceVariant,
             iconColor = colors.onSurfaceVariant,
-            selectedContainerColor = colors.primaryContainer,
-            selectedLabelColor = colors.onPrimaryContainer,
-            selectedLeadingIconColor = colors.onPrimaryContainer,
-            selectedTrailingIconColor = colors.onPrimaryContainer,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary,
+            selectedLeadingIconColor = colors.onPrimary,
+            selectedTrailingIconColor = colors.onPrimary,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
@@ -444,17 +444,18 @@ fun NewBadge(modifier: Modifier = Modifier) {
     )
 }
 
-/** Fully rounded filter/genre chip; [selected] fills it with the primary container. */
+/** Fully rounded filter/genre chip; [selected] fills it with the primary container, or with the pale accent on murasaki. */
 @Composable
 fun TagChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    val murasaki = LocalMurasaki.current
     Surface(
         selected = selected,
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = 36.dp),
         shape = CircleShape,
-        color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        color = if (!selected) colors.surfaceContainerLow else if (murasaki) colors.primary else colors.primaryContainer,
+        contentColor = if (!selected) colors.onSurfaceVariant else if (murasaki) colors.onPrimary else colors.onPrimaryContainer,
         border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
@@ -565,7 +566,6 @@ fun ContinueWatchingCard(
     onHide: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val colors = MaterialTheme.colorScheme
     val cardShape = MaterialTheme.shapes.extraLarge
     val thumb = rememberSharedKey(sharedOrigin?.let { sharedEpisodeKey(entry.episodeId, it) })
     Box(
@@ -611,14 +611,7 @@ fun ContinueWatchingCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )
-            LinearProgressIndicator(
-                progress = { entry.progress },
-                modifier = Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape),
-                color = colors.primary,
-                trackColor = Color.White.copy(alpha = 0.25f),
-                drawStopIndicator = {},
-                gapSize = 0.dp,
-            )
+            ProgressLine(entry.progress, Color.White.copy(alpha = 0.25f), Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape))
         }
         if (onHide != null) {
             IconButton(

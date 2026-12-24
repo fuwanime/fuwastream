@@ -1,5 +1,6 @@
 package com.fuwanime.ui.detail
 
+import com.fuwanime.ui.theme.LocalMurasaki
 import android.content.Intent
 import androidx.core.net.toUri
 import com.fuwanime.ui.components.rememberDownloadGate
@@ -786,12 +787,14 @@ private fun Header(anime: Anime?, origin: String?, entryKey: String, linkBackdro
                 stringResource(R.string.watch_backdrop_cd, anime.title),
             )
         }
-        // The poster's colour washes over the lower backdrop, behind the poster and title.
-        Box(
-            Modifier.matchParentSize().background(
-                Brush.verticalGradient(0f to Color.Transparent, 0.6f to tint.copy(alpha = tint.alpha * washAlpha(MaterialTheme.colorScheme.background.luminance().toDouble())), 1f to Color.Transparent),
-            ),
-        )
+        // The poster's colour washes over the lower backdrop, behind the poster and title; the murasaki page stays pure.
+        if (!LocalMurasaki.current) {
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(0f to Color.Transparent, 0.6f to tint.copy(alpha = tint.alpha * washAlpha(MaterialTheme.colorScheme.background.luminance().toDouble())), 1f to Color.Transparent),
+                ),
+            )
+        }
         Row(
             Modifier.padding(top = 190.dp, start = 20.dp, end = 20.dp),
             verticalAlignment = Alignment.Bottom,

@@ -38,10 +38,10 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -84,15 +85,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fuwanime.R
 import com.fuwanime.ui.components.NetImage
+import com.fuwanime.ui.components.ProgressLine
 import com.fuwanime.ui.components.SkeletonBox
 import com.fuwanime.ui.motion.LocalReduceMotion
 import com.fuwanime.ui.motion.Motion
 import com.fuwanime.ui.motion.pressScale
 import com.fuwanime.ui.motion.sharedKey
+import com.fuwanime.ui.theme.LocalShelfColors
+import com.fuwanime.ui.theme.ShelfColors
 import com.fuwanime.ui.theme.rememberAnimeSeed
-import com.fuwanime.ui.theme.shelfStage
+import com.fuwanime.ui.theme.shelfColors
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -124,8 +129,16 @@ private const val COVER_RATIO = 0.7f
 private val SpineWidth = 48.dp
 private val CaseGap = 10.dp
 private val ShelfTop = 14.dp
-private val LipHeight = 6.dp
+/** How far the shade under the cases reaches down before the stage has its own colour again. */
+private val FloorDepth = 24.dp
 private val StageShape = RoundedCornerShape(40.dp)
+// Its lower edge runs on under the box that covers it.
+private val CoveredStageShape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
+
+// On Home the stage ends in round corners of its own, clear of the first box below. The room between the two is wider
+// than any space inside them, so they read as two parts.
+private val StageEndShape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)
+private val StageGap = 40.dp
 
 // The hinge side stays tighter than the free side, so a turning case reads as one solid object.
 private val CoverShape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp)
@@ -156,6 +169,8 @@ fun ShelfHero(
     modifier: Modifier = Modifier,
     autoAdvance: Boolean = false,
     onToggleFavorite: (Int) -> Unit = {},
+    /** How much of the stage continues under a box that overlaps it; the content stays clear of it. */
+    underlap: Dp = 0.dp,
 ) {
     if (items.isEmpty()) return
     val count = items.size
@@ -212,11 +227,12 @@ fun ShelfHero(
         }
     }
 
-    ShelfStage(modifier) {
+    ShelfStage(modifier, underlap) {
         // Not clipped: a turning case comes forward and reaches a little past its own height.
         Box(
             Modifier
                 .fillMaxWidth()
+                .shelfWall()
                 .padding(top = ShelfTop)
                 .height(coverHeight)
                 .draggable(
@@ -253,35 +269,73 @@ fun ShelfHero(
                 }
             }
         }
-        ShelfLip()
         val hasNotes = items.any { it.note != null }
-        Crossfade(
-            current,
-            animationSpec = if (reduceMotion) tween(0) else tween(Motion.Short),
-            label = "shelfInfo",
-        ) { shown ->
-            items.getOrNull(shown)?.let { item ->
-                ShelfInfo(item, hasNotes, onOpen = { onOpen(shown) }, onToggleFavorite = { onToggleFavorite(shown) })
+        StageFront(underlap) {
+            Crossfade(
+                current,
+                animationSpec = if (reduceMotion) tween(0) else tween(Motion.Short),
+                label = "shelfInfo",
+            ) { shown ->
+                items.getOrNull(shown)?.let { item ->
+                    ShelfInfo(item, hasNotes, onOpen = { onOpen(shown) }, onToggleFavorite = { onToggleFavorite(shown) })
+                }
             }
         }
     }
 }
 
-/** The rounded colour block the shelf stands in. Flat on purpose: the posters bring the colour. */
 @Composable
-private fun ShelfStage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun currentShelfColors(): ShelfColors = LocalShelfColors.current ?: MaterialTheme.colorScheme.shelfColors()
+
+/** The rounded colour block the shelf stands in. */
+@Composable
+private fun ShelfStage(modifier: Modifier = Modifier, underlap: Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
+    val shelf = currentShelfColors()
+    val covered = underlap > 0.dp
     Column(
-        modifier.fillMaxWidth().clip(StageShape).background(MaterialTheme.colorScheme.shelfStage()).padding(bottom = 24.dp),
+        modifier.fillMaxWidth().clip(if (covered) CoveredStageShape else StageShape)
+            .background(shelf.stage)
+            .padding(bottom = if (covered) 0.dp else 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,
     )
 }
 
-/** The board the cases stand on, from edge to edge. */
+/**
+ * The text and buttons in front of the cases. With an [underlap] the stage ends here and the plain gap follows. Only this
+ * part has the gap's colour under it: anywhere else it would show through along the stage's round top corners.
+ */
 @Composable
-private fun ShelfLip() {
-    val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().height(LipHeight).background(lerp(colors.shelfStage(), colors.onBackground, 0.18f)))
+private fun StageFront(underlap: Dp, content: @Composable ColumnScope.() -> Unit) {
+    val shelf = currentShelfColors()
+    val covered = underlap > 0.dp
+    Box(if (covered) Modifier.fillMaxWidth().background(shelf.gap).padding(bottom = StageGap + underlap) else Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (covered) Modifier.background(shelf.stage, StageEndShape) else Modifier)
+                .shelfFloor()
+                .padding(bottom = if (covered) 14.dp else 0.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            content = content,
+        )
+    }
+}
+
+/** The light on the wall behind the cases: it starts as the stage and changes only on its way down to the floor. */
+@Composable
+private fun Modifier.shelfWall(): Modifier {
+    val shelf = currentShelfColors()
+    return background(Brush.verticalGradient(listOf(shelf.stage, shelf.glow)))
+}
+
+/** The shade the cases stand in, from edge to edge: it keeps them on the ground without a board or a line. */
+@Composable
+private fun Modifier.shelfFloor(): Modifier {
+    val shelf = currentShelfColors()
+    return drawBehind {
+        val depth = FloorDepth.toPx()
+        drawRect(Brush.verticalGradient(listOf(shelf.floor, shelf.stage), endY = depth), size = size.copy(height = depth))
+    }
 }
 
 /** A case is two flat faces hinged on one edge; both read [position] while drawing, never while composing. */
@@ -347,8 +401,8 @@ private fun ShelfCase(
         }
     }
 
-    val spine = spineColor(item.poster)
-    val onSpine = if (spineTextIsDark(spine.luminance())) Color.Black else Color.White
+    val (spineTop, spineBottom) = spineColors(item.poster)
+    val onSpine = if (spineTextIsDark(lerp(spineTop, spineBottom, 0.5f).luminance())) Color.Black else Color.White
     Box(
         spineModifier
             .graphicsLayer {
@@ -361,7 +415,7 @@ private fun ShelfCase(
                 alpha = if (angle < 1f) 0f else shelfEdge(count, slot, livePosition())
             }
             .clip(SpineShape)
-            .background(spine)
+            .background(Brush.verticalGradient(listOf(spineTop, spineBottom)))
             .then(
                 if (selected) {
                     Modifier.clearAndSetSemantics {}
@@ -390,13 +444,13 @@ private fun ShelfCase(
     }
 }
 
-/** The accent container with a hint of the poster, so every spine differs but the shelf stays one colour family. */
+/** The shelf's spine, top and bottom, with a hint of the poster: every spine differs but the shelf stays one colour family. */
 @Composable
-private fun spineColor(poster: String): Color {
-    val colors = MaterialTheme.colorScheme
+private fun spineColors(poster: String): Pair<Color, Color> {
     val seed by rememberAnimeSeed(poster)
-    val base = lerp(colors.primaryContainer, colors.primary, 0.12f)
-    return seed?.let { lerp(base, it, 0.16f) } ?: base
+    val shelf = currentShelfColors()
+    fun tinted(base: Color) = seed?.let { lerp(base, it, shelf.spineTint) } ?: base
+    return tinted(shelf.spineTop) to tinted(shelf.spineBottom)
 }
 
 /** What the cover itself tells: its label in the corner and, for a started episode, how far it was watched. */
@@ -428,22 +482,15 @@ private fun BoxScope.CoverMarks(item: ShelfItem) {
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))))
                 .padding(start = 12.dp, end = 24.dp, top = 28.dp, bottom = 14.dp),
         ) {
-            LinearProgressIndicator(
-                progress = { item.progress },
-                modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
-                color = colors.primary,
-                trackColor = Color.White.copy(alpha = 0.3f),
-                drawStopIndicator = {},
-                gapSize = 0.dp,
-            )
+            ProgressLine(item.progress, Color.White.copy(alpha = 0.3f), Modifier.fillMaxWidth().height(4.dp).clip(CircleShape))
         }
     }
 }
 
 @Composable
 private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit, onToggleFavorite: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val titleStyle = MaterialTheme.typography.titleLarge
+    val shelf = currentShelfColors()
+    val titleStyle = MaterialTheme.typography.titleLarge.copy(lineHeight = 25.sp)
     val metaStyle = MaterialTheme.typography.bodySmall
     val noteStyle = MaterialTheme.typography.labelLarge
     // Room for a two-line title is always kept, so the feed below never jumps when the shelf moves on; a shorter
@@ -452,7 +499,7 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
         (titleStyle.lineHeight * 2).toDp() + metaStyle.lineHeight.toDp() + if (reserveNote) noteStyle.lineHeight.toDp() + 4.dp else 0.dp
     }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(
@@ -464,7 +511,7 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
                 item.title,
                 style = titleStyle,
                 fontWeight = FontWeight.ExtraBold,
-                color = colors.onBackground,
+                color = shelf.onStage,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -472,27 +519,31 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
             Text(
                 item.meta,
                 style = metaStyle,
-                color = colors.onSurfaceVariant,
+                color = shelf.onStageVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (item.note != null) {
                 Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.size(6.dp).background(colors.primary, CircleShape))
-                    Text(item.note, style = noteStyle, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Box(Modifier.size(6.dp).background(shelf.note, CircleShape))
+                    Text(item.note, style = noteStyle, color = shelf.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
         Row(
-            Modifier.padding(top = 12.dp),
+            Modifier.padding(top = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Button(
                 onClick = onOpen,
-                modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 176.dp),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .widthIn(min = 176.dp)
+                    .background(Brush.verticalGradient(listOf(shelf.button, shelf.buttonEnd)), CircleShape),
                 shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = shelf.onButton),
                 contentPadding = PaddingValues(horizontal = 28.dp, vertical = 10.dp),
             ) {
                 Icon(item.actionIcon, null, Modifier.size(20.dp))
@@ -504,12 +555,12 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
                     onClick = onToggleFavorite,
                     modifier = Modifier.size(48.dp),
                     shape = CircleShape,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = colors.background.copy(alpha = 0.4f)),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = shelf.onStage.copy(alpha = 0.14f)),
                 ) {
                     Icon(
                         if (item.favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         stringResource(if (item.favorite) R.string.manga_favorite_remove else R.string.manga_favorite_add),
-                        tint = colors.primary,
+                        tint = shelf.onStage,
                     )
                 }
             }
@@ -519,12 +570,12 @@ private fun ShelfInfo(item: ShelfItem, reserveNote: Boolean, onOpen: () -> Unit,
 
 /** Placeholder with the shelf's own outline: one cover between spines, a title and a button. */
 @Composable
-fun ShelfHeroSkeleton(modifier: Modifier = Modifier) {
+fun ShelfHeroSkeleton(modifier: Modifier = Modifier, underlap: Dp = 0.dp) {
     val config = LocalConfiguration.current
     val coverWidth = shelfCoverWidthDp(config.screenWidthDp, config.screenHeightDp).dp
     val coverHeight = coverWidth / COVER_RATIO
-    ShelfStage(modifier) {
-        Box(Modifier.fillMaxWidth().padding(top = ShelfTop).height(coverHeight).clipToBounds(), contentAlignment = Alignment.Center) {
+    ShelfStage(modifier, underlap) {
+        Box(Modifier.fillMaxWidth().shelfWall().padding(top = ShelfTop).height(coverHeight).clipToBounds(), contentAlignment = Alignment.Center) {
             Row(
                 Modifier.requiredSize(coverWidth + (SpineWidth + CaseGap) * 4, coverHeight),
                 horizontalArrangement = Arrangement.spacedBy(CaseGap),
@@ -534,9 +585,10 @@ fun ShelfHeroSkeleton(modifier: Modifier = Modifier) {
                 repeat(2) { SkeletonBox(Modifier.size(SpineWidth, coverHeight), SpineShape) }
             }
         }
-        ShelfLip()
-        SkeletonBox(Modifier.padding(top = 34.dp).size(220.dp, 22.dp), CircleShape)
-        SkeletonBox(Modifier.padding(top = 12.dp).size(140.dp, 12.dp), CircleShape)
-        SkeletonBox(Modifier.padding(top = 32.dp).size(176.dp, 48.dp), CircleShape)
+        StageFront(underlap) {
+            SkeletonBox(Modifier.padding(top = 22.dp).size(220.dp, 22.dp), CircleShape)
+            SkeletonBox(Modifier.padding(top = 12.dp).size(140.dp, 12.dp), CircleShape)
+            SkeletonBox(Modifier.padding(top = 28.dp).size(176.dp, 48.dp), CircleShape)
+        }
     }
 }

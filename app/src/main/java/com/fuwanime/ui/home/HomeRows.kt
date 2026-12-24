@@ -40,6 +40,7 @@ import com.fuwanime.ui.components.SkeletonBox
 import com.fuwanime.ui.motion.pressScale
 import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.motion.sharedPosterKey
+import com.fuwanime.ui.theme.LocalMurasaki
 import com.fuwanime.util.compactNumber
 import com.fuwanime.util.typeLabel
 
@@ -47,10 +48,15 @@ import com.fuwanime.util.typeLabel
 @Composable
 fun TodayStrip(slots: List<TodaySlot>, onClick: (Anime) -> Unit, origin: String) {
     val colors = MaterialTheme.colorScheme
+    val murasaki = LocalMurasaki.current
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         items(slots, key = { it.anime.id }) { slot ->
             val next = slot.phase == AirPhase.NEXT
-            val accent = if (next) colors.onPrimaryContainer else colors.primary
+            val accent = when {
+                !murasaki -> if (next) colors.onPrimaryContainer else colors.primary
+                next -> colors.primary
+                else -> colors.onSurfaceVariant
+            }
             val status = when (slot.phase) {
                 AirPhase.NEXT -> stringResource(R.string.home_live_next)
                 AirPhase.AIRED -> stringResource(R.string.home_live_aired)
