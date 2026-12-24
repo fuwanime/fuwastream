@@ -108,11 +108,12 @@ class ModeAccentTest {
         assertTrue(manga.header.luminance() > manga.stage.luminance() && manga.glow.luminance() < manga.stage.luminance())
     }
 
-    @Test fun shelfFloorIsAShadeAndNeverABrightLine() {
+    @Test fun shelfLightRunsOnInTheAppsOwnPaletteAndIsAShadeElsewhere() {
         for ((base, fixed) in listOf(DarkScheme to true, DarkScheme.toAmoled() to true, LightScheme to false)) {
             for (reading in listOf(false, true)) {
                 val shelf = shelfColors(base, reading, fixed)
-                assertTrue(shelf.floor.luminance() < shelf.stage.luminance())
+                assertEquals(fixed, shelf.lightRunsOn)
+                if (!fixed) assertTrue(shelf.floor.luminance() < shelf.stage.luminance())
                 assertTrue(contrast(shelf.onStage, shelf.floor) >= 4.5f)
             }
         }

@@ -137,7 +137,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import com.fuwanime.ui.theme.AnimeTheme
 import com.fuwanime.ui.theme.rememberAnimeSeed
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -611,7 +610,7 @@ fun PlayerRoute(
     }
 
     val animeSeed by rememberAnimeSeed(state.anime?.let { it.cover.ifBlank { it.poster } })
-    AnimeTheme(animeSeed) {
+    PlayerTheme(animeSeed) {
     Box(Modifier.fillMaxSize()) {
         // Two-pane on landscape tablets at expanded width: video left, episode/info panel right.
         val twoPane = useTwoPanePlayer(windowWidthDp, windowHeightDp) && !fullscreen && !inPip
@@ -1629,13 +1628,13 @@ private fun EpisodeInfo(
         modifier = modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars),
     ) {
         item {
-            Column(Modifier.padding(20.dp)) {
+            PlayerTitleBlock(20.dp) {
                 Text(state.anime?.title.orEmpty(), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(2.dp))
                 Text(
                     stringResource(R.string.watch_episode_label, state.episode.number),
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = episodeLabelColor(),
                 )
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1643,6 +1642,8 @@ private fun EpisodeInfo(
                     OutlinedButton(
                         onClick = onPrevious,
                         enabled = state.previous != null,
+                        colors = episodeOutlinedColors(),
+                        border = episodeOutline(state.previous != null),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f),
                     ) {
@@ -1657,6 +1658,7 @@ private fun EpisodeInfo(
                     Button(
                         onClick = onNext,
                         enabled = state.next != null,
+                        colors = episodeButtonColors(),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f),
                     ) {
@@ -2002,6 +2004,8 @@ private fun DownloadRow(
             OutlinedButton(
                 onClick = { menuOpen = true },
                 enabled = state.sources.isNotEmpty() && !state.offline,
+                colors = episodeOutlinedColors(),
+                border = episodeOutline(state.sources.isNotEmpty() && !state.offline),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Icon(Icons.Rounded.Download, null)

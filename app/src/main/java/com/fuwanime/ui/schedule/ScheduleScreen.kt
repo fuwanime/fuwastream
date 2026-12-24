@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EventBusy
@@ -152,7 +151,7 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxWidth().scheduleSink(0f, 0.45f).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -171,7 +170,13 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
                 onClick = { mineOnly = !mineOnly },
             )
         }
-        PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 12.dp) {
+        PrimaryScrollableTabRow(
+            selectedTabIndex = pager.currentPage,
+            modifier = Modifier.scheduleSink(0.45f, 1f),
+            containerColor = scheduleTabColor(),
+            edgePadding = 12.dp,
+            divider = { ScheduleTabDivider() },
+        ) {
             Day.entries.forEachIndexed { i, day ->
                 Tab(
                     selected = pager.currentPage == i,
@@ -193,7 +198,7 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
                 text = { Text(stringResource(R.string.browse_schedule_season_tab)) },
             )
         }
-        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+        SchedulePages(pager) { page ->
             val day = Day.entries.getOrNull(page) ?: run {
                 SeasonPage(
                     state = seasonTabState(days.values),
@@ -202,7 +207,7 @@ fun ScheduleRoute(onAnimeClick: OpenAnime) {
                     favoriteIds = favoriteIds,
                     mineOnly = mineOnly,
                 )
-                return@HorizontalPager
+                return@SchedulePages
             }
             val schedule = days.getValue(day)
             val shown = if (mineOnly) schedule.items.filter { it.id in favoriteIds } else schedule.items

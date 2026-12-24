@@ -96,6 +96,7 @@ import com.fuwanime.ui.motion.pressScale
 import com.fuwanime.ui.motion.sharedKey
 import com.fuwanime.ui.theme.LocalShelfColors
 import com.fuwanime.ui.theme.ShelfColors
+import com.fuwanime.ui.theme.lightRunsOn
 import com.fuwanime.ui.theme.rememberAnimeSeed
 import com.fuwanime.ui.theme.shelfColors
 import kotlin.math.abs
@@ -131,6 +132,8 @@ private val CaseGap = 10.dp
 private val ShelfTop = 14.dp
 /** How far the shade under the cases reaches down before the stage has its own colour again. */
 private val FloorDepth = 24.dp
+/** The same for the light from the wall, which needs more room to fade without a visible end. */
+private val LightDepth = 80.dp
 private val StageShape = RoundedCornerShape(40.dp)
 // Its lower edge runs on under the box that covers it.
 private val CoveredStageShape = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
@@ -328,15 +331,20 @@ private fun Modifier.shelfWall(): Modifier {
     return background(Brush.verticalGradient(listOf(shelf.stage, shelf.glow)))
 }
 
-/** The shade the cases stand in, from edge to edge: it keeps them on the ground without a board or a line. */
+/** The floor in front of the cases, from edge to edge: the light from the wall running out, or a short shade. */
 @Composable
 private fun Modifier.shelfFloor(): Modifier {
     val shelf = currentShelfColors()
+    val colors = if (shelf.lightRunsOn) FloorSteps.map { lerp(shelf.floor, shelf.stage, it) } else listOf(shelf.floor, shelf.stage)
+    val reach = if (shelf.lightRunsOn) LightDepth else FloorDepth
     return drawBehind {
-        val depth = FloorDepth.toPx()
-        drawRect(Brush.verticalGradient(listOf(shelf.floor, shelf.stage), endY = depth), size = size.copy(height = depth))
+        val depth = reach.toPx().coerceAtMost(size.height)
+        drawRect(Brush.verticalGradient(colors, endY = depth), size = size.copy(height = depth))
     }
 }
+
+/** Slow at both ends (t²(3 - 2t) at even steps), so the light shows neither where it starts to fade nor where it is gone. */
+private val FloorSteps = List(9) { i -> (i / 8f).let { it * it * (3f - 2f * it) } }
 
 /** A case is two flat faces hinged on one edge; both read [position] while drawing, never while composing. */
 @Composable
