@@ -409,7 +409,7 @@ fun LibraryRoute(
                     onFilter = { filterOpen = true }.takeIf { collectionTab == TAB_ALL && !favorites.isNullOrEmpty() },
                 )
             } else {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.fillMaxWidth().height(8.dp).sinkIntoList())
             }
             LibraryBoard()
         },
