@@ -13,11 +13,6 @@
     <string name="account_action_google_login">Teruskan dengan Google</string>
     <string name="account_action_register">Cipta Akaun</string>
     <string name="account_status_auto_sync">Segerak automatik aktif</string>
-    <string name="account_action_sync_now">Segerak Sekarang</string>
-    <string name="account_auto_sync_title">Segerak automatik</string>
-    <string name="account_auto_sync_off">Mati</string>
-    <string name="account_auto_sync_hourly">Setiap jam</string>
-    <string name="account_auto_sync_daily">Setiap hari</string>
     <string name="account_action_logout">Log Keluar</string>
     <string name="account_status_syncing">Menyegerakkan data…</string>
     <string name="account_status_synced">Disegerakkan</string>
