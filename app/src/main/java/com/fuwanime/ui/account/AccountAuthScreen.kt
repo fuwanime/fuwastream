@@ -84,7 +84,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fuwanime.FuwaApp
 import com.fuwanime.R
 import com.fuwanime.data.account.AccountAuthState
-import com.fuwanime.data.account.AccountAutoSync
 import com.fuwanime.data.account.AccountResult
 import com.fuwanime.data.account.AccountSyncWorker
 import com.fuwanime.data.account.AccountUser
@@ -539,37 +538,6 @@ private fun SignedOutCard(modifier: Modifier) {
     }
 }
 
-/** Off, hourly or daily background sync; the choice stays on this device. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun AutoSyncPicker() {
-    val context = LocalContext.current
-    var mode by remember { mutableStateOf(AccountSyncWorker.autoSync(context)) }
-    Text(stringResource(R.string.account_auto_sync_title), style = MaterialTheme.typography.labelLarge)
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        AccountAutoSync.entries.forEachIndexed { i, option ->
-            SegmentedButton(
-                selected = mode == option,
-                onClick = {
-                    mode = option
-                    AccountSyncWorker.setAutoSync(context, option)
-                },
-                shape = SegmentedButtonDefaults.itemShape(index = i, count = AccountAutoSync.entries.size),
-            ) {
-                Text(
-                    stringResource(
-                        when (option) {
-                            AccountAutoSync.OFF -> R.string.account_auto_sync_off
-                            AccountAutoSync.HOURLY -> R.string.account_auto_sync_hourly
-                            AccountAutoSync.DAILY -> R.string.account_auto_sync_daily
-                        },
-                    ),
-                )
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AccountManageCard(modifier: Modifier = Modifier) {
@@ -654,17 +622,11 @@ fun AccountManageCard(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.bodySmall,
                 color = if (syncState is SyncState.Error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            FilledTonalButton(
-                // appScope: leaving the screen must not cut a running sync short.
-                onClick = { container.appScope.launch { container.accountSyncRepository.syncNow() } },
-                enabled = syncState != SyncState.Syncing,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(6.dp))
-                Text(stringResource(R.string.account_action_sync_now))
-            }
-            AutoSyncPicker()
+            Text(
+                text = stringResource(R.string.account_status_auto_sync),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
 
             OutlinedButton(
                 onClick = { scope.launch { container.accountSyncRepository.logout() } },
