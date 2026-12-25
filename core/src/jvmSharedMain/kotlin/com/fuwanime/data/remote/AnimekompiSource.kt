@@ -197,14 +197,18 @@ class AnimekompiSource(
         val a = json.optJSONObject("anime")
         val animeCover = absolute(a?.firstStr("banner", "cover").orEmpty())
         val eps = json.optJSONArray("episodes").orEmpty()
-        val out = (0 until eps.length()).mapNotNull { i ->
-            val e = eps.optJSONObject(i) ?: return@mapNotNull null
+        val rows = (0 until eps.length()).mapNotNull { eps.optJSONObject(it) }
+        // "Download Batch" rows have no player and carry number 0, so they used to show as an "Episode 0" that never opens.
+        val (batches, watchable) = rows.partition { it.optInt("number", -1) == 0 && BATCH_SLUG.containsMatchIn(it.str("slug")) }
+        // A film listed only as a batch stays as its single episode, so another catalogue can still supply the stream.
+        val film = batches.firstOrNull()?.takeIf { watchable.isEmpty() && a?.str("type").equals("movie", ignoreCase = true) }
+        val out = (film?.let { listOf(it) } ?: watchable).mapNotNull { e ->
             val epSlug = e.str("slug")
             if (epSlug.isBlank()) return@mapNotNull null
             Episode(
                 id = AnimekompiId.episode(slug, epSlug),
-                number = formatNumber(e.opt("number")),
-                title = e.str("title").ifBlank { "Episode ${formatNumber(e.opt("number"))}" },
+                number = if (film != null) "1" else formatNumber(e.opt("number")),
+                title = if (film != null) a?.str("title").orEmpty() else e.str("title").ifBlank { "Episode ${formatNumber(e.opt("number"))}" },
                 // Most episodes have no still of their own; fall back to the anime's artwork so
                 // no row on Detail or the player's episode strip shows an empty box.
                 thumbnail = absolute(e.firstStr("thumbnail", "thumb", "image", "cover", "poster", "screenshot"))
@@ -402,6 +406,7 @@ class AnimekompiSource(
     companion object {
         const val BASE = "https://v11.animekompi.sbs"
         private const val EMBED_TIMEOUT_S = 6L
+        private val BATCH_SLUG = Regex("""(^|-)batch(-|$)""")
         private val DIRECT_EXTENSIONS = listOf(".mp4", ".m3u8", ".webm", ".mkv", ".mpd")
         const val UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
     }

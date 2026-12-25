@@ -365,11 +365,11 @@ class AnimeRepository(
     }
 
     /** The same title and episode on the main catalogue, which knows shows the scraped sites spell differently or lost. */
-    private suspend fun mainCatalogueStream(title: String, key: String, number: String): EpisodeStream? {
-        for (query in searchQueries(title)) {
+    private suspend fun mainCatalogueStream(title: String, number: String): EpisodeStream? {
+        for ((query, keys) in titleLookups(title)) {
             val hits = api.explore(page = 0, sort = SortOrder.POPULAR.apiValue, keyword = query).data?.movie.orEmpty()
-            for (hit in hits.map { it.toAnime() }.filter { matchKey(it.title) == key }) {
-                val episode = mainCatalogueEpisode(hit.id, number) ?: continue
+            for (hit in hits.map { it.toAnime() }.filter { lookupKey(it.title) in keys }) {
+                val episode = mainCatalogueEpisode(hit, number) ?: continue
                 loadStream(episode.id).getOrNull()?.let { playable(it) }?.let { return it }
             }
         }
@@ -377,13 +377,15 @@ class AnimeRepository(
     }
 
     /** The server matches numbers as text and lists the newest first, so "1" can sit behind 100, 110 and the rest. */
-    private suspend fun mainCatalogueEpisode(animeId: String, number: String): Episode? {
+    private suspend fun mainCatalogueEpisode(anime: Anime, number: String): Episode? {
         for (page in 0 until MAIN_EPISODE_PAGES) {
-            val list = api.episodes(animeId, page = page, search = number).data?.episode.orEmpty().map { it.toEpisode() }
+            val list = api.episodes(anime.id, page = page, search = number).data?.episode.orEmpty().map { it.toEpisode() }
             list.firstOrNull { episodeKey(it.number) == number }?.let { return it }
             if (list.size < AnimeApiService.EPISODE_PAGE_SIZE) break
         }
-        return null
+        // A film is a single episode whatever number it got here ("Jujutsu Kaisen 0 Movie" is episode -1).
+        if (number != "1" || !anime.type.equals("movie", ignoreCase = true)) return null
+        return api.episodes(anime.id, page = 0).data?.episode.orEmpty().singleOrNull()?.toEpisode()
     }
 
     /**
@@ -392,14 +394,13 @@ class AnimeRepository(
      * case/punctuation, so it never silently plays a different show.
      */
     suspend fun alternateStream(title: String, episodeNumber: String, skipPrefix: String? = null): Result<EpisodeStream> = io {
-        val key = matchKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
-        if (key.isBlank() || number.isBlank()) throw IOException("No alternate source")
+        if (lookupKey(title).isBlank() || number.isBlank()) throw IOException("No alternate source")
         // One branch per catalogue, run in parallel; the user's source order decides priority however fast the others answer (#135).
-        val scraped = catalogueBranches(title, key, number).map { (prefix, lookup) ->
+        val scraped = catalogueBranches(title, number).map { (prefix, lookup) ->
             Pair(prefix, suspend { lookup(::playable) })
         }
-        val main = Pair(MAIN_PREFIX, suspend { mainCatalogueStream(title, key, number) })
+        val main = Pair(MAIN_PREFIX, suspend { mainCatalogueStream(title, number) })
         val branches = (scraped + main).filter { it.first != skipPrefix }.map { it.second }
         firstByPriority(ALTERNATE_TIMEOUT_MS, *branches.toTypedArray())?.let { return@io it }
         throw IOException("No alternate source")
@@ -408,10 +409,9 @@ class AnimeRepository(
     /** Sources above [above]p for the same title and episode from every catalogue except the one whose id starts with [skipPrefix]. */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     suspend fun higherSources(title: String, episodeNumber: String, skipPrefix: String?, above: Int): Result<List<StreamSource>> = io {
-        val key = matchKey(title)
         val number = episodeNumber.trim().substringBefore('.').trim()
-        if (key.isBlank() || number.isBlank()) return@io emptyList()
-        val branches = catalogueBranches(title, key, number).filter { it.first != skipPrefix }.map { it.second }
+        if (lookupKey(title).isBlank() || number.isBlank()) return@io emptyList()
+        val branches = catalogueBranches(title, number).filter { it.first != skipPrefix }.map { it.second }
         // Detached scope: a branch stuck in a blocking call ignores cancellation, so it must not hold the timeout.
         val scope = CoroutineScope(currentCoroutineContext().minusKey(Job) + SupervisorJob())
         val jobs = branches.map { b -> scope.async { runCatching { b { it } }.getOrNull() } }
@@ -426,7 +426,7 @@ class AnimeRepository(
      * One lookup per enabled catalogue as (episode id prefix, lookup), in the user's source order. The lookup takes a
      * filter that may drop links or refuse a stream; a refused one moves on to the next hit.
      */
-    private suspend fun catalogueBranches(title: String, key: String, number: String): List<Pair<String, CatalogueLookup>> {
+    private suspend fun catalogueBranches(title: String, number: String): List<Pair<String, CatalogueLookup>> {
         suspend fun branch(
             search: suspend (String) -> List<Anime>,
             episodes: suspend (String) -> List<Episode>,
@@ -434,10 +434,10 @@ class AnimeRepository(
             accept: suspend (EpisodeStream) -> EpisodeStream?,
         ): EpisodeStream? {
             val seen = HashSet<String>()
-            for (query in searchQueries(title)) {
+            for ((query, keys) in titleLookups(title)) {
                 // A site that does not answer will not answer another spelling either.
                 val hits = runCatching { search(query) }.getOrNull() ?: return null
-                for (candidate in hits.filter { matchKey(it.title) == key && seen.add(it.id) }) {
+                for (candidate in hits.filter { lookupKey(it.title) in keys && seen.add(it.id) }) {
                     val episode = runCatching { episodes(candidate.id) }.getOrDefault(emptyList())
                         .firstOrNull { episodeKey(it.number) == number } ?: continue
                     val s = runCatching { stream(episode.id) }.getOrNull()
@@ -585,12 +585,14 @@ private val SEASON_PATTERNS = listOf(
     Regex("""\s+s(\d+)$""", RegexOption.IGNORE_CASE),
 )
 
+private fun withoutSiteSuffix(title: String): String = title.replace("&#8211;", "-").trim()
+    .replace(Regex("""\s*\(episode[^)]*\)""", RegexOption.IGNORE_CASE), "")
+    .replace(Regex("""\s+(subtitle indonesia|sub indo)$""", RegexOption.IGNORE_CASE), "")
+    .trim()
+
 /** The title without site suffixes, split into its base name and season number (1 when none is written). */
 private fun splitSeason(title: String): Pair<String, Int> {
-    val t = title.replace("&#8211;", "-").trim()
-        .replace(Regex("""\s*\(episode[^)]*\)""", RegexOption.IGNORE_CASE), "")
-        .replace(Regex("""\s+(subtitle indonesia|sub indo)$""", RegexOption.IGNORE_CASE), "")
-        .trim()
+    val t = withoutSiteSuffix(title)
     for (re in SEASON_PATTERNS) {
         val m = re.find(t) ?: continue
         return t.substring(0, m.range.first).trim() to (m.groupValues[1].toIntOrNull() ?: 1)
@@ -609,14 +611,50 @@ fun matchKey(title: String): String {
     return base.lowercase().filter { it.isLetterOrDigit() } + if (season > 1) "s$season" else ""
 }
 
+private val BRACKETED_NAME = Regex("""(?<=\S)\s*\[([^\[\]]+)\]$""")
+private val BRACKETED_EDITION = Regex("""\d+|(dub|sub)\b.*|(the )?(movie|film|ova|ona|specials?|season|part|live action|recap|uncensored|uncut|bd)[\s\divx]*|\d+(st|nd|rd|th) season""", RegexOption.IGNORE_CASE)
+
+/**
+ * The title and the second name some catalogues put after it in brackets: Animekompi writes "Toki wo Kakeru Shoujo [The
+ * Girl Who Leapt Through Time]" where the others stop at the first name. Brackets naming another edition or a part stay.
+ */
+private fun splitNames(title: String): Pair<String, String?> {
+    val t = withoutSiteSuffix(title)
+    val brackets = BRACKETED_NAME.find(t) ?: return t to null
+    val second = brackets.groupValues[1].trim()
+    return if (BRACKETED_EDITION.matches(second)) t to null else t.substring(0, brackets.range.first) to second
+}
+
+/** [matchKey] for the stream lookup. Kept apart because community lists store [matchKey] as an id. */
+fun lookupKey(title: String): String = matchKey(splitNames(title).first)
+
 /** What to type into another catalogue's search: the base name, since site search misses "II" or "2nd Season". */
 fun searchQuery(title: String): String = splitSeason(title).first
 
 /**
  * [searchQuery] plus its spellings around a colon. Site search compares text literally and the catalogues disagree:
- * Otakudesu lists the first season as "Re: Zero", every other one and Animekompi as "Re:Zero".
+ * Otakudesu lists the first season as "Re: Zero", every other one and Animekompi as "Re:Zero". Hyphens inside a word
+ * differ the same way ("Kaguya-hime" and "Kaguya Hime"), and so do typographic dashes and quotes.
  */
 fun searchQueries(title: String): List<String> {
-    val query = searchQuery(title)
-    return listOf(query, query.replace(Regex(""":\s+"""), ":"), query.replace(Regex(""":(?=\S)"""), ": ")).distinct()
+    val query = searchQuery(splitNames(title).first)
+    return listOf(
+        query,
+        query.replace(Regex(""":\s+"""), ":"),
+        query.replace(Regex(""":(?=\S)"""), ": "),
+        query.replace(Regex("""(?<=\p{L})-(?=\p{L})"""), " "),
+        query.replace('–', '-').replace('’', '\''),
+    ).distinct()
+}
+
+/**
+ * Searches that can find [title] elsewhere, each with the keys that settle a hit. A second name counts only together
+ * with the first: either one is searched and the other is the hit's title, so a namesake is never taken for the show.
+ */
+fun titleLookups(title: String): List<Pair<String, Set<String>>> {
+    val key = lookupKey(title)
+    val second = splitNames(title).second
+    val secondKey = second?.let { matchKey(it) }.orEmpty()
+    val lookups = searchQueries(title).map { it to setOf(key, secondKey).filterTo(HashSet()) { k -> k.isNotBlank() } }
+    return if (second == null || secondKey.isBlank()) lookups else lookups + (second to setOf(key))
 }
