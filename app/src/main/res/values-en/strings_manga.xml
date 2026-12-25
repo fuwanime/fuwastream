@@ -48,7 +48,7 @@
     <string name="manga_reader_translate_model_failed">The EN→ID translation model could not be downloaded. Check your connection and storage space.</string>
     <string name="manga_reader_translate_retry">Try again</string>
     <string name="manga_reader_translate_settings">Translate to Indonesian</string>
-    <string name="manga_reader_translate_settings_desc">OCR and translation run on-device. Additional models download once.</string>
+    <string name="manga_reader_translate_settings_desc">Pages are read on-device; only the text is sent out to be translated. No account, no limit.</string>
     <plurals name="manga_detail_chapters_count">
         <item quantity="one">%1$d chapter</item>
         <item quantity="other">%1$d chapters</item>
@@ -120,8 +120,8 @@
     <string name="manga_reader_translate_chapter">Translate chapter to Indonesian</string>
     <string name="manga_reader_translating_chapter">Translating chapter to Indonesian…</string>
     <string name="manga_reader_translate_ready_progress">%1$d of %2$d pages ready (%3$d%%)</string>
-    <string name="manga_reader_translate_preparing_detail">Preparing MangaTranslate access and the first page…</string>
-    <string name="manga_reader_translate_live_hint">Ready pages appear immediately. A short pause means the next credits are being prepared.</string>
+    <string name="manga_reader_translate_preparing_detail">Reading the first page on-device…</string>
+    <string name="manga_reader_translate_live_hint">Ready pages appear immediately. A short pause means the next page is being read.</string>
     <string name="manga_reader_show_original">Show original</string>
     <string name="manga_reader_translate_auto">Auto-translate</string>
     <string name="manga_reader_translate_auto_desc">When opening a chapter, translate all pages to Indonesian.</string>

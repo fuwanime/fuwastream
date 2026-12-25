@@ -30,7 +30,7 @@ class LegalTextTest {
         assertTrue(LegalText.privacy(res).contains("SUMMARY\nFuwaStream works without an account"))
         assertTrue(LegalText.about(res).contains("DEVELOPER\n${LegalText.DEVELOPER_NAME}"))
         THIRD_PARTY_HOSTS.flatMap { it.domains }.forEach { assertTrue(it, LegalText.privacy(res).contains(it)) }
-        assertTrue(LegalText.privacy(res).contains("mangatranslate"))
+        assertTrue(LegalText.privacy(res).contains("clients5.google.com"))
     }
 
     @Test fun aboutCreditsCollaborator() {

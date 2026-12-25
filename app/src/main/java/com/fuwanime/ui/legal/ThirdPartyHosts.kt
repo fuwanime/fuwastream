@@ -16,17 +16,17 @@ class HostGroup(@StringRes val label: Int, val domains: List<String>)
  * A host is covered when it equals a domain or ends with ".$domain".
  */
 val THIRD_PARTY_HOSTS: List<HostGroup> = listOf(
-    HostGroup(R.string.legal_hosts_anime, listOf("animein.net", "kuramanime.ing", "animekompi.sbs", "rajadonghua.com", "pixeldrain.com", "filedon.co", "krakenfiles.com", "blogger.com", "otakudesu.blog", "otakudesu.show", "desustream.net", "desustream.com", "odcloud.net", "odvidhide.com", "archive.org")),
+    HostGroup(R.string.legal_hosts_anime, listOf("animein.net", "kuramanime.ing", "animekompi.sbs", "rajadonghua.com", "pixeldrain.com", "filedon.co", "krakenfiles.com", "blogger.com", "otakudesu.blog", "otakudesu.show", "desustream.net", "desustream.com", "odcloud.net", "odvidhide.com", "archive.org", "oploverz.mov", "oploverz.xin", "backapi.oploverz.ac", "vikingfile.com", "anoboy.id")),
     HostGroup(
         R.string.legal_hosts_manga,
         listOf(
             "shinigami.io", "shngm.io", "shngm.id", "shinigami.gg", "komiku.org", "komiku.to", "rawkuma.net", "webtoons.com",
-            "katamanga.com", "kakamanga.com", "natomanga.com", "nelomanga.com", "mangapark.cc", "ranahnovel.com",
+            "mangagoku.com", "katamanga.com", "kakamanga.com", "nelomanga.com", "2xstorage.com", "mangapark.cc", "ranahnovel.com",
         ),
     ),
     HostGroup(R.string.legal_hosts_metadata, listOf("anilist.co", "aniskip.com")),
     HostGroup(R.string.legal_hosts_dns, listOf("dns.google")),
-    HostGroup(R.string.legal_hosts_translation, listOf("mangatranslate.com", "akunlama.com")),
+    HostGroup(R.string.legal_hosts_translation, listOf("clients5.google.com", "translate.googleapis.com")),
     HostGroup(R.string.legal_hosts_update, listOf("github.com", "githubusercontent.com")),
     HostGroup(
         R.string.legal_hosts_trailer,

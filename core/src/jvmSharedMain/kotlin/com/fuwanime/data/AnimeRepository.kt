@@ -3,11 +3,15 @@ package com.fuwanime.data
 import com.fuwanime.ui.player.firstByPriority
 import com.fuwanime.data.remote.AnimeApiService
 import com.fuwanime.data.remote.AnimekompiSource
+import com.fuwanime.data.remote.AnoboySource
+import com.fuwanime.data.remote.OploverzSource
 import com.fuwanime.data.remote.OtakudesuSource
 import com.fuwanime.data.remote.KuramanimeSource
 import com.fuwanime.data.remote.RajadonghuaSource
 import com.fuwanime.data.remote.isAnimekompiId
+import com.fuwanime.data.remote.isAnoboyId
 import com.fuwanime.data.remote.isKuramanimeId
+import com.fuwanime.data.remote.isOploverzId
 import com.fuwanime.data.remote.isOtakudesuId
 import com.fuwanime.data.remote.isRajadonghuaId
 import com.fuwanime.data.manga.Coalescer
@@ -54,7 +58,9 @@ class AnimeRepository(
     private val animekompi: AnimekompiSource? = null,
     private val rajadonghua: RajadonghuaSource? = null,
     private val otakudesu: OtakudesuSource? = null,
-    /** Maintainer kill switch per source id ("kr", "ak", "rj", "od"). A disabled source is not browsed, searched or used for fallback streams. */
+    private val oploverz: OploverzSource? = null,
+    private val anoboy: AnoboySource? = null,
+    /** Maintainer kill switch per source id ("kr", "ak", "rj", "od", "opl", "ab"). A disabled source is not browsed, searched or used for fallback streams. */
     private val enabled: (String) -> Boolean = { true },
     /** Global "Mature content" preference; false hides anime carrying explicit mature genres. */
     private val mature: suspend () -> Boolean = { false },
@@ -204,6 +210,14 @@ class AnimeRepository(
             val od = otakudesu ?: throw SourceException(SourceError.NotFound, "od")
             val anime = od.detail(id)
             AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
+        } else if (isOploverzId(id)) {
+            val opl = oploverz ?: throw SourceException(SourceError.NotFound, "opl")
+            val anime = opl.detail(id)
+            AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
+        } else if (isAnoboyId(id)) {
+            val ab = anoboy ?: throw SourceException(SourceError.NotFound, "ab")
+            val anime = ab.detail(id)
+            AnimeDetail(animeCache.merge(id, anime, ::mergeAnime)!!, emptyList())
         } else {
             val data = api.detail(id).data
             val anime = data?.movie?.toAnime() ?: throw SourceException(SourceError.NotFound)
@@ -237,6 +251,12 @@ class AnimeRepository(
                 // Otakudesu lists every episode on the detail page, newest first.
                 if (page != 0) emptyList()
                 else (otakudesu?.episodes(animeId).orEmpty()).sortedByDescending { it.sortKey }
+            isOploverzId(animeId) ->
+                if (page != 0) emptyList()
+                else (oploverz?.episodes(animeId).orEmpty()).sortedByDescending { it.sortKey }
+            isAnoboyId(animeId) ->
+                if (page != 0) emptyList()
+                else (anoboy?.episodes(animeId).orEmpty()).sortedByDescending { it.sortKey }
             else -> {
                 api.episodes(animeId, page = page).data?.episode.orEmpty().map { it.toEpisode() }
             }
@@ -264,6 +284,12 @@ class AnimeRepository(
         } else if (isOtakudesuId(animeId)) {
             val q = query.trim()
             val all = episodePages[animeId]?.get(0) ?: otakudesu?.episodes(animeId).orEmpty().sortedByDescending { it.sortKey }
+            all.filter { it.number.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
+        } else if (isOploverzId(animeId) || isAnoboyId(animeId)) {
+            val q = query.trim()
+            val all = episodePages[animeId]?.get(0)
+                ?: (if (isOploverzId(animeId)) oploverz?.episodes(animeId) else anoboy?.episodes(animeId))
+                    .orEmpty().sortedByDescending { it.sortKey }
             all.filter { it.number.contains(q, ignoreCase = true) || it.title.contains(q, ignoreCase = true) }
         } else {
             api.episodes(animeId, page = 0, search = query.trim()).data?.episode.orEmpty().map { it.toEpisode() }
@@ -295,7 +321,8 @@ class AnimeRepository(
 
     /** For episodes opened from history: estimate the page from the episode number, then verify. */
     private suspend fun locatePage(animeId: String, episode: Episode): Int? {
-        if (isAnimekompiId(animeId) || isKuramanimeId(animeId) || isRajadonghuaId(animeId) || isOtakudesuId(animeId)) {
+        if (isAnimekompiId(animeId) || isKuramanimeId(animeId) || isRajadonghuaId(animeId) || isOtakudesuId(animeId) ||
+            isOploverzId(animeId) || isAnoboyId(animeId)) {
             val page = pageOf(animeId, episode.id)
             if (page != null) return page
             // ensure page 0 loaded
@@ -336,6 +363,16 @@ class AnimeRepository(
             val od = otakudesu ?: throw SourceException(SourceError.StreamUnavailable, "od")
             val stream = od.stream(episodeId)
             if (stream.sources.isEmpty()) throw SourceException(SourceError.StreamUnavailable, "od")
+            stream
+        } else if (isOploverzId(episodeId)) {
+            val opl = oploverz ?: throw SourceException(SourceError.StreamUnavailable, "opl")
+            val stream = opl.stream(episodeId)
+            if (stream.sources.isEmpty()) throw SourceException(SourceError.StreamUnavailable, "opl")
+            stream
+        } else if (isAnoboyId(episodeId)) {
+            val ab = anoboy ?: throw SourceException(SourceError.StreamUnavailable, "ab")
+            val stream = ab.stream(episodeId)
+            if (stream.sources.isEmpty()) throw SourceException(SourceError.StreamUnavailable, "ab")
             stream
         } else {
             val data = api.stream(episodeId).data ?: throw SourceException(SourceError.StreamUnavailable)
@@ -450,10 +487,38 @@ class AnimeRepository(
             otakudesu?.takeIf { enabled("od") }?.let { od -> "od:" to { accept -> branch(od::search, od::episodes, od::stream, accept) } },
             kuramanime?.takeIf { enabled("kr") }?.let { kr -> "kr:" to { accept -> branch(kr::search, kr::episodes, kr::stream, accept) } },
             animekompi?.takeIf { enabled("ak") }?.let { ak -> "ak:" to { accept -> branch(ak::search, ak::episodes, ak::stream, accept) } },
+            oploverz?.takeIf { enabled("opl") }?.let { opl -> "opl:" to { accept -> branch(opl::search, opl::episodes, opl::stream, accept) } },
+            anoboy?.takeIf { enabled("ab") }?.let { ab -> "ab:" to { accept -> branch(ab::search, ab::episodes, ab::stream, accept) } },
         ).byOrder(order())
     }
 
     /** Referer/Origin base for Animekompi and the Referer base for Rajadonghua downloads, following any remote override. */
+    // --- Oploverz / Anoboy browse+search (additive, high-resolution catalogues) ---
+
+    suspend fun oploverzBrowse(page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
+        val opl = oploverz?.takeIf { enabled("opl") } ?: return@io emptyList()
+        val items = opl.browse(page = page).items
+        remember(if (includeMature) items else visible(items))
+    }
+
+    suspend fun oploverzSearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
+        val opl = oploverz?.takeIf { enabled("opl") } ?: return@io emptyList()
+        val items = opl.search(query)
+        remember(if (includeMature) items else visible(items))
+    }
+
+    suspend fun anoboyBrowse(page: Int = 1, includeMature: Boolean = false): Result<List<Anime>> = io {
+        val ab = anoboy?.takeIf { enabled("ab") } ?: return@io emptyList()
+        val items = ab.browse(page = page).items
+        remember(if (includeMature) items else visible(items))
+    }
+
+    suspend fun anoboySearch(query: String, includeMature: Boolean = false): Result<List<Anime>> = io {
+        val ab = anoboy?.takeIf { enabled("ab") } ?: return@io emptyList()
+        val items = ab.search(query)
+        remember(if (includeMature) items else visible(items))
+    }
+
     val animekompiBase: String get() = animekompi?.currentBase ?: AnimekompiSource.BASE
     val rajadonghuaBase: String get() = rajadonghua?.currentBase ?: RajadonghuaSource.BASE
 

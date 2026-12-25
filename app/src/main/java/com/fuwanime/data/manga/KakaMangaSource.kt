@@ -5,25 +5,40 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-// MangaKakalot / KakaManga-family English catalogue (katamanga.com, kakamanga.com, etc.),
-// based on audited structure: detail /manga/<slug>, chapters via /api/manga/<slug>/chapters (JSON),
-// reader /manga/<slug>/<chapter-slug> with chapter images (2xstorage or container-chapter-reader).
+// MangaKakalot-family English catalogue, now served as MangaGoku (Next.js). katamanga.com, kakamanga.com and
+// nelomanga.com all redirect there; natomanga.com answers 403 to everything and is gone.
+// Structure: detail /manga/<slug>, chapters via /api/manga/<slug>/chapters (JSON, limit up to 500),
+// search /search?q=, listing /manga-list/latest-manga?page=N, reader /manga/<slug>/<chapter-slug>.
+// Chapter images live on img-r1.2xstorage.com and answer 403 unless the request carries a Referer.
 const val KK_PREFIX = "kk:"
 
 fun isKakaMangaId(id: String): Boolean = id.startsWith(KK_PREFIX)
 
+/** The image CDN refuses requests without a Referer; the reader and the Coil loader both need this host list. */
+internal val KK_IMAGE_HOSTS = listOf("2xstorage.com")
+
+/** Site the CDN expects as Referer. */
+internal const val KK_SITE = "https://www.mangagoku.com"
+
+/**
+ * Referer any request for [url] must carry. The KakaManga/MangaGoku CDN answers 403 to a bare request,
+ * and the reader, the translator and Coil all fetch those pages through different clients.
+ */
+fun mangaImageReferer(url: String): String? =
+    if (KK_IMAGE_HOSTS.any { url.contains(it) }) "$KK_SITE/" else null
+
 class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
     override val id = "kk"
-    override val hosts = listOf("katamanga.com", "kakamanga.com", "natomanga.com", "nelomanga.com")
-    private val mirrors = listOf(
-        "https://www.katamanga.com",
-        "https://www.kakamanga.com",
-        "https://www.natomanga.com",
-        "https://www.nelomanga.com",
-    )
+    override val hosts = listOf("mangagoku.com", "katamanga.com", "kakamanga.com", "nelomanga.com") + KK_IMAGE_HOSTS
+    private val mirrors = listOf("https://www.mangagoku.com")
+
+    override fun requestHeaders(url: HttpUrl): Map<String, String> =
+        mangaImageReferer(url.toString())?.let { mapOf("Referer" to it) } ?: emptyMap()
+
     private val moshi = com.squareup.moshi.Moshi.Builder().build()
     private val mapAdapter = moshi.adapter(Map::class.java)
 
@@ -42,14 +57,10 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
     suspend fun search(query: String): List<Manga> {
         val q = query.trim()
         if (q.isBlank()) return emptyList()
-        val slugQ = q.lowercase(Locale.ENGLISH).replace(Regex("[^a-z0-9]+"), "_").trim('_')
         val enc = URLEncoder.encode(q, "UTF-8")
-        val paths = listOf(
-            "/search/story/$slugQ",
-            "/search/story/${q.lowercase(Locale.ENGLISH).replace(Regex("\\s+"), "_")}",
-            "/search/story/${enc.replace("+", "_")}",
-        )
-        for (path in paths.distinct()) {
+        // MangaGoku serves search at /search?q=; the old /search/story/<slug> path now answers 403.
+        val paths = listOf("/search?q=$enc")
+        for (path in paths) {
             for (base in mirrors) {
                 val html = get("$base$path", "$base/") ?: continue
                 val items = parseSearch(html, base)
@@ -104,7 +115,7 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
         val bases = (if (hintBase != null) listOf(hintBase) else emptyList()) + mirrors
         for (base in bases.distinct()) {
             // Preferred: real chapters API
-            val api = get("$base/api/manga/$slug/chapters", "$base/manga/$slug")
+            val api = get("$base/api/manga/$slug/chapters?limit=500", "$base/manga/$slug")
             if (api != null) {
                 val ch = parseChaptersApi(api, slug, base)
                 if (ch.isNotEmpty()) return pickChapters(ch, "en")
@@ -155,9 +166,40 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
         return emptyList()
     }
 
+    /**
+     * MangaGoku card: `<img src="…/thumb/<slug>.webp">` followed by `<h3><a href="/manga/<slug>" title="…">`.
+     * The cover sits *before* the link in the markup, so the image is looked up backwards from the anchor.
+     */
+    internal fun parseMangaGokuList(html: String, base: String): List<Manga> {
+        val out = LinkedHashMap<String, Manga>()
+        val anchor = Regex("""<a\s+href="/manga/([^"/?#]+)"\s+title="([^"]+)"""")
+        for (m in anchor.findAll(html)) {
+            val slug = m.groupValues[1]
+            if (slug in setOf("list", "search", "genre", "latest", "hot")) continue
+            val title = htmlText(m.groupValues[2]).trim()
+            if (title.isBlank() || slug in out) continue
+            val before = html.substring(maxOf(0, m.range.first - 1_500), m.range.first)
+            val cover = Regex("""<img[^>]+src="([^"]+)"""").findAll(before).lastOrNull()?.groupValues?.get(1)
+            out[slug] = Manga(
+                id = idFor(slug, base),
+                title = title,
+                coverUrl = cover?.let { absUrl(it, base) },
+                description = "",
+                tags = emptyList(),
+                status = MangaStatus.UNKNOWN,
+                year = null,
+                author = null,
+            )
+        }
+        val types = typesBySlug(html)
+        return out.values.map { m -> types[m.id.removePrefix(KK_PREFIX).substringBefore('|')]?.let { m.copy(type = it) } ?: m }
+    }
+
     internal fun parseSearch(html: String, base: String): List<Manga> = parseList(html, base)
 
     internal fun parseList(html: String, base: String): List<Manga> {
+        val modern = parseMangaGokuList(html, base)
+        if (modern.isNotEmpty()) return modern
         val out = LinkedHashMap<String, Manga>()
         val itemRe = Regex("""(?s)<(?:div|li)[^>]*class="[^"]*(?:story_item|search-story-item|list-truyen-item)[^"]*"[^>]*>(.*?)</(?:div|li)>""")
         val linkRe = Regex("""href="[^"]*/manga/([^"/?#]+)[^"]*"""")
@@ -224,7 +266,14 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
             ?: Regex("""class="[^"]*info-image[^"]*"[^>]*>.*?<img[^>]+(?:src|data-src)="([^"]+)"""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)
             ?: Regex("""property="og:image"\s+content="([^"]+)"""").find(html)?.groupValues?.getOrNull(1)
         val desc = Regex("""<div[^>]*id="(?:noidungm|panel-story-info-description|contentBox)"[^>]*>(.*?)</div>""", RegexOption.DOT_MATCHES_ALL).find(html)?.groupValues?.getOrNull(1)?.let(::htmlText)?.trim().orEmpty()
-            .ifBlank { Regex("""property="og:description"\s+content="([^"]+)"""").find(html)?.groupValues?.getOrNull(1)?.let(::htmlText)?.trim().orEmpty() }
+            .ifBlank { jsonLdDescription(html).orEmpty() }
+            // og:description on MangaGoku is boilerplate ("Read X latest chapter full…"), so it comes last.
+            .ifBlank { Regex("""property="og:description"\s+content="([^"]+)""").find(html)?.groupValues?.getOrNull(1)?.let(::htmlText)?.trim().orEmpty() }
+        // MangaGoku: <span>Authors</span><span>value</span> rows in the Details panel.
+        val details = Regex("""<span[^>]*>([A-Z][A-Za-z ]{2,18})</span><span[^>]*>([^<]{1,120})</span>""")
+            .findAll(html).map { it.groupValues[1].trim() to htmlText(it.groupValues[2]).trim() }.toList()
+        fun detailValue(vararg labels: String): String? =
+            details.firstOrNull { (k, _) -> labels.any { it.equals(k, ignoreCase = true) } }?.second?.ifBlank { null }
         val infoBlock = Regex("""<ul[^>]*class="[^"]*manga-info-text[^"]*"[^>]*>(.*?)</ul>""", RegexOption.DOT_MATCHES_ALL).find(html)?.value ?: html
         val statusText = Regex("""Status\s*:?\s*</[^>]+>\s*([^<]+)""", RegexOption.IGNORE_CASE).find(infoBlock)?.groupValues?.getOrNull(1)?.trim()
             ?: Regex("""Status\s*:?\s*([^<\n]+)""", RegexOption.IGNORE_CASE).find(infoBlock)?.groupValues?.getOrNull(1)?.trim().orEmpty()
@@ -232,20 +281,38 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
             statusText.contains("ongoing", true) -> MangaStatus.ONGOING
             statusText.contains("completed", true) -> MangaStatus.COMPLETED
             statusText.contains("hiatus", true) -> MangaStatus.HIATUS
-            else -> MangaStatus.UNKNOWN
+            else -> when {
+                detailValue("Status")?.contains("ongoing", true) == true -> MangaStatus.ONGOING
+                detailValue("Status")?.contains("completed", true) == true -> MangaStatus.COMPLETED
+                detailValue("Status")?.contains("hiatus", true) == true -> MangaStatus.HIATUS
+                else -> MangaStatus.UNKNOWN
+            }
         }
         val authors = Regex("""Author[^<]*</[^>]+>(.*?)</li>""", RegexOption.DOT_MATCHES_ALL).find(infoBlock)?.groupValues?.getOrNull(1)
             ?.let { Regex("""<a[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).findAll(it).map { m -> htmlText(m.groupValues[1]).trim() }.filter { it.isNotBlank() }.toList() }.orEmpty()
+        // MangaGoku prints the real tags as chips (`class="max-w-full rounded border …"`); the sidebar
+        // navigation links every genre in the catalogue with `class="block truncate …"`, so class decides.
+        val genreChips = Regex("""<a href="/genre/[^"]+" class="([^"]*)"[^>]*>([^<]+)</a>""")
+            .findAll(html)
+            .filter { (it.groupValues[1].contains("rounded border") || it.groupValues[1].isBlank()) }
+            .map { htmlText(it.groupValues[2]).trim() }
+            .filter { it.isNotBlank() && !it.equals("All", ignoreCase = true) }
+            .toList()
         val genres = dedupeGenreNames(
-            Regex("""Genres?[^<]*</[^>]+>(.*?)</li>""", RegexOption.DOT_MATCHES_ALL).find(infoBlock)?.groupValues?.getOrNull(1)
-                ?.let { Regex("""<a[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).findAll(it).map { m -> htmlText(m.groupValues[1]).trim() }.filter { it.isNotBlank() }.toList() }
-                .orEmpty(),
+            genreChips.ifEmpty {
+                Regex("""Genres?[^<]*</[^>]+>(.*?)</li>""", RegexOption.DOT_MATCHES_ALL).find(infoBlock)?.groupValues?.getOrNull(1)
+                    ?.let { Regex("""<a[^>]*>(.*?)</a>""", RegexOption.DOT_MATCHES_ALL).findAll(it).map { m -> htmlText(m.groupValues[1]).trim() }.filter { it.isNotBlank() }.toList() }
+                    .orEmpty()
+            },
         )
         val alts = Regex("""Alternative[^<]*</[^>]+>\s*([^<]+)""", RegexOption.IGNORE_CASE).find(infoBlock)?.groupValues?.getOrNull(1)
             ?.split(';', ',', '/')?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty()
         val type = Regex("""(?s)"genre"\s*:\s*\[(.*?)\]""").find(html)?.groupValues?.getOrNull(1)
             ?.let { Regex(""""(Manhwa|Manhua|Manga)"""", RegexOption.IGNORE_CASE).find(it)?.groupValues?.getOrNull(1) }
             ?: Regex("""(?s)>\s*(?:Type|Format)\s*<.{0,300}?>\s*(Manhwa|Manhua|Manga)\s*<""", RegexOption.IGNORE_CASE)
+                .find(html)?.groupValues?.getOrNull(1)
+            // MangaGoku prints the format as a coloured chip right under the title.
+            ?: Regex("""rounded border bg-black/40[^"]*">\s*(Manhwa|Manhua|Manga)\s*</span>""", RegexOption.IGNORE_CASE)
                 .find(html)?.groupValues?.getOrNull(1)
             ?: Regex("""<span[^>]*class="[^"]*(?:font-bold|uppercase)[^"]*"[^>]*>\s*(Manhwa|Manhua|Manga)\s*</span>""", RegexOption.IGNORE_CASE)
                 .find(html)?.groupValues?.getOrNull(1)
@@ -257,7 +324,7 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
             tags = genres,
             status = status,
             year = null,
-            author = authors.joinToString().ifBlank { null },
+            author = authors.joinToString().ifBlank { detailValue("Authors", "Author", "Artist") },
             altTitles = alts,
             type = normalizedType(type) ?: "Manga",
         )
@@ -323,6 +390,12 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
     }
 
     internal fun parsePages(html: String): List<String> {
+        // MangaGoku renders every page as <img src="https://img-r1.2xstorage.com/<slug>/<chapter>/<n>.webp">.
+        // The old container-chapter-reader wrapper is gone, so the CDN path pattern is the reliable signal.
+        val pageOnCdn = Regex("""<img[^>]+(?:src|data-src)="(https?://[^"]*2xstorage\.com/[^"]*/\d+/\d+\.(?:webp|jpg|jpeg|png)[^"]*)"""", RegexOption.IGNORE_CASE)
+        val modern = pageOnCdn.findAll(html).map { it.groupValues[1].trim() }.distinct().toList()
+        if (modern.isNotEmpty()) return modern
+
         val section = Regex("""(?s)<div[^>]*class="[^"]*container-chapter-reader[^"]*"[^>]*>(.*?)</div>\s*(?:<div class="chapter|<div style="text-align|<footer|$)""").find(html)?.groupValues?.getOrNull(1)
             ?: html
         val imgRe = Regex("""<img[^>]+(?:src|data-src)="([^"]+)"""")
@@ -333,6 +406,17 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
             .filterNot { "logo" in it || "avatar" in it || "icon" in it || "/thumb/" in it }
             .distinct().toList()
         return imgs
+    }
+
+    /** The Book JSON-LD block holds the real synopsis; MangaGoku's meta description is site boilerplate. */
+    private fun jsonLdDescription(html: String): String? {
+        val bookType = Regex(""""@type"\s*:\s*"Book"""")
+        val block = Regex("""<script type="application/ld\+json"[^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
+            .findAll(html).map { it.groupValues[1] }.firstOrNull { bookType.containsMatchIn(it) } ?: return null
+        return Regex(""""description"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+            .find(block)?.groupValues?.get(1)
+            ?.replace("\\n", "\n")?.replace("\\\"", "\"")?.replace("\\/", "/")
+            ?.let(::htmlText)?.trim()?.ifBlank { null }
     }
 
     private fun absUrl(url: String, base: String): String = when {

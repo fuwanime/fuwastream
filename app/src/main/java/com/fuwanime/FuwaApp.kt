@@ -10,6 +10,7 @@ import com.fuwanime.data.manga.ShinigamiSource
 import com.fuwanime.data.manga.WebtoonSource
 import com.fuwanime.data.manga.WT_REFERER
 import com.fuwanime.data.manga.isWebtoonImage
+import com.fuwanime.data.manga.mangaImageReferer
 import com.fuwanime.data.manga.MangaDns
 import com.fuwanime.data.manga.MangaSources
 import com.fuwanime.data.manga.SH_API_HOST
@@ -46,7 +47,7 @@ import com.fuwanime.data.novel.NovelRepository
 import com.fuwanime.data.novel.NovelSource
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import com.fuwanime.data.manga.MangaChapterTranslator
-import com.fuwanime.data.manga.MangaTranslateV2ChapterTranslator
+import com.fuwanime.data.manga.MangaTranslator
 import com.fuwanime.data.meta.AniListApi
 import com.fuwanime.data.meta.AniSkipApi
 import com.fuwanime.data.meta.AnimeLinkRepository
@@ -218,14 +219,16 @@ class AppContainer(private val app: Application) {
     }
     /** 20 MB disk cache for manga API responses; wiped by "Hapus semua data". */
     val mangaHttpCache: Cache? by lazy { runCatching { Cache(app.cacheDir.resolve("manga_http"), 20L * 1024 * 1024) }.getOrNull() }
-    /** Coil's client: same as [httpClient] plus the Referer Webtoon's image CDN demands (else thumbnails and panels get HTTP 403). */
+    /**
+     * Coil's client: same as [httpClient] plus the Referer image CDNs demand. Webtoon's pstatic CDN and
+     * MangaGoku's 2xstorage CDN both answer HTTP 403 without it, so thumbnails and reader pages would be blank.
+     */
     val imageHttpClient: OkHttpClient by lazy {
         httpClient.newBuilder()
             .addInterceptor { chain ->
                 val req = chain.request()
-                chain.proceed(
-                    if (isWebtoonImage(req.url.toString())) req.newBuilder().header("Referer", WT_REFERER).build() else req,
-                )
+                val referer = if (isWebtoonImage(req.url.toString())) WT_REFERER else mangaImageReferer(req.url.toString())
+                chain.proceed(if (referer == null) req else req.newBuilder().header("Referer", referer).build())
             }
             .build()
     }
@@ -295,9 +298,9 @@ class AppContainer(private val app: Application) {
     val mangaDownloads by lazy { MangaDownloadRepository(app, mangaDownloadDao, settingsStore) }
     val novelRepository by lazy { NovelRepository(httpClient, database.novelProgressDao(), remoteBase("nv", NovelSource.BASE), { remoteEnabled("nv") }, incognito) }
 
-    /** Manga chapter translator: MangaTranslate only (no fallback source). */
+    /** Manga chapter translator: ML Kit OCR on-device, text translated by Google's free endpoint. */
     val mangaTranslator: MangaChapterTranslator by lazy {
-        MangaTranslateV2ChapterTranslator(app, videoHttpClient)
+        MangaTranslator(app, videoHttpClient)
     }
 
     /** Daily backup file in a folder the user picked; survives an uninstall. */

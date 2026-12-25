@@ -28,7 +28,11 @@ class StorageLogicTest {
         val cache = File(root, "cache").apply { mkdirs() }
         val accounts = listOf(File(files, "mangatranslate_accounts.json"), File(files, "ismanga_accounts.json"))
         accounts.forEach { it.writeText("secret") }
-        val gone = listOf(File(cache, "mangatranslate/k/p.png"), File(cache, "ismanga/c/p.png"))
+        val gone = listOf(
+            File(cache, "mangatranslate/k/p.png"),
+            File(cache, "ismanga/c/p.png"),
+            File(cache, "translated/mp_sample|chapter/p_0000.png"),
+        )
         gone.forEach { it.parentFile!!.mkdirs(); it.writeText("x") }
         val other = File(cache, "cbz/c/1.jpg").apply { parentFile!!.mkdirs(); writeText("x") }
 

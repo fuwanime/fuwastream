@@ -183,7 +183,7 @@ class RawkumaSourceTest {
         assertEquals("ja", mangaTranslateSourceLanguage("mp:sample|chapter", "ja-JP"))
         assertEquals("en", mangaTranslateSourceLanguage("mp:sample|chapter", "en"))
         assertEquals("en", mangaTranslateSourceLanguage("mp:sample|chapter", null))
-        assertTrue(mangaTranslateCacheKey(chapterId).startsWith("ja_v1_"))
-        assertEquals("mp_sample|chapter", mangaTranslateCacheKey("mp:sample|chapter"))
+        assertTrue(mangaTranslateCacheKey(chapterId).startsWith("ja_v4_"))
+        assertEquals("v4_mp_sample|chapter", mangaTranslateCacheKey("mp:sample|chapter"))
     }
 }

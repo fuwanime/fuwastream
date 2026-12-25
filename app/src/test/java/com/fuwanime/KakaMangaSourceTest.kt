@@ -2,7 +2,9 @@ package com.fuwanime
 
 import com.fuwanime.data.manga.KakaMangaSource
 import com.fuwanime.data.manga.MangaStatus
+import com.fuwanime.data.manga.mangaImageReferer
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -12,13 +14,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The HTML here is SYNTHETIC, written from the parser's own selectors: the live site sits behind a Cloudflare
- * challenge (403 "Just a moment") and cannot be captured with curl. These tests pin what the parser does with
- * the documented structure; they do not prove the live markup still matches (the source-health check does).
+ * The legacy KakaManga fixtures are SYNTHETIC (written from the parser's own selectors). The MangaGoku
+ * fixtures below are trimmed captures of the live markup taken with curl: the family now serves from
+ * www.mangagoku.com (Next.js), and katamanga/kakamanga/nelomanga only redirect there.
  */
 class KakaMangaSourceTest {
     private val source = KakaMangaSource(OkHttpClient())
-    private val base = "https://www.natomanga.com"
+    private val base = "https://www.mangagoku.com"
 
     private val listHtml = """
         <div class="story_item"><a href="$base/manga/some-title"><img src="https://img.example.test/c1.jpg"></a>
@@ -112,7 +114,7 @@ class KakaMangaSourceTest {
             </div>
             <footer>x</footer>
         """.trimIndent()
-        assertEquals(listOf("https://cdn.example.test/p1.jpg", "https://www.katamanga.com/p2.webp"), source.parsePages(html))
+        assertEquals(listOf("https://cdn.example.test/p1.jpg", "https://www.mangagoku.com/p2.webp"), source.parsePages(html))
     }
 
     @Test fun garbledHtmlReturnsEmpty() {
@@ -139,5 +141,77 @@ class KakaMangaSourceTest {
         assertTrue("every mirror was tried", calls > 1)
         challenge = false
         assertEquals("Some Title", s.search("Some Title").first().title)
+    }
+
+    // ---------- MangaGoku (live markup, trimmed) ----------
+
+    /** Card markup: the cover <img> precedes the titled anchor, so the parser must look backwards. */
+    private val gokuListHtml = """
+        <div class="group relative flex flex-col gap-1.5"><div class="relative aspect-[2/3] w-full overflow-hidden rounded-[4px] bg-stone-800"><div class="relative h-full w-full overflow-hidden"><img src="https://img-r1.2xstorage.com/thumb/hanpan.webp" alt="Hanpan" loading="lazy"/></div><div class="absolute left-1.5 top-1.5"><span class="rounded-[3px] bg-black/80 px-1.5 py-[2px] font-mono text-[9px] font-semibold text-white">Ch 75</span></div><h3 class="line-clamp-2 text-[12px] font-normal leading-[1.28] text-[var(--foreground)]"><a href="/manga/hanpan" title="Hanpan" class="after:absolute after:inset-0 after:content-[&#x27;&#x27;]">Hanpan</a></h3></div></div>
+        <div class="group relative flex flex-col gap-1.5"><div class="relative aspect-[2/3] w-full overflow-hidden rounded-[4px] bg-stone-800"><div class="relative h-full w-full overflow-hidden"><img src="https://img-r1.2xstorage.com/thumb/eternal-covenant.webp" alt="Eternal Covenant" loading="lazy"/></div><h3 class="line-clamp-2"><a href="/manga/eternal-covenant" title="Eternal Covenant">Eternal Covenant</a></h3></div></div>
+    """.trimIndent()
+
+    @Test fun gokuListMapsTitledAnchorsAndTheirCovers() {
+        val list = source.parseMangaGokuList(gokuListHtml, base)
+        assertEquals(listOf("kk:hanpan|$base", "kk:eternal-covenant|$base"), list.map { it.id })
+        assertEquals(listOf("Hanpan", "Eternal Covenant"), list.map { it.title })
+        assertEquals(
+            listOf("https://img-r1.2xstorage.com/thumb/hanpan.webp", "https://img-r1.2xstorage.com/thumb/eternal-covenant.webp"),
+            list.map { it.coverUrl },
+        )
+    }
+
+    @Test fun parseListPrefersTheMangaGokuShape() {
+        assertEquals(source.parseMangaGokuList(gokuListHtml, base), source.parseList(gokuListHtml, base))
+    }
+
+    @Test fun gokuDetailReadsTheDetailsPanelAndJsonLdSynopsis() {
+        val html = """
+            <html><head><meta property="og:image" content="https://img-r1.2xstorage.com/thumb/some-title.webp">
+            <meta property="og:description" content="Read Some Title latest chapter full, read free manga online!"></head><body>
+            <h1>Some Title</h1>
+            <span class="inline-flex items-center rounded border bg-black/40 px-2.5 py-0.5 text-xs font-bold border-[#038CFC] text-[#38a8ff]">Manhwa</span>
+            <a href="/genre/martial-arts" class="max-w-full rounded border border-white/10 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white/65">Martial arts</a><a href="/genre/action" class="max-w-full rounded border border-white/10 bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-white/65">Action</a>
+            <a href="/genre/drama" class="block truncate px-2 py-1.5 text-sm text-[var(--muted-foreground)]">Drama</a>
+            <span class="shrink-0 pt-px font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-white/45">Authors</span><span class="min-w-0 break-words text-right text-[13px] font-semibold text-white/90">Seong-Uk Gi, Namsarang</span>
+            <span class="shrink-0 pt-px font-mono text-[10px] font-bold uppercase tracking-[0.1em] text-white/45">Status</span><span class="min-w-0 break-words text-right text-[13px] font-semibold text-white/90">Ongoing</span>
+            <script type="application/ld+json">{"@type":"Book","name":"Some Title","description":"A life that has begun anew.\n\n(Source: KakaoPage, translated)"}</script>
+            </body></html>
+        """.trimIndent()
+        val m = source.parseDetail(html, "some-title", base)
+        assertEquals("Some Title", m.title)
+        assertEquals(MangaStatus.ONGOING, m.status)
+        assertEquals("Seong-Uk Gi, Namsarang", m.author)
+        assertEquals("Manhwa", m.type)
+        // The sidebar's "Drama" link must not leak in: only the chip-classed anchors are tags.
+        assertEquals(listOf("Martial arts", "Action"), m.tags)
+        assertEquals("A life that has begun anew.\n\n(Source: KakaoPage, translated)", m.description)
+        assertEquals("https://img-r1.2xstorage.com/thumb/some-title.webp", m.coverUrl)
+    }
+
+    @Test fun gokuReaderKeepsPageOrderAndSkipsThumbnails() {
+        val html = """
+            <link rel="preload" as="image" href="https://img-r1.2xstorage.com/some-title/1/0.webp"/>
+            <img src="https://img-r1.2xstorage.com/some-title/1/0.webp" alt="page 1"/>
+            <img src="https://img-r1.2xstorage.com/some-title/1/1.webp" alt="page 2"/>
+            <img src="https://img-r1.2xstorage.com/some-title/1/2.webp" alt="page 3"/>
+            <img src="https://img-r1.2xstorage.com/thumb/other-title.webp" alt="recommended"/>
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                "https://img-r1.2xstorage.com/some-title/1/0.webp",
+                "https://img-r1.2xstorage.com/some-title/1/1.webp",
+                "https://img-r1.2xstorage.com/some-title/1/2.webp",
+            ),
+            source.parsePages(html),
+        )
+    }
+
+    @Test fun gokuImageCdnRequestsCarryAReferer() {
+        val url = "https://img-r1.2xstorage.com/some-title/1/0.webp".toHttpUrl()
+        assertEquals(mapOf("Referer" to "$base/"), source.requestHeaders(url))
+        assertTrue(source.requestHeaders("https://www.mangagoku.com/manga/x".toHttpUrl()).isEmpty())
+        assertEquals("$base/", mangaImageReferer(url.toString()))
+        assertTrue(source.hosts.contains("2xstorage.com"))
     }
 }

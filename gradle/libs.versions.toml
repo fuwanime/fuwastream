@@ -31,6 +31,8 @@ androidxTestRunner = "1.7.0"
 zxing = "3.5.3"
 camerax = "1.4.2"
 biometric = "1.4.0"
+# Manga translation reads the page text on-device; only the translated strings leave the device.
+mlkitTextRecognition = "16.0.1"
 # UniFFI Kotlin bindings call the Rust library through JNA.
 jna = "5.19.1"
 
@@ -91,6 +93,8 @@ junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-palette-ktx = { group = "androidx.palette", name = "palette-ktx", version.ref = "palette" }
 material-kolor = { group = "com.materialkolor", name = "material-kolor", version.ref = "materialKolor" }
 haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
+mlkit-text-recognition-japanese = { group = "com.google.mlkit", name = "text-recognition-japanese", version.ref = "mlkitTextRecognition" }
 # QR transfer: ZXing core generates and decodes the codes (pure Java, F-Droid friendly); CameraX feeds the scanner.
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
 androidx-camera-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }

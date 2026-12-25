@@ -83,6 +83,11 @@ FuwaStream (`com.fuwanime.app`) is an ad-free anime streaming, manga, and light-
 
 ## 2. Engineering Conventions
 
+- **Pull Requests (mandatory)**:
+  - Every change lands through a pull request — never commit or push directly to `main`.
+  - Branch from `main` (`feat/...`, `fix/...`, `chore/...`), push the branch, open a PR with `gh pr create`, and let CI run on it.
+  - Merge only when the PR is complete: CI green (`build`, `desktop`, `server`), the change verified as described in section 3, and the diff reviewed. Squash-merge and delete the branch afterwards.
+  - Small docs-only fixes follow the same path; there is no direct-to-`main` exception.
 - **Language Policy**:
   - Code, identifiers, comments, tests, commit messages, and PR titles: **English only** (conventional commits with module scope, e.g. `feat(account): ...`, `fix(desktop): ...`).
   - No AI co-author lines or AI attribution anywhere in commits, PRs, issues, or comments.

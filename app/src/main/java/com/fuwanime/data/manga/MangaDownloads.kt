@@ -95,7 +95,10 @@ suspend fun downloadPages(
                 var downloaded = false
                 for (candidate in candidates) {
                     try {
-                        client.newCall(Request.Builder().url(candidate).build()).execute().use { res ->
+                        val request = Request.Builder().url(candidate)
+                            .apply { mangaImageReferer(candidate)?.let { header("Referer", it) } }
+                            .build()
+                        client.newCall(request).execute().use { res ->
                             if (!res.isSuccessful) throw IOException("HTTP ${res.code} for page ${i + 1}")
                             part.outputStream().use { out -> res.body!!.byteStream().copyTo(out) }
                         }

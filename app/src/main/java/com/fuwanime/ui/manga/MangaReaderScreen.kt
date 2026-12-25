@@ -135,6 +135,7 @@ import com.fuwanime.util.perfSpan
 import com.fuwanime.util.traceSection
 import com.fuwanime.data.manga.MangaChapterTranslator
 import com.fuwanime.data.manga.MangaTranslateWorker
+import com.fuwanime.data.manga.TranslatorBusyException
 import com.fuwanime.data.manga.Manga
 import com.fuwanime.data.manga.MangaChapter
 import com.fuwanime.data.manga.MangaDownloadRepository
@@ -284,24 +285,23 @@ class MangaReaderViewModel(
         else -> e.friendlyText()
     }
 
-    /** Translation failures are localised; raw IsManga/internal exception text must never reach the reader. */
+    /** Translation failures are localised; raw translator/internal exception text must never reach the reader. */
     private fun translationErrorText(e: Throwable): UiText {
         if (e is UiTextException) return e.text
+        if (e is TranslatorBusyException) return UiText(R.string.manga_reader_translate_busy)
         val msg = e.message.orEmpty()
         return when {
             msg.contains("HTTP 4", ignoreCase = true) ||
                 msg.contains("Gagal mengunduh halaman", ignoreCase = true) ||
                 msg.contains("Halaman kosong", ignoreCase = true) ->
                 UiText(R.string.manga_reader_translate_image_failed)
-            msg.contains("decode", ignoreCase = true) ||
-                msg.contains("membaca dimensi gambar", ignoreCase = true) ||
-                msg.contains("mengompres gambar", ignoreCase = true) ->
+            msg.contains("tidak dapat dibaca", ignoreCase = true) ||
+                msg.contains("decode", ignoreCase = true) ||
+                msg.contains("dimensi gambar", ignoreCase = true) ->
                 UiText(R.string.manga_reader_translate_decode_failed)
-            msg.contains("Kuota habis", ignoreCase = true) ||
-                msg.contains("Antrian", ignoreCase = true) ||
-                msg.contains("throttle", ignoreCase = true) ||
-                msg.contains("GPU", ignoreCase = true) ||
-                msg.contains("Timeout", ignoreCase = true) ->
+            msg.contains("sibuk", ignoreCase = true) ||
+                msg.contains("menolak permintaan", ignoreCase = true) ||
+                msg.contains("jawaban kosong", ignoreCase = true) ->
                 UiText(R.string.manga_reader_translate_busy)
             else -> UiText(R.string.manga_reader_translate_failed)
         }

@@ -14,8 +14,8 @@ class NetworkSecurityConfigTest {
         DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(path)).documentElement
 
     private val httpsOnly = listOf(
-        "github.com", "githubusercontent.com", "api.github.com", "mangatranslate.com",
-        "akunlama.com", "anilist.co", "googleapis.com", "youtube.com", "dailymotion.com",
+        "github.com", "githubusercontent.com", "api.github.com", "clients5.google.com",
+        "translate.googleapis.com", "anilist.co", "googleapis.com", "youtube.com", "dailymotion.com",
     )
 
     @Test

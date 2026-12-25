@@ -1,7 +1,10 @@
 package com.fuwanime.data
 
-/** Catalogues the user can reorder, best resolution first (Otakudesu has Pdrain 1080p). */
-val DEFAULT_SOURCE_ORDER = listOf("od", "kr", "ak")
+/**
+ * Catalogues the user can reorder, best resolution first. Oploverz is the only one that reliably
+ * carries 1080p (filedon mp4); Anoboy tops out at 720p (PixelDrain); then the older three.
+ */
+val DEFAULT_SOURCE_ORDER = listOf("opl", "od", "kr", "ak", "ab")
 
 /** Parses the saved "od,kr,ak" value: unknown ids and repeats are dropped, missing ids appended in default order. */
 fun sourceOrder(saved: String?): List<String> {

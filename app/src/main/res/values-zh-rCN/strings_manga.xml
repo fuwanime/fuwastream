@@ -48,7 +48,7 @@
     <string name="manga_reader_translate_model_failed">无法下载英译印尼语模型。请检查网络和存储空间。</string>
     <string name="manga_reader_translate_retry">重试</string>
     <string name="manga_reader_translate_settings">翻译为印尼语</string>
-    <string name="manga_reader_translate_settings_desc">OCR 与翻译在设备上运行。附加模型仅需下载一次。</string>
+    <string name="manga_reader_translate_settings_desc">页面在设备上识别，只把文字发送出去翻译。无需账户，没有额度限制。</string>
     <plurals name="manga_detail_chapters_count">
         <item quantity="other">%1$d 话</item>
     </plurals>
@@ -116,8 +116,8 @@
     <string name="manga_reader_translate_chapter">将章节翻译成印尼语</string>
     <string name="manga_reader_translating_chapter">正在将章节翻译成印尼语…</string>
     <string name="manga_reader_translate_ready_progress">已完成 %1$d / %2$d 页（%3$d%%）</string>
-    <string name="manga_reader_translate_preparing_detail">正在准备 MangaTranslate 和第一页…</string>
-    <string name="manga_reader_translate_live_hint">已完成的页面会立即显示。短暂停顿表示正在准备下一组额度。</string>
+    <string name="manga_reader_translate_preparing_detail">正在设备上读取第一页的文字…</string>
+    <string name="manga_reader_translate_live_hint">已完成的页面会立即显示。短暂停顿表示正在读取下一页。</string>
     <string name="manga_reader_show_original">显示原文</string>
     <string name="manga_reader_translate_auto">自动翻译</string>
     <string name="manga_reader_translate_auto_desc">打开章节时，将所有页面翻译成印尼语。</string>
