@@ -36,6 +36,7 @@
     <string name="browse_status_menu">Status</string>
     <string name="browse_no_results">Tiada hasil</string>
     <string name="browse_no_results_hint">Cuba kata kunci lain atau longgarkan penapis.</string>
+    <string name="browse_no_results_source_failed">Sesetengah sumber tidak dapat dihubungi, jadi hasil mungkin tidak lengkap. Semak sambungan dan cuba lagi.</string>
     <string name="browse_clear_filters">Padam penapis</string>
     <string name="browse_load_failed_retry">Gagal memuatkan. Cuba lagi</string>
     <string name="browse_all">Semua</string>

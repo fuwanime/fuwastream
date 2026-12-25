@@ -557,9 +557,17 @@ private fun ResultsGrid(
         ResultsBranch.EMPTY -> Box(Modifier.padding(top = topPad)) { MessageState(
             icon = Icons.Rounded.SearchOff,
             title = stringResource(R.string.browse_no_results),
-            message = stringResource(R.string.browse_no_results_hint),
-            actionLabel = if (state.filters.activeCount > 0) stringResource(R.string.browse_clear_filters) else null,
-            onAction = if (state.filters.activeCount > 0) vm::clearFilters else null,
+            message = stringResource(if (state.sourceFailed) R.string.browse_no_results_source_failed else R.string.browse_no_results_hint),
+            actionLabel = when {
+                state.filters.activeCount > 0 -> stringResource(R.string.browse_clear_filters)
+                state.sourceFailed -> stringResource(R.string.common_retry)
+                else -> null
+            },
+            onAction = when {
+                state.filters.activeCount > 0 -> vm::clearFilters
+                state.sourceFailed -> vm::reload
+                else -> null
+            },
         ) }
 
         ResultsBranch.RESULTS -> LazyVerticalGrid(

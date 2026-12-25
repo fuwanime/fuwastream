@@ -36,6 +36,7 @@
     <string name="browse_status_menu">Status</string>
     <string name="browse_no_results">No results</string>
     <string name="browse_no_results_hint">Try another keyword or loosen the filters.</string>
+    <string name="browse_no_results_source_failed">Some sources could not be reached, so results may be missing. Check your connection and try again.</string>
     <string name="browse_clear_filters">Clear filters</string>
     <string name="browse_load_failed_retry">Couldn\'t load. Try again</string>
     <string name="browse_all">All</string>

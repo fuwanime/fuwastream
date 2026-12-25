@@ -36,6 +36,7 @@
     <string name="browse_status_menu">Status</string>
     <string name="browse_no_results">Tidak ada hasil</string>
     <string name="browse_no_results_hint">Coba kata kunci lain atau longgarkan filter.</string>
+    <string name="browse_no_results_source_failed">Sebagian sumber tidak bisa dihubungi, jadi hasilnya mungkin belum lengkap. Cek koneksi, lalu coba lagi.</string>
     <string name="browse_clear_filters">Hapus filter</string>
     <string name="browse_load_failed_retry">Gagal memuat. Coba lagi</string>
     <string name="browse_all">Semua</string>
