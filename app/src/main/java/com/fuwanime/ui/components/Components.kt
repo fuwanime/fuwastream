@@ -1,5 +1,6 @@
 package com.fuwanime.ui.components
 
+import com.fuwanime.ui.theme.LocalMurasaki
 import com.fuwanime.util.text
 import com.fuwanime.util.UiText
 import androidx.compose.ui.res.stringResource
@@ -52,7 +53,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -238,10 +238,10 @@ fun FuwaChip(
             containerColor = colors.surfaceContainerLow,
             labelColor = colors.onSurfaceVariant,
             iconColor = colors.onSurfaceVariant,
-            selectedContainerColor = colors.primaryContainer,
-            selectedLabelColor = colors.onPrimaryContainer,
-            selectedLeadingIconColor = colors.onPrimaryContainer,
-            selectedTrailingIconColor = colors.onPrimaryContainer,
+            selectedContainerColor = colors.primary,
+            selectedLabelColor = colors.onPrimary,
+            selectedLeadingIconColor = colors.onPrimary,
+            selectedTrailingIconColor = colors.onPrimary,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
@@ -283,23 +283,38 @@ fun PosterCard(
     rating: Int = 0,
     /** What TalkBack's actions menu calls [onLongClick]. */
     longClickLabel: String = stringResource(R.string.common_select),
+    /** Drops the card behind the text, leaving a rounded poster on the page itself. */
+    flat: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val res = LocalContext.current.resources
     val colors = MaterialTheme.colorScheme
     val marked = highlighted || selected
-    val cardShape = MaterialTheme.shapes.medium
-    val posterClip = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    val boxed = !flat || marked
+    val cardShape = if (flat) FlatPosterShape else MaterialTheme.shapes.medium
+    val posterClip = if (flat) FlatPosterShape else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
     Column(
         (if (width != null) modifier.width(width) else modifier)
             .pressScale(interaction)
             .clip(cardShape)
             // Tonal filled card; the active/selected title gets the primary container instead.
-            .background(if (marked) colors.primaryContainer else colors.surfaceContainerLow)
-            .border(
-                width = if (marked) 1.5.dp else 0.5.dp,
-                color = if (marked) colors.primary else colors.outlineVariant.copy(alpha = 0.25f),
-                shape = cardShape,
+            .background(
+                when {
+                    marked -> colors.primaryContainer
+                    boxed -> colors.surfaceContainerLow
+                    else -> Color.Transparent
+                },
+            )
+            .then(
+                if (boxed) {
+                    Modifier.border(
+                        width = if (marked) 1.5.dp else 0.5.dp,
+                        color = if (marked) colors.primary else colors.outlineVariant.copy(alpha = 0.25f),
+                        shape = cardShape,
+                    )
+                } else {
+                    Modifier
+                },
             )
             .combinedClickable(
                 interactionSource = interaction,
@@ -382,7 +397,7 @@ fun PosterCard(
                 }
             }
         }
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(horizontal = if (boxed) 10.dp else 4.dp, vertical = 8.dp)) {
             Text(
                 anime.title,
                 style = MaterialTheme.typography.titleSmall,
@@ -407,6 +422,9 @@ fun PosterCard(
     }
 }
 
+/** Corners of an unboxed poster. */
+private val FlatPosterShape = RoundedCornerShape(22.dp)
+
 /** Near-black used for scrims and pills drawn on top of artwork (theme-independent by design). */
 val ImageScrim = Color(0xFF0B0A0F)
 
@@ -426,17 +444,18 @@ fun NewBadge(modifier: Modifier = Modifier) {
     )
 }
 
-/** Fully rounded filter/genre chip; [selected] fills it with the primary container. */
+/** Fully rounded filter/genre chip; [selected] fills it with the primary container, or with the pale accent on murasaki. */
 @Composable
 fun TagChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false) {
     val colors = MaterialTheme.colorScheme
+    val murasaki = LocalMurasaki.current
     Surface(
         selected = selected,
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = 36.dp),
         shape = CircleShape,
-        color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        color = if (!selected) colors.surfaceContainerLow else if (murasaki) colors.primary else colors.primaryContainer,
+        contentColor = if (!selected) colors.onSurfaceVariant else if (murasaki) colors.onPrimary else colors.onPrimaryContainer,
         border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
     ) {
         Box(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
@@ -446,14 +465,16 @@ fun TagChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, s
 }
 
 @Composable
-fun PosterSkeleton(modifier: Modifier = Modifier, width: Dp? = null) {
+fun PosterSkeleton(modifier: Modifier = Modifier, width: Dp? = null, flat: Boolean = false) {
     Column(
         (if (width != null) modifier.width(width) else modifier)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+            .then(if (flat) Modifier else Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerLow)),
     ) {
-        SkeletonBox(Modifier.fillMaxWidth().aspectRatio(0.7f), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        SkeletonBox(
+            Modifier.fillMaxWidth().aspectRatio(0.7f),
+            if (flat) FlatPosterShape else RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        )
+        Column(Modifier.padding(horizontal = if (flat) 4.dp else 10.dp, vertical = 8.dp)) {
             SkeletonBox(Modifier.fillMaxWidth(0.85f).height(12.dp), CircleShape)
             Spacer(Modifier.height(8.dp))
             SkeletonBox(Modifier.fillMaxWidth(0.5f).height(10.dp), CircleShape)
@@ -502,6 +523,8 @@ fun PosterRow(
     origin: String? = null,
     isNew: (Anime) -> Boolean = { false },
     highlightId: String? = null,
+    /** See [PosterCard]'s flat. */
+    flat: Boolean = false,
 ) {
     val stagger = rememberStaggerState()
     Crossfade(loading && items.isEmpty(), animationSpec = tween(Motion.Medium), label = "posterRow") { skeleton ->
@@ -511,7 +534,7 @@ fun PosterRow(
             userScrollEnabled = !skeleton,
         ) {
             if (skeleton) {
-                items(6) { PosterSkeleton(width = 124.dp) }
+                items(6) { PosterSkeleton(width = 124.dp, flat = flat) }
             } else {
                 itemsIndexed(items, key = { _, a -> a.id }) { index, anime ->
                     PosterCard(
@@ -523,6 +546,7 @@ fun PosterRow(
                         sharedOrigin = origin,
                         isNew = isNew(anime),
                         highlighted = anime.id == highlightId,
+                        flat = flat,
                     )
                 }
             }
@@ -542,71 +566,64 @@ fun ContinueWatchingCard(
     onHide: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier.width(240.dp)
+    val cardShape = MaterialTheme.shapes.extraLarge
+    val thumb = rememberSharedKey(sharedOrigin?.let { sharedEpisodeKey(entry.episodeId, it) })
+    Box(
+        modifier.width(280.dp)
             .pressScale(interaction)
-            .clip(MaterialTheme.shapes.medium)
-            .background(colors.surfaceContainerLow)
-            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick)
-            .padding(8.dp),
+            .clip(cardShape)
+            .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
     ) {
-        val thumb = rememberSharedKey(sharedOrigin?.let { sharedEpisodeKey(entry.episodeId, it) })
-        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.small)) {
-            NetImage(
-                entry.episodeThumbnail.ifBlank { entry.animeCover },
-                Modifier.fillMaxSize().sharedKey(thumb).clip(MaterialTheme.shapes.small),
-                "${entry.animeTitle} — ${stringResource(R.string.watch_episode_label, entry.episodeNumber)}",
-            )
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .aboveSharedElements()
-                    .revealWhenLanded(thumb)
-                    .background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to ImageScrim.copy(alpha = 0.75f))),
-            )
+        NetImage(
+            entry.episodeThumbnail.ifBlank { entry.animeCover },
+            Modifier.fillMaxWidth().aspectRatio(1.45f).sharedKey(thumb).clip(cardShape),
+            "${entry.animeTitle} — ${stringResource(R.string.watch_episode_label, entry.episodeNumber)}",
+        )
+        // Panel floating inside the picture, near-opaque so the text reads over any frame.
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .aboveSharedElements()
+                .revealWhenLanded(thumb)
+                .padding(10.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(ImageScrim.copy(alpha = 0.78f))
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
             Text(
-                stringResource(R.string.mine_ep_badge, entry.episodeNumber),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
+                entry.animeTitle,
+                style = MaterialTheme.typography.titleSmall,
                 color = Color.White,
-                modifier = Modifier.align(Alignment.BottomStart).aboveSharedElements().revealWhenLanded(thumb).padding(start = 8.dp, bottom = 12.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            LinearProgressIndicator(
-                progress = { entry.progress },
-                modifier = Modifier.align(Alignment.BottomCenter).aboveSharedElements().revealWhenLanded(thumb).fillMaxWidth().height(4.dp),
-                color = colors.primary,
-                trackColor = Color.White.copy(alpha = 0.25f),
-                drawStopIndicator = {},
-                gapSize = 0.dp,
+            val left = if (entry.isFinished) {
+                stringResource(R.string.common_finished_watching)
+            } else {
+                remainingLabel(LocalContext.current.resources, entry.positionMs, entry.durationMs) ?: entry.episodeTitle
+            }
+            Text(
+                listOf(stringResource(R.string.mine_ep_badge, entry.episodeNumber), left).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
             )
-            if (onHide != null) {
-                IconButton(
-                    onClick = onHide,
-                    modifier = Modifier.align(Alignment.TopEnd).aboveSharedElements().revealWhenLanded(thumb)
-                        .padding(4.dp)
-                        .background(ImageScrim.copy(alpha = 0.6f), CircleShape)
-                        .size(32.dp),
-                ) {
-                    Icon(Icons.Rounded.Close, stringResource(R.string.ux_hide_continue), tint = Color.White, modifier = Modifier.size(16.dp))
-                }
+            ProgressLine(entry.progress, Color.White.copy(alpha = 0.25f), Modifier.padding(top = 8.dp).fillMaxWidth().height(4.dp).clip(CircleShape))
+        }
+        if (onHide != null) {
+            IconButton(
+                onClick = onHide,
+                modifier = Modifier.align(Alignment.TopEnd).aboveSharedElements().revealWhenLanded(thumb)
+                    .padding(10.dp)
+                    .background(ImageScrim.copy(alpha = 0.6f), CircleShape)
+                    .size(36.dp),
+            ) {
+                Icon(Icons.Rounded.Close, stringResource(R.string.ux_hide_continue), tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
-        Text(
-            entry.animeTitle,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Text(
-            if (entry.isFinished) stringResource(R.string.common_finished_watching) else remainingLabel(LocalContext.current.resources, entry.positionMs, entry.durationMs) ?: entry.episodeTitle,
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 2.dp),
-        )
     }
 }
 

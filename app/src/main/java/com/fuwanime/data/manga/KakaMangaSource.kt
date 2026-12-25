@@ -5,8 +5,6 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -47,18 +45,14 @@ class KakaMangaSource(private val client: OkHttpClient) : MangaSource {
     private fun slugOf(id: String) = id.removePrefix(KK_PREFIX).substringBefore('|').substringBefore('?')
     private fun idFor(slug: String, base: String? = null) = if (base != null) "$KK_PREFIX$slug|$base" else "$KK_PREFIX$slug"
 
-    private suspend fun get(url: String, referer: String? = null): String? = withContext(Dispatchers.IO) {
-        runSuspendCatching {
-            val req = Request.Builder().url(url)
-                .header("User-Agent", UA)
-                .header("Accept-Language", "en-US,en;q=0.9")
-                .apply { if (referer != null) header("Referer", referer) }
-                .build()
-            client.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) null else res.body?.string()
-            }
-        }.getOrNull()?.takeIf { it.length > 300 && "Just a moment" !in it }
-    }
+    private suspend fun get(url: String, referer: String? = null): String? = runSuspendCatching {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", UA)
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .apply { if (referer != null) header("Referer", referer) }
+            .build()
+        client.newCall(req).cancellable { res -> if (!res.isSuccessful) null else res.body?.string() }
+    }.getOrNull()?.takeIf { it.length > 300 && "Just a moment" !in it }
 
     suspend fun search(query: String): List<Manga> {
         val q = query.trim()

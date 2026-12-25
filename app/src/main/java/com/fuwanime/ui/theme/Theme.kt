@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -75,43 +76,47 @@ internal val LightScheme: ColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFE3E2E6),
 )
 
+/**
+ * Pure Murasaki, one purple in three depths: about 70% murasaki for the page, 20% deep purple for cards and bars, and
+ * 10% pale purple for what you press, what is selected and how far you got.
+ */
 internal val DarkScheme: ColorScheme = darkColorScheme(
-    primary = Color(0xFFD4BBFF),
-    onPrimary = Color(0xFF281157),
-    primaryContainer = Color(0xFF2F346B),
-    onPrimaryContainer = Color(0xFFE8DEFF),
-    secondary = Color(0xFFC3C3E9),
-    onSecondary = Color(0xFF2B2D48),
-    secondaryContainer = Color(0xFF323452),
-    onSecondaryContainer = Color(0xFFE2E2FF),
-    tertiary = Color(0xFFF0B7D4),
-    onTertiary = Color(0xFF43102A),
-    tertiaryContainer = Color(0xFF6E334E),
-    onTertiaryContainer = Color(0xFFFFD8E7),
-    background = Color(0xFF0B0A0F),
-    onBackground = Color(0xFFE6E4EE),
-    surface = Color(0xFF0B0A0F),
-    onSurface = Color(0xFFE6E4EE),
-    surfaceVariant = Color(0xFF464651),
-    onSurfaceVariant = Color(0xFFC6C5D2),
-    surfaceTint = Color(0xFFD4BBFF),
-    inverseSurface = Color(0xFFE6E4EE),
-    inverseOnSurface = Color(0xFF2B2A32),
-    inversePrimary = Color(0xFF5A4396),
+    primary = Color(0xFFF1DCF4),
+    onPrimary = Color(0xFF2D1238),
+    primaryContainer = Color(0xFF54295C),
+    onPrimaryContainer = Color(0xFFFDF4FF),
+    secondary = Color(0xFFDCB8E2),
+    onSecondary = Color(0xFF321640),
+    secondaryContainer = Color(0xFF54295C),
+    onSecondaryContainer = Color(0xFFFDF4FF),
+    tertiary = Color(0xFFFDF4FF),
+    onTertiary = Color(0xFF2D1238),
+    tertiaryContainer = Color(0xFF8A4A86),
+    onTertiaryContainer = Color(0xFFFDF4FF),
+    background = Color(0xFF763568),
+    onBackground = Color(0xFFFDF4FF),
+    surface = Color(0xFF763568),
+    onSurface = Color(0xFFFDF4FF),
+    surfaceVariant = Color(0xFF54295C),
+    onSurfaceVariant = Color(0xFFE6CFEA),
+    surfaceTint = Color(0xFFF1DCF4),
+    inverseSurface = Color(0xFFFDF4FF),
+    inverseOnSurface = Color(0xFF321640),
+    inversePrimary = Color(0xFF763568),
     error = Color(0xFFF2B8B5),
     onError = Color(0xFF601410),
     errorContainer = Color(0xFF8C1D18),
     onErrorContainer = Color(0xFFF9DEDC),
-    outline = Color(0xFF90909C),
-    outlineVariant = Color(0xFF393845),
+    outline = Color(0xFFB98BC0),
+    outlineVariant = Color(0xFF8A5490),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF363442),
-    surfaceDim = Color(0xFF0B0A0F),
-    surfaceContainerLowest = Color(0xFF07060A),
-    surfaceContainerLow = Color(0xFF14131A),
-    surfaceContainer = Color(0xFF1B1924),
-    surfaceContainerHigh = Color(0xFF242130),
-    surfaceContainerHighest = Color(0xFF2F2C3D),
+    surfaceBright = Color(0xFF8A4A86),
+    surfaceDim = Color(0xFF763568),
+    surfaceContainerLowest = Color(0xFF28102F),
+    surfaceContainerLow = Color(0xFF321640),
+    surfaceContainer = Color(0xFF321640),
+    surfaceContainerHigh = Color(0xFF3A1B49),
+    surfaceContainerHighest = Color(0xFF44235A),
 )
 
 internal fun ColorScheme.toAmoled() = copy(
@@ -158,11 +163,33 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** Feature panels and grouped lists on the Home screens, one step softer than the shape scale. */
+val PanelShape = RoundedCornerShape(32.dp)
+
+/** Black pages for the settings screens in the app's own dark palette; the purple stays on what you press. */
+@Composable
+fun BlackPages(content: @Composable () -> Unit) {
+    if (!LocalMurasaki.current) {
+        content()
+        return
+    }
+    val base = MaterialTheme.colorScheme
+    MaterialTheme(
+        colorScheme = remember(base) { base.toAmoled() },
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+        content = content,
+    )
+}
+
 /** Whether the app is currently in dark mode, so content-seeded subtrees (anime colour) can match. */
 val LocalFuwaDark = compositionLocalOf { true }
 
 /** Whether pure-black AMOLED surfaces are active, so [AnimeTheme] preserves pure black on detail/player. */
 val LocalAmoledBlack = compositionLocalOf { false }
+
+/** Whether the app's own dark palette is on, as opposed to light or wallpaper colours. */
+val LocalMurasaki = compositionLocalOf { false }
 
 /**
  * Material 3 Expressive motion, straight from the design system: spatial transitions use its light
@@ -178,8 +205,9 @@ fun FuwaTheme(settings: AppSettings = AppSettings(), content: @Composable () -> 
         ThemeMode.LIGHT -> false
     }
     val context = LocalContext.current
+    val dynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val base = when {
-        settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        dynamic ->
             if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> DarkScheme
         else -> LightScheme
@@ -192,6 +220,7 @@ fun FuwaTheme(settings: AppSettings = AppSettings(), content: @Composable () -> 
     CompositionLocalProvider(
         LocalFuwaDark provides dark,
         LocalAmoledBlack provides (dark && settings.amoledBlack),
+        LocalMurasaki provides (dark && !dynamic),
         LocalBlurEnabled provides blur,
     ) {
         // MaterialExpressiveTheme defaults to MotionScheme.expressive(), which gives every

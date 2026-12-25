@@ -1,10 +1,19 @@
 package com.fuwanime.ui.navigation
 
 import android.os.Build
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import com.fuwanime.data.local.AppSettings
+import com.fuwanime.ui.home.HomeLayerTracker
+import com.fuwanime.ui.home.LocalHomeLayerTracker
+import com.fuwanime.ui.theme.BlackPages
 import com.fuwanime.ui.theme.LocalFuwaDark
+import com.fuwanime.ui.theme.LocalMurasaki
+import com.fuwanime.ui.theme.LocalShelfColors
+import com.fuwanime.ui.theme.NavGlass
+import com.fuwanime.ui.theme.lerp
 import com.fuwanime.ui.theme.modeAccent
+import com.fuwanime.ui.theme.shelfColors
+import com.fuwanime.ui.theme.towards
 import com.fuwanime.ui.theme.withAccent
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.PlayCircle
@@ -39,7 +48,11 @@ import com.fuwanime.ui.components.IncognitoBadge
 import com.fuwanime.ui.profile.ProfileSheet
 import androidx.compose.animation.expandHorizontally
 import com.fuwanime.ui.components.frostedStyle
+import com.fuwanime.ui.components.LocalBlurEnabled
 import com.fuwanime.ui.components.LocalNavBarPadding
+import com.fuwanime.ui.components.tintedGlass
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -109,7 +122,12 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -267,6 +285,9 @@ private fun NavBackStackEntry.isOverlay() = destination.route in OverlayRoutes
 
 private val OverlayRoutes = setOf(Routes.DETAIL, Routes.PLAYER, Routes.MANGA_DETAIL, Routes.MANGA_READER, Routes.UPCOMING, Routes.UPCOMING_DETAIL)
 
+/** The bottom bar floats as a capsule over the tab content. */
+private val NavCapsule = RoundedCornerShape(36.dp)
+
 private val NavInactive: Color
     @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -332,23 +353,25 @@ fun FuwaNavHost(
     val settings by store.settings.collectAsStateWithLifecycle(AppSettings())
     val base = MaterialTheme.colorScheme
     val dynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val target = base.withAccent(if (dynamic) null else modeAccent(reading, LocalFuwaDark.current))
+    val dark = LocalFuwaDark.current
+    val manga = remember(base, dynamic, dark) { base.withAccent(if (dynamic) null else modeAccent(reading = true, dark = dark)) }
     // Effects spec has no overshoot; reduce motion snaps.
-    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
-    val snap = rememberReduceMotion()
-    @Composable fun anim(c: Color) = if (snap) c else animateColorAsState(c, spec, label = "accent").value
-    val scheme = base.copy(
-        primary = anim(target.primary),
-        onPrimary = anim(target.onPrimary),
-        primaryContainer = anim(target.primaryContainer),
-        onPrimaryContainer = anim(target.onPrimaryContainer),
-    )
+    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    val end = if (reading) 1f else 0f
+    val t = if (rememberReduceMotion()) end else animateFloatAsState(end, spec, label = "mode").value
+    val scheme = remember(base, manga, t) { base.towards(manga, t) }
+    val shelf = remember(base, manga, dynamic, dark, t) {
+        val fixed = dark && !dynamic
+        lerp(shelfColors(base, reading = false, fixed), shelfColors(manga, reading = true, fixed), t)
+    }
     MaterialTheme(
         colorScheme = scheme,
         motionScheme = MaterialTheme.motionScheme,
         typography = MaterialTheme.typography,
         shapes = MaterialTheme.shapes,
-    ) { FuwaNavHostBody(initialTarget, onInitialTargetConsumed, nav) }
+    ) {
+        CompositionLocalProvider(LocalShelfColors provides shelf) { FuwaNavHostBody(initialTarget, onInitialTargetConsumed, nav) }
+    }
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -482,17 +505,34 @@ private fun FuwaNavHostBody(
     val density = LocalDensity.current
     var barHeight by remember { mutableStateOf(0.dp) }
     val colors = MaterialTheme.colorScheme
+    val shelf = LocalShelfColors.current
+    val pageEnd = shelf?.pageEnd ?: colors.background
+    val navBar = shelf?.navBar ?: colors.surfaceContainer
+    val navPill = shelf?.navPill ?: colors.primary
+    val onNavPill = shelf?.onNavPill ?: colors.onPrimary
+    // The purple bar is glass over the tab behind it; where blur is off it is the same purple, solid.
+    val navHaze = remember { HazeState() }
+    val navGlass = !rail && LocalMurasaki.current && LocalBlurEnabled.current
+    // On anime Home both bars take the colour of the box passing them; the other tabs keep their own.
+    val homeLayers = remember { HomeLayerTracker() }
+    val layerColors = shelf?.layers.orEmpty()
+    val layerBlend = with(density) { 36.dp.toPx() }
+    val homeShare = animateFloatAsState(
+        if ((currentTab == null || currentTab == Tab.HOME) && !reading) 1f else 0f,
+        tween(if (reduceMotion) 0 else Motion.Short),
+        label = "homeLayers",
+    )
     val itemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = colors.primary,
+        selectedIconColor = onNavPill,
         selectedTextColor = colors.onSurface,
-        indicatorColor = colors.secondaryContainer,
+        indicatorColor = navPill,
         unselectedIconColor = NavInactive,
         unselectedTextColor = NavInactive,
     )
     val railColors = NavigationRailItemDefaults.colors(
-        selectedIconColor = colors.primary,
+        selectedIconColor = onNavPill,
         selectedTextColor = colors.onSurface,
-        indicatorColor = colors.secondaryContainer,
+        indicatorColor = navPill,
         unselectedIconColor = NavInactive,
         unselectedTextColor = NavInactive,
     )
@@ -519,7 +559,7 @@ private fun FuwaNavHostBody(
         val systemNav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val navPad = navContentPadding(rail, currentTab != null, barHeight.value, systemNav.value).dp
         Box(Modifier.weight(1f).fillMaxHeight()) {
-          CompositionLocalProvider(LocalNavBarPadding provides navPad) {
+          CompositionLocalProvider(LocalNavBarPadding provides navPad, LocalHomeLayerTracker provides homeLayers) {
             Column(Modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = currentTab != null,
@@ -538,12 +578,15 @@ private fun FuwaNavHostBody(
                     onProfile = { profileSheet = true },
                     accountSignedIn = accountAuth != null,
                     onAccount = { accountSheet = true },
+                    tint = { homeLayers.top(it, layerColors, layerBlend, homeShare.value) },
                 )
             }
             // The bar already pads the status bar, so tab screens below it must not pad it again.
             Box(
                 Modifier.weight(1f).fillMaxWidth()
-                    .then(if (currentTab != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier),
+                    .then(if (currentTab != null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)
+                    // Only while the bar is up, so the player is never drawn into it.
+                    .then(if (navGlass && currentTab != null) Modifier.hazeSource(navHaze) else Modifier),
             ) {
             SharedTransitionLayout {
                 CompositionLocalProvider(LocalSharedScope provides this, LocalReduceMotion provides reduceMotion) {
@@ -807,7 +850,7 @@ private fun FuwaNavHostBody(
                         }
                         composable(Routes.STATS) { Scoped { StatsRoute(onBack = { nav.popBackStack() }, onExplore = { nav.navigateTab(Routes.explore()) }) } }
                         composable(Routes.SETTINGS) {
-                            Scoped {
+                            Scoped { BlackPages {
                                 SettingsRoute(
                                     onBack = { nav.popBackStack() },
                                     onOpenLegal = { type -> nav.navigate(Routes.legal(type)) },
@@ -818,10 +861,10 @@ private fun FuwaNavHostBody(
                                     onQrReceive = { nav.navigate(Routes.QR_SCAN) },
                                     onOpenLeaderboard = { nav.navigate(Routes.LEADERBOARD) },
                                 )
-                            }
+                            } }
                         }
-                        composable(Routes.STORAGE) { Scoped { StorageRoute(onBack = { nav.popBackStack() }) } }
-                        composable(Routes.SOURCE_STATUS) { Scoped { SourceStatusRoute(onBack = { nav.popBackStack() }) } }
+                        composable(Routes.STORAGE) { Scoped { BlackPages { StorageRoute(onBack = { nav.popBackStack() }) } } }
+                        composable(Routes.SOURCE_STATUS) { Scoped { BlackPages { SourceStatusRoute(onBack = { nav.popBackStack() }) } } }
                         composable(Routes.QR_EXPORT) { Scoped { QrExportRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.QR_SCAN) { Scoped { QrScanRoute(onBack = { nav.popBackStack() }) } }
                         composable(Routes.PROFILE) {
@@ -998,28 +1041,46 @@ private fun FuwaNavHostBody(
                     exit = slideOutVertically { it },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
-                    NavigationBar(
-                        modifier = Modifier
+                    // The measured box includes the margins and the system bar, so tab lists clear the whole capsule.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
                             .onSizeChanged { barHeight = with(density) { it.height.toDp() } }
-                            // Hairline on top separates the bar from posters scrolling under it.
-                            .drawBehind { drawLine(colors.outlineVariant, Offset.Zero, Offset(size.width, 0f), 1.dp.toPx()) },
-                        containerColor = colors.surfaceContainer,
-                    ) {
-                        // Home, Explore | mode switch | Schedule, Library: the switch sits dead centre.
-                        Tab.entries.forEachIndexed { i, tab ->
-                            if (i == 2) {
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                    ModeNavButton(reading, onToggle = { setMode(!reading) })
-                                }
+                            // Fades the content out under the capsule instead of cutting it off.
+                            .drawBehind {
+                                val end = homeLayers.bottom(pageEnd, layerColors, layerBlend, homeShare.value)
+                                drawRect(Brush.verticalGradient(listOf(Color.Transparent, end.copy(alpha = 0.92f))))
                             }
-                            val selected = tab == currentTab
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { onTab(tab) },
-                                icon = { Icon(tabIcon(tab, reading, selected), null) },
-                                label = { NavLabel(stringResource(tab.label), selected) },
-                                colors = itemColors,
-                            )
+                            .navigationBarsPadding()
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+                    ) {
+                        NavigationBar(
+                            modifier = Modifier
+                                .shadow(12.dp, NavCapsule)
+                                .clip(NavCapsule)
+                                .background(navBar)
+                                .then(if (navGlass) Modifier.tintedGlass(navHaze, navBar, NavGlass) else Modifier)
+                                .border(1.dp, colors.outlineVariant.copy(alpha = 0.6f), NavCapsule),
+                            containerColor = Color.Transparent,
+                            // Keeps the first and last tab off the capsule's round ends.
+                            windowInsets = WindowInsets(left = 6.dp, right = 6.dp),
+                        ) {
+                            // Home, Explore | mode switch | Schedule, Library: the switch sits dead centre.
+                            Tab.entries.forEachIndexed { i, tab ->
+                                if (i == 2) {
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                        ModeNavButton(reading, onToggle = { setMode(!reading) })
+                                    }
+                                }
+                                val selected = tab == currentTab
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = { onTab(tab) },
+                                    icon = { Icon(tabIcon(tab, reading, selected), null) },
+                                    label = { NavLabel(stringResource(tab.label), selected) },
+                                    colors = itemColors,
+                                )
+                            }
                         }
                     }
                 }

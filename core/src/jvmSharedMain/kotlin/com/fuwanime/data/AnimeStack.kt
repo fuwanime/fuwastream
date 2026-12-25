@@ -40,5 +40,6 @@ class AnimeStack(
         enabled = enabled,
         mature = { !hideMature() },
         order = order,
+        linkOpens = LinkCheck(httpClient, akBase)::opens,
     )
 }

@@ -49,8 +49,12 @@ stop_record() { sleep 1; kill -INT $REC 2>/dev/null; wait $REC 2>/dev/null; slee
 
 # Every scenario starts from a fresh launch on Home, so one failed step never derails the next.
 dismiss_dialogs() { adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1; tap "Wait" >/dev/null 2>&1 || true; }
+# A fresh install shows three first-run steps after the age gate, an update shows "Yang baru" once; both cover Home.
+skip_first_run() { for _ in 1 2 3; do tap "Lewati" >/dev/null 2>&1 || break; sleep 1; done; [ -n "$(find_xy "Yang baru di*")" ] && { tap "Tutup" >/dev/null; sleep 1; }; return 0; }
+# Where the Library header sits (y centres), so the log shows what left the screen and what stayed.
+library_y() { echo "library $1: switch=$(find_xy "Unduhan*" | cut -d' ' -f2) tabs=$(find_xy "Semua*" | cut -d' ' -f2) filter=$(find_xy "Filter dan urutan" | cut -d' ' -f2)" | tee -a "$OUT/qa-checks.txt"; }
 # The app now follows the system language; the script taps Indonesian labels, so pin the app to Indonesian.
-fresh() { adb shell am force-stop "$PKG"; adb shell cmd locale set-app-locales "$PKG" --locales id >/dev/null 2>&1; sleep 1; adb shell am start -W -n "$PKG/com.fuwanime.MainActivity" >/dev/null; sleep 12; tap "Saya berusia 13 tahun atau lebih — Lanjutkan" >/dev/null 2>&1; sleep 2; dismiss_dialogs; alive; }
+fresh() { adb shell am force-stop "$PKG"; adb shell cmd locale set-app-locales "$PKG" --locales id >/dev/null 2>&1; sleep 1; adb shell am start -W -n "$PKG/com.fuwanime.MainActivity" >/dev/null; sleep 12; tap "Saya berusia 13 tahun atau lebih — Lanjutkan" >/dev/null 2>&1; sleep 2; skip_first_run; dismiss_dialogs; alive; }
 open_search_result() {  # $1 = query, $2 = title prefix to tap
   tap "Jelajah"; sleep 3; tap "Judul, genre, atau studio*" || adb shell input tap 540 330; sleep 1
   adb shell input text "$1"; sleep 5; adb shell input keyevent KEYCODE_BACK; sleep 1
@@ -153,10 +157,12 @@ stop_record qa5-tabs; alive
 
 # 5b. README shots: two favourites from the hero, Koleksi → Favorit, Pengaturan.
 fresh
-tap "Tambah ke Koleksi"; sleep 1
+tap "Tambah ke favorit"; sleep 1
 adb shell input swipe 900 700 180 700 250; sleep 2
-tap "Tambah ke Koleksi"; sleep 1
-tap "Koleksi"; sleep 2; tap "Favorit*"; shot qa5e-favorites 3
+tap "Tambah ke favorit"; sleep 1
+tap "Koleksi"; sleep 2; tap "Semua"; shot qa5e-favorites 3; library_y "at top"
+adb shell input swipe 540 1700 540 900 400; shot qa5e2-favorites-scrolled 2; library_y "scrolled down"
+adb shell input swipe 540 1100 540 1900 400; shot qa5e3-favorites-back 2; library_y "scrolled back up"
 tap "Beranda"; sleep 2; tap "Pengaturan"; shot qa5f-settings 3
 adb shell input keyevent KEYCODE_BACK; sleep 1; alive
 
@@ -166,9 +172,10 @@ echo "widget provider: $(adb shell dumpsys appwidget | grep -c ContinueWidgetRec
 
 # 8. Koleksi: Favorit sort + badge, long-press multi-select, back clears it, Statistik + recap card.
 fresh
-tap "Koleksi"; sleep 2; tap "Favorit*"; sleep 2
-tap "Terakhir ditonton"; shot qa8a-fav-sort 2
-chip_y=$(find_xy "Terakhir ditonton" | cut -d' ' -f2)
+tap "Koleksi"; sleep 2; tap "Semua"; sleep 2
+tap "Filter dan urutan"; sleep 2; tap "Terakhir ditonton"; shot qa8a-fav-sort 2
+adb shell input keyevent KEYCODE_BACK; sleep 1
+chip_y=$(find_xy "Filter dan urutan" | cut -d' ' -f2)
 adb shell input swipe 190 $(( ${chip_y:-600} + 300 )) 190 $(( ${chip_y:-600} + 300 )) 900; shot qa8b-select 1.5
 adb shell input keyevent KEYCODE_BACK; shot qa8c-select-cleared 1.5
 [ -n "$(find_xy "Koleksi")" ] && echo "select: back stays on Koleksi" | tee -a "$OUT/qa-checks.txt" || echo "select: back left Koleksi" | tee -a "$OUT/qa-checks.txt"

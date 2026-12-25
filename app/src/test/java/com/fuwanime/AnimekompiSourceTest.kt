@@ -77,7 +77,7 @@ class AnimekompiSourceTest {
     @Test fun episodesComeNewestFirstWithArtworkFallback() = runBlocking {
         server.enqueue(MockResponse().setBody(res("detail.json")))
         val eps = source.episodes("ak:$slug")
-        assertEquals(listOf("13", "12", "0"), eps.map { it.number })
+        assertEquals(listOf("13", "12"), eps.map { it.number }) // the "Download Batch" row numbered 0 is no episode
         assertEquals("ak:$slug:$slug-episode-13-end-subtitle-indonesia", eps.first().id)
         assertEquals("2025-03-29T17:01:35.000Z", eps.first().releaseDate)
         assertEquals("$base/api/img/covers/$slug.jpg", eps.first().thumbnail)

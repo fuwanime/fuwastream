@@ -223,7 +223,10 @@ object OtakudesuParse {
 
     fun hasNext(html: String): Boolean = core.odHasNext(html)
 
-    private fun toAnime(c: OdCard) = Anime(id = c.id, title = c.title, poster = c.poster, cover = c.poster, status = c.status, genres = c.genres)
+    /** WordPress prints dashes and quotes as numbers ("&#8211;"), which the core readers pass through. */
+    private fun plainTitle(title: String): String = title.replace(Regex("&#(\\d{2,4});")) { it.groupValues[1].toInt().toChar().toString() }
+
+    private fun toAnime(c: OdCard) = Anime(id = c.id, title = plainTitle(c.title), poster = c.poster, cover = c.poster, status = c.status, genres = c.genres)
 
     /** Ongoing/complete listing cards (`div.detpost`); [status] comes from the listing, cards do not carry it. */
     fun cards(html: String, status: String): List<Anime> = core.odCards(html, status).map(::toAnime)
@@ -233,7 +236,7 @@ object OtakudesuParse {
 
     fun detail(html: String, slug: String): Anime = core.odDetail(html, slug).let {
         Anime(
-            id = OtakudesuId.anime(slug), title = it.title, synopsis = it.synopsis, alternativeTitles = it.alternativeTitles,
+            id = OtakudesuId.anime(slug), title = plainTitle(it.title), synopsis = it.synopsis, alternativeTitles = it.alternativeTitles,
             poster = it.poster, cover = it.poster, type = it.type, year = it.year, status = it.status, studio = it.studio, genres = it.genres,
         )
     }

@@ -36,6 +36,7 @@
     <string name="browse_status_menu">状态</string>
     <string name="browse_no_results">没有结果</string>
     <string name="browse_no_results_hint">换个关键词，或放宽筛选条件。</string>
+    <string name="browse_no_results_source_failed">部分来源无法连接，结果可能不完整。请检查网络后重试。</string>
     <string name="browse_clear_filters">清除筛选</string>
     <string name="browse_load_failed_retry">加载失败，请重试</string>
     <string name="browse_all">全部</string>

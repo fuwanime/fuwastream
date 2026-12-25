@@ -6,6 +6,9 @@ import com.fuwanime.data.EpisodeStream
 import com.fuwanime.data.StreamSource
 import com.fuwanime.data.remote.hosts.VideoHosts
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,6 +19,7 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.TimeUnit
 
 const val AK_PREFIX = "ak:"
 
@@ -85,6 +89,9 @@ class AnimekompiSource(
     private val mature: suspend () -> Boolean = { false },
     private val base: () -> String = { BASE },
 ) {
+
+    /** Third-party player pages get a short limit, since many are gone for good and never answer. */
+    private val embedClient = client.newBuilder().callTimeout(EMBED_TIMEOUT_S, TimeUnit.SECONDS).build()
 
     /** The host requests go to right now (override or compiled); referer/origin for stream and download requests. */
     val currentBase: String get() = base()
@@ -190,14 +197,18 @@ class AnimekompiSource(
         val a = json.optJSONObject("anime")
         val animeCover = absolute(a?.firstStr("banner", "cover").orEmpty())
         val eps = json.optJSONArray("episodes").orEmpty()
-        val out = (0 until eps.length()).mapNotNull { i ->
-            val e = eps.optJSONObject(i) ?: return@mapNotNull null
+        val rows = (0 until eps.length()).mapNotNull { eps.optJSONObject(it) }
+        // "Download Batch" rows have no player and carry number 0, so they used to show as an "Episode 0" that never opens.
+        val (batches, watchable) = rows.partition { it.optInt("number", -1) == 0 && BATCH_SLUG.containsMatchIn(it.str("slug")) }
+        // A film listed only as a batch stays as its single episode, so another catalogue can still supply the stream.
+        val film = batches.firstOrNull()?.takeIf { watchable.isEmpty() && a?.str("type").equals("movie", ignoreCase = true) }
+        val out = (film?.let { listOf(it) } ?: watchable).mapNotNull { e ->
             val epSlug = e.str("slug")
             if (epSlug.isBlank()) return@mapNotNull null
             Episode(
                 id = AnimekompiId.episode(slug, epSlug),
-                number = formatNumber(e.opt("number")),
-                title = e.str("title").ifBlank { "Episode ${formatNumber(e.opt("number"))}" },
+                number = if (film != null) "1" else formatNumber(e.opt("number")),
+                title = if (film != null) a?.str("title").orEmpty() else e.str("title").ifBlank { "Episode ${formatNumber(e.opt("number"))}" },
                 // Most episodes have no still of their own; fall back to the anime's artwork so
                 // no row on Detail or the player's episode strip shows an empty box.
                 thumbnail = absolute(e.firstStr("thumbnail", "thumb", "image", "cover", "poster", "screenshot"))
@@ -220,25 +231,12 @@ class AnimekompiSource(
         // Pixeldrain/Filedon/Krakenfiles go through VideoHosts and Blogger pages are scraped
         // for their googlevideo mp4 formats. Other embeds are tried by VideoHosts and
         // dropped when they do not reveal a direct stream, instead of failing in ExoPlayer.
-        val sources = ArrayList<StreamSource>()
+        // Asked all at once: old episodes list hosts that no longer exist, and waiting for each in turn held the player for half a minute.
         val srcs = json.optJSONArray("sources").orEmpty()
-        for (i in 0 until srcs.length()) {
-            val s = srcs.optJSONObject(i) ?: continue
-            val rawUrl = s.firstStr("url", "src", "file", "link")
-            if (rawUrl.isBlank()) continue
-            val url = absolute(rawUrl)
-            if (url.isBlank()) continue
-            val label = s.firstStr("label", "name", "server").ifBlank { "Server ${i + 1}" }
-            when {
-                isDirect(s.str("kind"), url) -> sources += StreamSource(
-                    url = url,
-                    quality = qualityLabel(s.firstStr("quality", "resolution", "height"), label, url),
-                    server = "AK $label",
-                )
-                isBloggerVideo(url) -> sources += resolveBlogger(url, label)
-                // Pixeldrain, Filedon, Krakenfiles and packed-JS players (vidhide...): shared resolvers; empty when unresolvable.
-                else -> sources += VideoHosts.resolve(url, "AK $label", ::fetchText)
-            }
+        val sources = coroutineScope {
+            (0 until srcs.length()).mapNotNull { srcs.optJSONObject(it)?.let { s -> it to s } }
+                .map { (i, s) -> async(Dispatchers.IO) { resolveSource(s, i) } }
+                .awaitAll().flatten()
         }
         val ordered = sources.sortedByDescending { it.height }
         val episode = Episode(
@@ -251,6 +249,24 @@ class AnimekompiSource(
             releaseDate = ep.str("releasedAt"),
         )
         return EpisodeStream(episode, ordered.distinctBy { it.url })
+    }
+
+    private fun resolveSource(s: JSONObject, index: Int): List<StreamSource> {
+        val url = absolute(s.firstStr("url", "src", "file", "link"))
+        if (url.isBlank()) return emptyList()
+        val label = s.firstStr("label", "name", "server").ifBlank { "Server ${index + 1}" }
+        return when {
+            isDirect(s.str("kind"), url) -> listOf(
+                StreamSource(
+                    url = url,
+                    quality = qualityLabel(s.firstStr("quality", "resolution", "height"), label, url),
+                    server = "AK $label",
+                ),
+            )
+            isBloggerVideo(url) -> resolveBlogger(url, label)
+            // Pixeldrain, Filedon, Krakenfiles and packed-JS players (vidhide...): shared resolvers; empty when unresolvable.
+            else -> VideoHosts.resolve(url, "AK $label", ::fetchText)
+        }
     }
 
     // --- Parsing helpers ---
@@ -346,7 +362,7 @@ class AnimekompiSource(
             .header("User-Agent", UA)
             .header("Referer", base() + "/")
             .build()
-        client.newCall(req).execute().use { r ->
+        embedClient.newCall(req).execute().use { r ->
             if (!r.isSuccessful) null else r.body?.string()
         }
     }.getOrNull()
@@ -389,6 +405,8 @@ class AnimekompiSource(
 
     companion object {
         const val BASE = "https://v11.animekompi.sbs"
+        private const val EMBED_TIMEOUT_S = 6L
+        private val BATCH_SLUG = Regex("""(^|-)batch(-|$)""")
         private val DIRECT_EXTENSIONS = listOf(".mp4", ".m3u8", ".webm", ".mkv", ".mpd")
         const val UA = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
     }

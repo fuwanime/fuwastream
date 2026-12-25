@@ -3,8 +3,6 @@ package com.fuwanime.data.manga
 import com.fuwanime.util.runSuspendCatching
 import java.text.SimpleDateFormat
 import java.util.Locale
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -130,12 +128,11 @@ class KomikuSource(private val client: OkHttpClient, private val remoteHost: () 
     override val hosts = listOf("komiku.org", "komiku.to")
     override val dohHosts get() = hosts + listOfNotNull(remoteHost())
     private val site get() = "https://${remoteHost() ?: "komiku.org"}"
-    private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
-        client.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { r ->
+    private suspend fun get(url: String): String =
+        client.newCall(Request.Builder().url(url).header("User-Agent", UA).build()).cancellable { r ->
             if (!r.isSuccessful) throw java.io.IOException("Komiku HTTP ${r.code}")
             r.body?.string().orEmpty()
         }
-    }
 
     /** [order]: "meta_value_num" (popular) or "modified" (latest). 10 titles per page. */
     suspend fun browse(order: String, page: Int = 1, tipe: String? = null, genre: String? = null): MangaPage {

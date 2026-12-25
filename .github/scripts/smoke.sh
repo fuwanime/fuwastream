@@ -70,6 +70,8 @@ adb shell am start -W -n "$PKG/com.fuwanime.MainActivity"
 sleep 6; tap "Wait" >/dev/null 2>&1 || true
 shot 01a-age-gate 1
 tap "Saya berusia 13 tahun atau lebih — Lanjutkan" || true
+# Then the three first-run steps (content, backup folder, notifications); without this the walk never reaches Home.
+for _ in 1 2 3; do sleep 1; tap "Lewati"; done
 shot 01-home 15; alive
 adb shell input swipe 540 1600 540 500 400
 shot 02-home-scrolled 3; alive

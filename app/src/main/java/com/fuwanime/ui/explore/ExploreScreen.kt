@@ -110,6 +110,7 @@ import com.fuwanime.ui.components.PosterCard
 import com.fuwanime.ui.components.PosterSkeleton
 import com.fuwanime.ui.components.TagChip
 import com.fuwanime.data.manga.Manga
+import com.fuwanime.data.manga.titleKey
 import com.fuwanime.ui.manga.mangaStatusLabel
 import com.fuwanime.ui.manga.toPoster
 import com.fuwanime.ui.motion.Motion
@@ -556,9 +557,17 @@ private fun ResultsGrid(
         ResultsBranch.EMPTY -> Box(Modifier.padding(top = topPad)) { MessageState(
             icon = Icons.Rounded.SearchOff,
             title = stringResource(R.string.browse_no_results),
-            message = stringResource(R.string.browse_no_results_hint),
-            actionLabel = if (state.filters.activeCount > 0) stringResource(R.string.browse_clear_filters) else null,
-            onAction = if (state.filters.activeCount > 0) vm::clearFilters else null,
+            message = stringResource(if (state.sourceFailed) R.string.browse_no_results_source_failed else R.string.browse_no_results_hint),
+            actionLabel = when {
+                state.filters.activeCount > 0 -> stringResource(R.string.browse_clear_filters)
+                state.sourceFailed -> stringResource(R.string.common_retry)
+                else -> null
+            },
+            onAction = when {
+                state.filters.activeCount > 0 -> vm::clearFilters
+                state.sourceFailed -> vm::reload
+                else -> null
+            },
         ) }
 
         ResultsBranch.RESULTS -> LazyVerticalGrid(
@@ -577,7 +586,7 @@ private fun ResultsGrid(
                         modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
                     )
                 }
-                items(state.mangaResults, key = { "manga-" + it.id }) { manga ->
+                items(state.mangaResults, key = { "manga-" + titleKey(it.title).ifEmpty { it.id } }) { manga ->
                     PosterCard(
                         manga.toPoster(),
                         onClick = { onMangaClick(manga.id, "manga-search") },
