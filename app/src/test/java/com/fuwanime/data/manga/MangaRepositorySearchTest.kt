@@ -51,7 +51,7 @@ class MangaRepositorySearchTest {
         assertEquals(setOf("mp:bleach", "sh:2", "km:gantz"), out.items.map { it.id }.toSet())
         assertTrue(out.complete)
         assertFalse(out.hasMore)
-        assertTrue(asked.any { "webtoons" in it } && asked.any { "rawkuma" in it } && asked.any { "katamanga" in it })
+        assertTrue(asked.any { "webtoons" in it } && asked.any { "rawkuma" in it } && asked.any { "mangagoku" in it })
     }
 
     @Test fun theCallerPicksWhichSourceWinsAndWhichAreAsked() = runBlocking {
