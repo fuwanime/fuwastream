@@ -121,6 +121,8 @@ data class ExploreUiState(
     val animekompiLoading: Boolean = false,
     val otakudesuLoading: Boolean = false,
     val donghuaLoading: Boolean = false,
+    /** A keyword search could not reach one of the extra catalogues, so an empty list does not mean the title is missing. */
+    val sourceFailed: Boolean = false,
 )
 
 class ExploreViewModel(
@@ -170,6 +172,9 @@ class ExploreViewModel(
             settingsStore.searchKind.first()
                 .takeIf { it.isNotBlank() }
                 ?.let { name -> runCatching { SearchKind.valueOf(name) }.getOrNull() }
+                // Explore lost its Anime/Manga/All switch in 4.6.0, so a manga-only choice saved before that would hide
+                // every anime with no way back. Manga has its own catalogue in reading mode.
+                ?.takeIf { it.includesAnime }
                 ?.let { kind -> _state.update { s -> s.copy(filters = s.filters.copy(kind = kind)) } }
             reload()
         }
@@ -268,6 +273,7 @@ class ExploreViewModel(
                 loading = showAnime,
                 endReached = !showAnime,
                 error = null,
+                sourceFailed = false,
             )
         }
         if (!showAnime) {
@@ -351,7 +357,7 @@ class ExploreViewModel(
                 Result.failure(e)
             }
             kuramanimeRaw = result.getOrDefault(emptyList()).let { if (q.length >= 2) it.take(50) else it }
-            _state.update { it.copy(kuramanimeLoading = false) }
+            _state.update { it.copy(kuramanimeLoading = false, sourceFailed = it.sourceFailed || result.isFailure) }
             refilter(fillPage = false)
         }
     }
@@ -377,7 +383,7 @@ class ExploreViewModel(
                 Result.failure(e)
             }
             animekompiRaw = result.getOrDefault(emptyList()).let { if (q.length >= 2) it.take(50) else it }
-            _state.update { it.copy(animekompiLoading = false) }
+            _state.update { it.copy(animekompiLoading = false, sourceFailed = it.sourceFailed || result.isFailure) }
             refilter(fillPage = false)
         }
     }
@@ -403,7 +409,7 @@ class ExploreViewModel(
                 Result.failure(e)
             }
             otakudesuRaw = result.getOrDefault(emptyList()).let { if (q.length >= 2) it.take(50) else it }
-            _state.update { it.copy(otakudesuLoading = false) }
+            _state.update { it.copy(otakudesuLoading = false, sourceFailed = it.sourceFailed || result.isFailure) }
             refilter(fillPage = false)
         }
     }
