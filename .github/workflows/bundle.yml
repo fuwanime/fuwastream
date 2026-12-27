@@ -1,0 +1,109 @@
+name: Play bundle
+
+# Builds a Google Play upload bundle (.aab) signed with the permanent FuwaStream keystore.
+#
+# Separate from build.yml on purpose: the APK job builds and tests everything, while this one
+# only produces the artifact Play Console accepts. Run it manually (workflow_dispatch) or on a
+# version tag, so a bundle is never produced from an arbitrary branch.
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0 # tags are needed to derive the version name
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Decode signing keystore
+        # Same secrets the APK job uses, so the bundle carries the identical certificate and the
+        # Play upload stays compatible with the sideloaded APKs already installed.
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::KEYSTORE_BASE64 / KEYSTORE_PASSWORD are not set; a Play bundle must be signed."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          EFFECTIVE_ALIAS="${KEY_ALIAS:-fuwanime}"
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" -alias "$EFFECTIVE_ALIAS" >/dev/null 2>&1; then
+            EFFECTIVE_ALIAS=$(keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass "$KEYSTORE_PASSWORD" 2>/dev/null \
+              | awk -F, '/PrivateKeyEntry/ { gsub(/^[[:space:]]+|[[:space:]]+$/, "", $1); print $1; exit }')
+          fi
+          if [ -z "$EFFECTIVE_ALIAS" ]; then
+            echo "::error::No private-key alias was found in the release keystore."
+            exit 1
+          fi
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$EFFECTIVE_ALIAS" >> "$GITHUB_ENV"
+
+      - name: Set version name
+        run: |
+          # Play refuses an upload whose versionCode is not higher than the last one, and the APK
+          # job uses 30000000 + run number, so the bundle uses the same offset.
+          echo "VERSION_CODE=$((30000000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            BASE=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+            [ -n "$BASE" ] || BASE=v2.1.0
+            echo "VERSION_NAME=${BASE#v}-build.${GITHUB_RUN_NUMBER}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build bundle
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        # -PabiSplits=false: a bundle carries every ABI itself; per-ABI splits are for sideloaded APKs.
+        run: gradle :app:bundleRelease -PabiSplits=false -PskipRust=true --stacktrace
+
+      - name: Verify bundle signing certificate
+        # The pin guards the upstream key only; a fork signs with its own keystore.
+        if: github.repository == 'fuwanime/fuwastream'
+        run: |
+          BUNDLETOOL_JAR=$(find ~/.gradle -name "bundletool*.jar" 2>/dev/null | head -1)
+          AAB=$(ls app/build/outputs/bundle/release/*.aab | head -1)
+          echo "Bundle: $AAB ($(stat -c%s "$AAB") bytes)"
+          # The .aab is a zip whose base/manifest carries the signature; jarsigner reads it directly.
+          jarsigner -verify -verbose:summary -certs "$AAB" > "$RUNNER_TEMP/jarsigner.txt" 2>&1 || true
+          CERT=$(grep -oE "SHA256: [0-9A-F:]+" "$RUNNER_TEMP/jarsigner.txt" | head -1 | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          if [ -z "$CERT" ]; then
+            echo "::error::jarsigner did not report a certificate; inspect the log."
+            tail -40 "$RUNNER_TEMP/jarsigner.txt"
+            exit 1
+          fi
+          echo "Bundle signing certificate SHA-256: $CERT"
+          test "$CERT" = "9d192491f8c087ece5ed36f361e16503b07ef1980070ca2939bbfd6a41fc4848"
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: FuwaStream-${{ env.VERSION_NAME }}-aab
+          path: app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+      - name: Print certificate fingerprints
+        # Copy-paste block for Play Console: the upload key fingerprint must match.
+        run: |
+          AAB=$(ls app/build/outputs/bundle/release/*.aab | head -1)
+          jarsigner -verify -certs "$AAB" 2>/dev/null | grep -A1 "X.509" | head -8 || true
+          KEYTOOL=$(command -v keytool)
+          "$KEYTOOL" -printcert -jarfile "$AAB" 2>/dev/null | grep -E "SHA256|SHA1|Owner|Valid" || true
