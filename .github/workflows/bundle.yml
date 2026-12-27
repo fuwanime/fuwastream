@@ -77,21 +77,31 @@ jobs:
 
       - name: Verify bundle signing certificate
         # The pin guards the upstream key only; a fork signs with its own keystore.
+        #
+        # `keytool -printcert -jarfile` is the reader that works on an .aab: the bundle is a zip
+        # whose nested module jars carry the JAR signature, so jarsigner reports every entry as
+        # "signed in JarFile but not in JarInputStream" and never prints a fingerprint.
         if: github.repository == 'fuwanime/fuwastream'
         run: |
-          BUNDLETOOL_JAR=$(find ~/.gradle -name "bundletool*.jar" 2>/dev/null | head -1)
           AAB=$(ls app/build/outputs/bundle/release/*.aab | head -1)
           echo "Bundle: $AAB ($(stat -c%s "$AAB") bytes)"
-          # The .aab is a zip whose base/manifest carries the signature; jarsigner reads it directly.
-          jarsigner -verify -verbose:summary -certs "$AAB" > "$RUNNER_TEMP/jarsigner.txt" 2>&1 || true
-          CERT=$(grep -oE "SHA256: [0-9A-F:]+" "$RUNNER_TEMP/jarsigner.txt" | head -1 | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          keytool -printcert -jarfile "$AAB" > "$RUNNER_TEMP/cert.txt" 2>&1 || true
+          CERT=$(grep -E "SHA256:" "$RUNNER_TEMP/cert.txt" | head -1 | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
           if [ -z "$CERT" ]; then
-            echo "::error::jarsigner did not report a certificate; inspect the log."
-            tail -40 "$RUNNER_TEMP/jarsigner.txt"
+            echo "::error::No certificate found in the bundle; keytool printed:"
+            head -40 "$RUNNER_TEMP/cert.txt"
             exit 1
           fi
           echo "Bundle signing certificate SHA-256: $CERT"
           test "$CERT" = "9d192491f8c087ece5ed36f361e16503b07ef1980070ca2939bbfd6a41fc4848"
+
+      - name: Print certificate fingerprints
+        # Copy-paste block for Play Console: the upload key fingerprint must match.
+        if: always()
+        run: |
+          AAB=$(ls app/build/outputs/bundle/release/*.aab 2>/dev/null | head -1)
+          [ -n "$AAB" ] || { echo "no bundle to inspect"; exit 0; }
+          keytool -printcert -jarfile "$AAB" | grep -E "Owner:|Valid from:|SHA1:|SHA256:" || true
 
       - name: Upload bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
@@ -99,11 +109,3 @@ jobs:
           name: FuwaStream-${{ env.VERSION_NAME }}-aab
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
-
-      - name: Print certificate fingerprints
-        # Copy-paste block for Play Console: the upload key fingerprint must match.
-        run: |
-          AAB=$(ls app/build/outputs/bundle/release/*.aab | head -1)
-          jarsigner -verify -certs "$AAB" 2>/dev/null | grep -A1 "X.509" | head -8 || true
-          KEYTOOL=$(command -v keytool)
-          "$KEYTOOL" -printcert -jarfile "$AAB" 2>/dev/null | grep -E "SHA256|SHA1|Owner|Valid" || true
