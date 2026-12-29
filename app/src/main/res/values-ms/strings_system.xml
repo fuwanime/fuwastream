@@ -41,4 +41,15 @@
     <string name="applock_grace_title">Kunci semula selepas</string>
     <string name="applock_grace_now">Setiap kali kembali</string>
     <string name="applock_grace_seconds">%1$d saat</string>
+    <string name="system_channel_digest_name">Ringkasan harian</string>
+    <string name="system_channel_digest_desc">Satu pemberitahuan sehari dengan episod dan bab baharu.</string>
+    <string name="system_digest_both">%1$d episod dan %2$d bab baharu</string>
+    <plurals name="system_digest_anime">
+        <item quantity="one">%1$d episod baharu</item>
+        <item quantity="other">%1$d episod baharu</item>
+    </plurals>
+    <plurals name="system_digest_manga">
+        <item quantity="one">%1$d bab baharu</item>
+        <item quantity="other">%1$d bab baharu</item>
+    </plurals>
 </resources>

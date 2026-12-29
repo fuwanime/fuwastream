@@ -63,6 +63,8 @@ data class AppSettings(
     val notifyOngoingAnime: Boolean = true,
     /** Release notifications for any ongoing manga (Comix). */
     val notifyNewChapters: Boolean = true,
+    /** One daily summary of new episodes and chapters instead of a ping per title. */
+    val notifyDailyDigest: Boolean = true,
     /** Notify when a newer app version is published on GitHub Releases. */
     val notifyAppUpdates: Boolean = true,
     /** Skip a marked opening without waiting for a tap. */
@@ -99,6 +101,9 @@ internal object Keys {
     val notifyNewEpisodes = booleanPreferencesKey("notify_new_episodes")
     val notifyOngoingAnime = booleanPreferencesKey("notify_ongoing_anime")
     val notifyNewChapters = booleanPreferencesKey("notify_new_chapters")
+    val notifyDailyDigest = booleanPreferencesKey("notify_daily_digest")
+    /** Timestamp the last digest covered; rows newer than this are reported next time. */
+    val digestSince = longPreferencesKey("digest_since")
     val autoSkipOp = booleanPreferencesKey("auto_skip_op")
     val jumpAheadButton = booleanPreferencesKey("jump_ahead_button")
     val mobileDataQuality = intPreferencesKey("mobile_data_quality")
@@ -298,6 +303,14 @@ class SettingsStore(private val context: Context) {
     suspend fun setNotifyNewEpisodes(enabled: Boolean) = context.dataStore.edit { it[Keys.notifyNewEpisodes] = enabled }
     suspend fun setNotifyOngoingAnime(enabled: Boolean) = context.dataStore.edit { it[Keys.notifyOngoingAnime] = enabled }
     suspend fun setNotifyNewChapters(enabled: Boolean) = context.dataStore.edit { it[Keys.notifyNewChapters] = enabled }
+
+    suspend fun setNotifyDailyDigest(enabled: Boolean) = context.dataStore.edit { it[Keys.notifyDailyDigest] = enabled }
+
+    /** Last moment the digest reported on; 0 means "nothing reported yet". */
+    suspend fun digestSince(): Long =
+        context.dataStore.data.map { it[Keys.digestSince] ?: 0L }.firstOrNull() ?: 0L
+
+    suspend fun setDigestSince(timestamp: Long) = context.dataStore.edit { it[Keys.digestSince] = timestamp }
     suspend fun setNotifyAppUpdates(enabled: Boolean) = context.dataStore.edit { it[Keys.notifyAppUpdates] = enabled }
     suspend fun setAutoSkipOp(enabled: Boolean) = context.dataStore.edit { it[Keys.autoSkipOp] = enabled }
     suspend fun setJumpAheadButton(enabled: Boolean) = context.dataStore.edit { it[Keys.jumpAheadButton] = enabled }
@@ -480,6 +493,7 @@ internal fun Preferences.toSettings(): AppSettings {
         notifyNewEpisodes = this[Keys.notifyNewEpisodes] ?: d.notifyNewEpisodes,
         notifyOngoingAnime = this[Keys.notifyOngoingAnime] ?: d.notifyOngoingAnime,
         notifyNewChapters = this[Keys.notifyNewChapters] ?: d.notifyNewChapters,
+        notifyDailyDigest = this[Keys.notifyDailyDigest] ?: d.notifyDailyDigest,
         notifyAppUpdates = this[Keys.notifyAppUpdates] ?: d.notifyAppUpdates,
         autoSkipOp = this[Keys.autoSkipOp] ?: d.autoSkipOp,
         jumpAheadButton = this[Keys.jumpAheadButton] ?: d.jumpAheadButton,

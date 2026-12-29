@@ -183,4 +183,13 @@
     <string name="pin_airing_unavailable">Waktu tayang belum diketahui atau sudah lewat</string>
     <string name="watch_msg_quality_found">Kualitas %1$s ditemukan</string>
     <string name="upcoming_failed">Gagal memuat data AniList</string>
+    <string name="watch_share_moment">Bagikan momen</string>
+    <string name="watch_share_failed">Tidak ada aplikasi untuk menerima gambar</string>
+    <string name="watch_cast_start">Putar ke TV</string>
+    <string name="watch_cast_stop">Hentikan cast</string>
+    <string name="share_title">Bagikan anime</string>
+    <string name="share_caption">Tonton anime %1$s di FuwaStream
+%2$s</string>
+    <string name="share_latest_episode">Terbaru episode %1$s</string>
+    <string name="share_failed">Tidak ada aplikasi untuk menerima gambar</string>
 </resources>

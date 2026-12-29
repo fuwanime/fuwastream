@@ -874,6 +874,7 @@ private fun FuwaNavHostBody(
                                     onOpenPicks = { nav.navigate(Routes.PICKS) },
                                     onOpenPicksList = { slug -> nav.navigate(Routes.picksDetail(slug)) },
                                     onEditPicksList = { slug -> nav.navigate(Routes.picksEdit(slug)) },
+                                    onStats = { nav.navigate(Routes.STATS) },
                                 )
                             }
                         }

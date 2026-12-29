@@ -384,4 +384,10 @@
     <string name="mine_source_order">Video source order</string>
     <string name="mine_source_order_desc">The top source is tried first for fallbacks and the 1080p upgrade. Default: best resolution first.</string>
     <string name="mine_source_order_reset">Reset</string>
+    <string name="mine_notify_digest">Daily digest</string>
+    <string name="mine_notify_digest_desc">One notification a day for all new episodes and chapters.</string>
+    <string name="mine_recap_active_weeks">%1$d weeks</string>
+    <string name="mine_recap_daily_avg">%1$d min</string>
+    <string name="mine_recap_per_day">average/day</string>
+    <string name="mine_recap_busiest">Busiest month: %1$s (%2$d min)</string>
 </resources>

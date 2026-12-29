@@ -68,6 +68,7 @@ import com.fuwanime.data.remote.NetworkStatus
 import com.fuwanime.data.remote.apiCacheClient
 import com.fuwanime.data.AppInstaller
 import com.fuwanime.data.UpdateRepository
+import com.fuwanime.data.notify.DailyDigestWorker
 import com.fuwanime.data.notify.EpisodeNotifyWorker
 import com.fuwanime.data.notify.ReleaseNotifyWorker
 import com.fuwanime.data.notify.MangaUpdateWorker
@@ -355,6 +356,7 @@ class FuwaApp : Application(), SingletonImageLoader.Factory {
         container.appScope.launch { container.remoteSources }
         EpisodeNotifyWorker.schedule(this)
         ReleaseNotifyWorker.schedule(this)
+        DailyDigestWorker.schedule(this)
         MangaUpdateWorker.schedule(this)
         AppUpdateWorker.schedule(this)
         container.appScope.launch {
