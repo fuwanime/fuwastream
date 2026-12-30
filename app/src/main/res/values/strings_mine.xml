@@ -378,4 +378,10 @@
     <string name="mine_source_order">Urutan sumber video</string>
     <string name="mine_source_order_desc">Sumber teratas dicoba duluan saat cari cadangan dan kualitas 1080p. Default: resolusi terbaik dulu.</string>
     <string name="mine_source_order_reset">Reset</string>
+    <string name="mine_notify_digest">Ringkasan harian</string>
+    <string name="mine_notify_digest_desc">Satu notifikasi sehari untuk semua episode dan chapter baru.</string>
+    <string name="mine_recap_active_weeks">%1$d minggu</string>
+    <string name="mine_recap_daily_avg">%1$d mnt</string>
+    <string name="mine_recap_per_day">rata-rata/hari</string>
+    <string name="mine_recap_busiest">Paling rajin: %1$s (%2$d menit)</string>
 </resources>

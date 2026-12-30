@@ -183,4 +183,13 @@
     <string name="pin_airing_unavailable">播出时间未知或已过</string>
     <string name="watch_msg_quality_found">已找到 %1$s 画质</string>
     <string name="upcoming_failed">AniList 数据加载失败</string>
+    <string name="watch_share_moment">分享这一刻</string>
+    <string name="watch_share_failed">没有应用可以接收此图片</string>
+    <string name="watch_cast_start">投屏到电视</string>
+    <string name="watch_cast_stop">停止投屏</string>
+    <string name="share_title">分享动画</string>
+    <string name="share_caption">在 FuwaStream 观看 %1$s
+%2$s</string>
+    <string name="share_latest_episode">最新第 %1$s 集</string>
+    <string name="share_failed">没有应用可以接收此图片</string>
 </resources>

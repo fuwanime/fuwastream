@@ -347,38 +347,127 @@ private val RecapMuted: Color @Composable get() = MaterialTheme.colorScheme.onSu
 private fun RecapCard(stats: WatchStats, monthYear: String) {
     val glowPrimary = RecapPrimary
     val glowPink = RecapPink
+    val res = LocalContext.current.resources
+    val locale = res.configuration.locales[0]
+    // Best day and best week come from the same arrays the charts use, so the card never disagrees
+    // with the numbers printed further up the screen.
+    val bestMonth = stats.monthly.maxByOrNull { it.minutes }
+    val totalDays = stats.monthly.count { it.minutes > 0 }
+    val averageMinutes = if (totalDays > 0) stats.monthly.sumOf { it.minutes } / totalDays else 0
     Box(
         Modifier
             .fillMaxWidth()
-            .aspectRatio(4f / 5f)
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.verticalGradient(listOf(RecapBg, RecapBgEnd)))
             .drawWithContent {
-                drawCircle(Brush.radialGradient(listOf(glowPrimary.copy(alpha = 0.20f), Color.Transparent), Offset(size.width * 0.8f, size.height * 0.25f), size.width * 0.6f), size.width * 0.6f, Offset(size.width * 0.8f, size.height * 0.25f))
-                drawCircle(Brush.radialGradient(listOf(glowPink.copy(alpha = 0.13f), Color.Transparent), Offset(size.width * 0.15f, size.height * 0.9f), size.width * 0.5f), size.width * 0.5f, Offset(size.width * 0.15f, size.height * 0.9f))
+                drawCircle(Brush.radialGradient(listOf(glowPrimary.copy(alpha = 0.22f), Color.Transparent), Offset(size.width * 0.82f, size.height * 0.18f), size.width * 0.62f), size.width * 0.62f, Offset(size.width * 0.82f, size.height * 0.18f))
+                drawCircle(Brush.radialGradient(listOf(glowPink.copy(alpha = 0.15f), Color.Transparent), Offset(size.width * 0.12f, size.height * 0.92f), size.width * 0.55f), size.width * 0.55f, Offset(size.width * 0.12f, size.height * 0.92f))
                 drawContent()
             }
             .padding(24.dp),
     ) {
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(color = RecapPrimary)) { append("fuwa") }
-                withStyle(SpanStyle(color = RecapText)) { append("stream") }
-            },
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Default,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = 22.sp,
-            modifier = Modifier.align(Alignment.TopStart),
-        )
-        Column(Modifier.align(Alignment.CenterStart), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.mine_recap_watch_time), color = RecapMuted, fontSize = 14.sp, fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold)
-            Text(watchTimeLabel(LocalContext.current.resources, stats.totalWatchedMs), color = RecapPrimary, fontSize = 40.sp, lineHeight = 44.sp, fontFamily = FontFamily.Default, fontWeight = FontWeight.ExtraBold)
-            Spacer(Modifier.height(10.dp))
-            RecapLine(pluralStringResource(R.plurals.mine_recap_episodes, stats.episodesFinished, stats.episodesFinished))
-            RecapLine(pluralStringResource(R.plurals.mine_recap_anime, stats.animeWatched, stats.animeWatched))
-            stats.topGenres.firstOrNull()?.let { RecapLine(stringResource(R.string.mine_recap_favorite, it)) }
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = RecapPrimary)) { append("fuwa") }
+                        withStyle(SpanStyle(color = RecapText)) { append("stream") }
+                    },
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 22.sp,
+                )
+                Text(
+                    monthYear,
+                    color = RecapMuted,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            // Headline number: the whole point of the card.
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    watchTimeLabel(res, stats.totalWatchedMs),
+                    color = RecapPrimary,
+                    fontSize = 44.sp,
+                    lineHeight = 46.sp,
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(
+                    stringResource(R.string.mine_recap_watch_time),
+                    color = RecapMuted,
+                    fontSize = 13.sp,
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            // Two-column fact grid: fills the card with numbers instead of three loose lines.
+            RecapFacts(
+                left = listOf(
+                    pluralStringResource(R.plurals.mine_recap_episodes, stats.episodesFinished, stats.episodesFinished) to stringResource(R.string.mine_stats_episodes_done),
+                    pluralStringResource(R.plurals.mine_recap_anime, stats.animeWatched, stats.animeWatched) to stringResource(R.string.mine_stats_anime),
+                ),
+                right = listOf(
+                    stringResource(R.string.mine_recap_active_weeks, stats.activeWeeks) to stringResource(R.string.mine_stats_active_weeks),
+                    stringResource(R.string.mine_recap_daily_avg, averageMinutes) to stringResource(R.string.mine_recap_per_day),
+                ),
+            )
+            if (stats.topGenres.isNotEmpty()) {
+                // Genre "chips" drawn as text so the card has no interactive parts.
+                Text(
+                    stats.topGenres.take(3).joinToString("  ·  "),
+                    color = RecapText.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            bestMonth?.takeIf { it.minutes > 0 }?.let {
+                Text(
+                    stringResource(R.string.mine_recap_busiest, shortMonth(res, it.month), it.minutes),
+                    color = RecapMuted,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Default,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "stream.fuwanime.cyou",
+                color = RecapMuted.copy(alpha = 0.75f),
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Default,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.align(Alignment.End),
+            )
         }
-        Text(monthYear, color = RecapMuted, fontSize = 13.sp, fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.BottomStart))
+    }
+}
+
+/** Two columns of value/label facts; the card had room for numbers that were never shown. */
+@Composable
+private fun RecapFacts(
+    left: List<Pair<String, String>>,
+    right: List<Pair<String, String>>,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            left.forEach { (value, label) -> RecapFact(value, label) }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            right.forEach { (value, label) -> RecapFact(value, label) }
+        }
+    }
+}
+
+@Composable
+private fun RecapFact(value: String, label: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(value, color = RecapText, fontSize = 17.sp, fontFamily = FontFamily.Default, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = RecapMuted, fontSize = 11.sp, fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium)
     }
 }
 

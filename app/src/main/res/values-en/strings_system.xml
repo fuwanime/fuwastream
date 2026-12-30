@@ -43,4 +43,15 @@
     <string name="applock_grace_title">Lock again after</string>
     <string name="applock_grace_now">Every time I return</string>
     <string name="applock_grace_seconds">%1$d s</string>
+    <string name="system_channel_digest_name">Daily digest</string>
+    <string name="system_channel_digest_desc">One notification a day with new episodes and chapters.</string>
+    <string name="system_digest_both">%1$d new episodes and %2$d new chapters</string>
+    <plurals name="system_digest_anime">
+        <item quantity="one">%1$d new episode</item>
+        <item quantity="other">%1$d new episodes</item>
+    </plurals>
+    <plurals name="system_digest_manga">
+        <item quantity="one">%1$d new chapter</item>
+        <item quantity="other">%1$d new chapters</item>
+    </plurals>
 </resources>

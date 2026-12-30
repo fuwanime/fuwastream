@@ -135,6 +135,8 @@ fun ProfileRoute(
     onOpenPicks: () -> Unit = {},
     onOpenPicksList: (String) -> Unit = {},
     onEditPicksList: (String) -> Unit = {},
+    /** Opens the full statistics screen; the card on this page only shows a summary. */
+    onStats: () -> Unit = {},
 ) {
     val vm: ProfileViewModel = fuwaViewModel { c, _ -> ProfileViewModel(c.profileRepository, c.leaderboardApi) }
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -239,7 +241,7 @@ fun ProfileRoute(
             item { Text(stringResource(R.string.profile_levels_header), style = MaterialTheme.typography.titleMedium) }
             item(key = "levelPath") { LevelPathCard(p) }
             item { Text(stringResource(R.string.mine_stats_title), style = MaterialTheme.typography.titleMedium) }
-            item(key = "stats") { StatsCard(p) }
+            item(key = "stats") { StatsCard(p, onStats) }
             item { Text(stringResource(R.string.profile_borders_header), style = MaterialTheme.typography.titleMedium) }
             if (ProfileRules.BORDER_SUPPORTER !in p.unlockedBorders) {
                 item(key = "supporterClaim") {
@@ -421,11 +423,12 @@ private fun LevelPathCard(p: ProfileUi) {
 
 /** Watch statistics filling the space the quest cards used to take: totals, today's XP, streak, last seven days. */
 @Composable
-private fun StatsCard(p: ProfileUi) {
+private fun StatsCard(p: ProfileUi, onStats: () -> Unit) {
     val res = LocalContext.current.resources
     val s = p.stats
     val todayActive = s.todayWatchedMs >= ProfileRules.STREAK_DAY_MIN_MS
-    Card(Modifier.fillMaxWidth()) {
+    // The card is a doorway to the full stats screen, so the whole surface is the tap target.
+    Card(onClick = onStats, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatCell(stringResource(R.string.mine_stats_total), watchTimeLabel(res, s.watchedMs), Modifier.weight(1f))

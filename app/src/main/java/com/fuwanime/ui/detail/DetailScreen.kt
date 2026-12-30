@@ -97,6 +97,7 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -180,7 +181,10 @@ import com.fuwanime.ui.components.FuwaChip
 import com.fuwanime.ui.components.PersonalRatingNoteCard
 import com.fuwanime.ui.components.NetImage
 import com.fuwanime.ui.components.PosterRow
+import com.fuwanime.ui.comments.CommentsSection
 import com.fuwanime.ui.components.SectionHeader
+import com.fuwanime.ui.share.ShareTitleDialog
+import com.fuwanime.ui.share.shareCardFor
 import com.fuwanime.ui.components.SkeletonBox
 import com.fuwanime.ui.components.fadeToBackground
 import com.fuwanime.util.compactNumber
@@ -267,6 +271,7 @@ private fun DetailScreen(
     val stagger = rememberStaggerState()
     var collectionDialog by rememberSaveable { mutableStateOf(false) }
     var notificationDialog by rememberSaveable { mutableStateOf(false) }
+    var shareTarget by remember { mutableStateOf<com.fuwanime.data.Anime?>(null) }
     var addToListDialog by rememberSaveable { mutableStateOf(false) }
     val lists by vm.lists.collectAsStateWithLifecycle()
     val listMemberships by vm.listMemberships.collectAsStateWithLifecycle()
@@ -730,7 +735,34 @@ private fun DetailScreen(
         val solid by remember(solidThresholdPx) {
             derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > solidThresholdPx }
         }
-        DetailTopBar(solid, anime?.title.orEmpty(), onBack, hazeState)
+        DetailTopBar(
+            solid = solid,
+            title = anime?.title.orEmpty(),
+            onBack = onBack,
+            hazeState = hazeState,
+            onShare = anime?.let { a -> { shareTarget = a } },
+        )
+    }
+
+    shareTarget?.let { a ->
+        ShareTitleDialog(
+            content = shareCardFor(
+                title = a.title,
+                poster = a.poster.ifBlank { a.cover },
+                genres = a.genres,
+                id = a.id,
+                metaLine = listOf(a.type, a.displayYear, a.status.lowercase().replaceFirstChar { it.uppercase() })
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · "),
+                // latestEpisode is series-level (not the loaded page), so it stays right when a
+                // long series is paged.
+                episodeLine = state.latestEpisode?.let { latest ->
+                    val label = if (latest % 1.0 == 0.0) latest.toLong().toString() else latest.toString()
+                    stringResource(R.string.share_latest_episode, label)
+                },
+            ),
+            onDismiss = { shareTarget = null },
+        )
     }
 
     if (collectionDialog) {
@@ -1288,7 +1320,14 @@ private fun EpisodeSkeleton() {
 }
 
 @Composable
-private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, hazeState: HazeState) {
+private fun DetailTopBar(
+    solid: Boolean,
+    title: String,
+    onBack: () -> Unit,
+    hazeState: HazeState,
+    /** Null hides the action (payload not loaded yet, so there is nothing to share). */
+    onShare: (() -> Unit)?,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -1311,8 +1350,19 @@ private fun DetailTopBar(solid: Boolean, title: String, onBack: () -> Unit, haze
                 style = MaterialTheme.typography.titleMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+                modifier = Modifier.padding(start = 8.dp, end = 16.dp).weight(1f, fill = false),
             )
+        }
+        // Takes the rest of the row so the action sits at the trailing edge, mirroring the back button.
+        Spacer(Modifier.weight(1f))
+        if (onShare != null) {
+            IconButton(
+                onClick = onShare,
+                colors = IconButtonDefaults.iconButtonColors(
+                    containerColor = if (solid) Color.Transparent else Color.Black.copy(alpha = 0.4f),
+                    contentColor = if (solid) MaterialTheme.colorScheme.onSurface else Color.White,
+                ),
+            ) { Icon(Icons.Rounded.Share, stringResource(R.string.share_title)) }
         }
     }
 }

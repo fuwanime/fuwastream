@@ -269,6 +269,9 @@ class LibraryRepository(private val db: FuwaDatabase, private val incognito: Inc
 
     suspend fun markUpdatesSeen() = updateDao.markAllSeen()
 
+    /** Feed rows discovered after [since], used by the daily digest. */
+    suspend fun updatesSince(since: Long): List<LibraryUpdateEntity> = updateDao.since(since)
+
     suspend fun clearUpdates() = updateDao.clear()
 
     /** Deletes every locally stored personal row; used by "Hapus semua data". */

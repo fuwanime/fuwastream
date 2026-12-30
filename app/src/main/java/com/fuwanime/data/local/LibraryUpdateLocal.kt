@@ -35,6 +35,10 @@ interface LibraryUpdateDao {
     @Query("SELECT COUNT(*) FROM library_update WHERE seen = 0")
     fun observeUnseenCount(): Flow<Int>
 
+    /** Rows discovered after [since]; the daily digest reads this instead of hitting the network. */
+    @Query("SELECT * FROM library_update WHERE foundAt > :since ORDER BY foundAt DESC")
+    suspend fun since(since: Long): List<LibraryUpdateEntity>
+
     /** IGNORE so a row found again keeps its seen flag. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAll(rows: List<LibraryUpdateEntity>)

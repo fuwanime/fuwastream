@@ -18,6 +18,7 @@ import com.fuwanime.data.backup.BackupOutcome
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Backup
@@ -140,6 +141,7 @@ import com.fuwanime.data.manga.MangaDownloadRepository
 import com.fuwanime.data.local.AppSettings
 import com.fuwanime.data.local.SettingsStore
 import com.fuwanime.data.local.ThemeMode
+import com.fuwanime.data.notify.DailyDigestWorker
 import com.fuwanime.data.notify.EpisodeNotifier
 import com.fuwanime.data.notify.EpisodeNotifyWorker
 import com.fuwanime.data.notify.NotificationAccess
@@ -507,6 +509,26 @@ fun SettingsRoute(onBack: () -> Unit, onOpenLegal: (String) -> Unit, onOpenProfi
                 ) { enabled ->
                     if (enabled) enableNotifications { vm.update { setNotifyNewEpisodes(true) } }
                     else vm.update { setNotifyNewEpisodes(false) }
+                }
+            }
+            item {
+                // Digest sits above the per-title switches on purpose: it is the recommended way to
+                // stay informed without a ping per show.
+                SwitchRow(
+                    Icons.Rounded.MarkEmailRead,
+                    stringResource(R.string.mine_notify_digest),
+                    stringResource(R.string.mine_notify_digest_desc),
+                    s.notifyDailyDigest,
+                ) { enabled ->
+                    if (enabled) {
+                        enableNotifications {
+                            vm.update { setNotifyDailyDigest(true) }
+                            DailyDigestWorker.schedule(context)
+                        }
+                    } else {
+                        vm.update { setNotifyDailyDigest(false) }
+                        DailyDigestWorker.cancel(context)
+                    }
                 }
             }
             item {
