@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { pool } from "../db/pool.js";
 import { requireAuth } from "../lib/authMiddleware.js";
+import { recomputeWatchTotals } from "../services/community/watchLeaderboard.js";
 
 export const SYNCABLE_ENTITIES = [
   "favorites",
@@ -90,6 +91,12 @@ export async function syncRoutes(app: FastifyInstance): Promise<void> {
       throw err;
     } finally {
       client.release();
+    }
+
+    // The watch leaderboard is derived from these rows, so a push that actually changed something
+    // refreshes the caller's totals. Fire-and-forget: the push response must not wait on it.
+    if (acceptedCount > 0) {
+      void recomputeWatchTotals(userId).catch(() => {});
     }
 
     return { serverTime, acceptedCount };

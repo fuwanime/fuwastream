@@ -390,4 +390,14 @@
     <string name="mine_recap_daily_avg">%1$d min</string>
     <string name="mine_recap_per_day">average/day</string>
     <string name="mine_recap_busiest">Busiest month: %1$s (%2$d min)</string>
+    <string name="leaderboard_watch_title">Viewer board</string>
+    <string name="leaderboard_watch_time_tab">Watch time</string>
+    <string name="leaderboard_watch_streak_tab">Streak</string>
+    <string name="leaderboard_streak_days">%1$d days</string>
+    <string name="leaderboard_your_rank">Your rank</string>
+    <string name="leaderboard_unranked">Not ranked</string>
+    <string name="leaderboard_hide_me">Hide me</string>
+    <string name="leaderboard_hide_me_desc">Your name will not appear on the viewer board.</string>
+    <string name="leaderboard_watch_empty">Nobody is on the board yet. Watch something, then sync.</string>
+    <string name="leaderboard_watch_entry_desc">See who has watched the most and holds the longest streak.</string>
 </resources>

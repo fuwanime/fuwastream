@@ -92,6 +92,9 @@ class AccountApiClient(
     private val followResponseAdapter = moshi.adapter(FollowResponse::class.java)
     private val followPageAdapter = moshi.adapter(FollowPage::class.java)
     private val activityPageAdapter = moshi.adapter(ActivityPage::class.java)
+    private val watchBoardAdapter = moshi.adapter(com.fuwanime.data.leaderboard.WatchLeaderboardResponse::class.java)
+    private val watchRefreshAdapter = moshi.adapter(com.fuwanime.data.leaderboard.WatchRefreshResponse::class.java)
+    private val leaderboardSettingsAdapter = moshi.adapter(com.fuwanime.data.leaderboard.LeaderboardSettings::class.java)
     private val listAnalyticsAdapter = moshi.adapter(ListAnalytics::class.java)
     private val errAdapter = moshi.adapter(ApiErrorResponse::class.java)
 
@@ -640,6 +643,52 @@ class AccountApiClient(
         val req = Request.Builder().url(url).header("Authorization", "Bearer ${auth.accessToken}").get().build()
         execute(authedClient, req, listAnalyticsAdapter)
     }
+
+    /** Community watch leaderboard; [board] is "time" or "streak". Works signed out (no standing). */
+    suspend fun watchLeaderboard(board: com.fuwanime.data.leaderboard.WatchBoard): AccountResult<com.fuwanime.data.leaderboard.WatchLeaderboardResponse> =
+        withContext(Dispatchers.IO) {
+            val auth = authStore.current()
+            val url = "${baseUrl(auth?.serverUrl)}/api/v1/community/leaderboard/watch?board=${board.wire}"
+            val req = Request.Builder().url(url).optionalAuth().get().build()
+            execute(if (auth != null) authedClient else rawClient, req, watchBoardAdapter)
+        }
+
+    /** Recomputes the caller's totals from their synced days and returns both standings. */
+    suspend fun refreshWatchLeaderboard(): AccountResult<com.fuwanime.data.leaderboard.WatchRefreshResponse> =
+        withContext(Dispatchers.IO) {
+            val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+            val req = Request.Builder()
+                .url("${baseUrl(auth.serverUrl)}/api/v1/community/leaderboard/watch/refresh")
+                .header("Authorization", "Bearer ${auth.accessToken}")
+                .post("{}".toRequestBody(jsonMediaType))
+                .build()
+            execute(authedClient, req, watchRefreshAdapter)
+        }
+
+    suspend fun leaderboardSettings(): AccountResult<com.fuwanime.data.leaderboard.LeaderboardSettings> =
+        withContext(Dispatchers.IO) {
+            val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+            val req = Request.Builder()
+                .url("${baseUrl(auth.serverUrl)}/api/v1/community/leaderboard/watch/settings")
+                .header("Authorization", "Bearer ${auth.accessToken}")
+                .get()
+                .build()
+            execute(authedClient, req, leaderboardSettingsAdapter)
+        }
+
+    suspend fun setLeaderboardOptOut(optOut: Boolean): AccountResult<com.fuwanime.data.leaderboard.LeaderboardSettings> =
+        withContext(Dispatchers.IO) {
+            val auth = authStore.current() ?: return@withContext AccountResult.Error(401, "Not logged in")
+            val body = leaderboardSettingsAdapter.toJson(
+                com.fuwanime.data.leaderboard.LeaderboardSettings(optOut = optOut)
+            ).toRequestBody(jsonMediaType)
+            val req = Request.Builder()
+                .url("${baseUrl(auth.serverUrl)}/api/v1/community/leaderboard/watch/settings")
+                .header("Authorization", "Bearer ${auth.accessToken}")
+                .post(body)
+                .build()
+            execute(authedClient, req, leaderboardSettingsAdapter)
+        }
 
     private companion object {
         val EMPTY_BODY = ByteArray(0).toRequestBody(null)

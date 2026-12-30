@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
@@ -137,6 +139,8 @@ fun ProfileRoute(
     onEditPicksList: (String) -> Unit = {},
     /** Opens the full statistics screen; the card on this page only shows a summary. */
     onStats: () -> Unit = {},
+    /** Opens the community viewer boards; null hides the row (signed out). */
+    onLeaderboard: (() -> Unit)? = null,
 ) {
     val vm: ProfileViewModel = fuwaViewModel { c, _ -> ProfileViewModel(c.profileRepository, c.leaderboardApi) }
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -242,6 +246,9 @@ fun ProfileRoute(
             item(key = "levelPath") { LevelPathCard(p) }
             item { Text(stringResource(R.string.mine_stats_title), style = MaterialTheme.typography.titleMedium) }
             item(key = "stats") { StatsCard(p, onStats) }
+            if (onLeaderboard != null) {
+                item(key = "leaderboard") { LeaderboardEntryCard(onLeaderboard) }
+            }
             item { Text(stringResource(R.string.profile_borders_header), style = MaterialTheme.typography.titleMedium) }
             if (ProfileRules.BORDER_SUPPORTER !in p.unlockedBorders) {
                 item(key = "supporterClaim") {
@@ -469,6 +476,41 @@ private fun StatsCard(p: ProfileUi, onStats: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             WeekBars(s.weekMs, s.today)
+        }
+    }
+}
+
+/** Doorway to the community viewer boards; a full row because it is a destination, not a stat. */
+@Composable
+private fun LeaderboardEntryCard(onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                Icons.Rounded.EmojiEvents,
+                null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.leaderboard_watch_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    stringResource(R.string.leaderboard_watch_entry_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

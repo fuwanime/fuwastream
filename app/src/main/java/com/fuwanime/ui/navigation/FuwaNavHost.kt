@@ -188,6 +188,7 @@ import com.fuwanime.ui.community.PicksDetailRoute
 import com.fuwanime.ui.community.PicksEditorRoute
 import com.fuwanime.ui.community.PicksRoute
 import com.fuwanime.ui.settings.SettingsRoute
+import com.fuwanime.ui.leaderboard.WatchLeaderboardRoute
 import com.fuwanime.ui.stats.StatsRoute
 import com.fuwanime.ui.transfer.QrExportRoute
 import com.fuwanime.ui.transfer.QrScanRoute
@@ -207,6 +208,7 @@ internal object Routes {
     const val UPDATES = "updates"
     const val PROFILE = "profile"
     const val LEADERBOARD = "leaderboard"
+    const val WATCH_LEADERBOARD = "watch_leaderboard"
     const val PICKS = "picks"
     const val PICKS_DETAIL = "picks_detail/{slug}"
     const val PICKS_PUBLISH = "picks_publish"
@@ -875,10 +877,19 @@ private fun FuwaNavHostBody(
                                     onOpenPicksList = { slug -> nav.navigate(Routes.picksDetail(slug)) },
                                     onEditPicksList = { slug -> nav.navigate(Routes.picksEdit(slug)) },
                                     onStats = { nav.navigate(Routes.STATS) },
+                                    onLeaderboard = { nav.navigate(Routes.WATCH_LEADERBOARD) },
                                 )
                             }
                         }
                         composable(Routes.LEADERBOARD) { Scoped { LeaderboardRoute(onBack = { nav.popBackStack() }) } }
+                        composable(Routes.WATCH_LEADERBOARD) {
+                            Scoped {
+                                WatchLeaderboardRoute(
+                                    onBack = { nav.popBackStack() },
+                                    onOpenProfile = { username -> nav.navigate(Routes.communityProfile(username)) },
+                                )
+                            }
+                        }
                         composable(Routes.PICKS) {
                             Scoped {
                                 PicksRoute(
