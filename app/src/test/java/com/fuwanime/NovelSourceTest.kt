@@ -11,6 +11,7 @@ import okhttp3.mockwebserver.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -115,5 +116,66 @@ class NovelSourceTest {
     @Test fun anHttpErrorThrows() {
         val e = assertThrows(IOException::class.java) { runBlocking { source.detail("missing") } }
         assertEquals("HTTP 500 untuk /novel/missing", e.message)
+    }
+
+    /**
+     * The real site throttles after ~20 rapid chapter-list calls and answers 429. Two things must
+     * hold: a 429 is retried rather than thrown, and a group that still fails does not discard the
+     * chapters collected before it.
+     */
+    @Test fun aRateLimitedGroupIsRetriedInsteadOfKillingTheList() = runBlocking {
+        val throttled = MockWebServer()
+        var chapterCalls = 0
+        throttled.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    path == "/novel/$slug" -> MockResponse().setBody(res("detail.html"))
+                    path.contains("/chapters?") -> {
+                        chapterCalls++
+                        // First call for a group is throttled, the retry succeeds.
+                        if (chapterCalls == 2) MockResponse().setResponseCode(429) else
+                            if (path.contains("from=1&")) MockResponse().setBody(res("chapters-1-25.json"))
+                            else MockResponse().setBody(res("chapters-26-50.json"))
+                    }
+                    else -> MockResponse().setResponseCode(500)
+                }
+            }
+        }
+        throttled.start()
+        try {
+            val local = NovelSource(OkHttpClient(), base = { throttled.url("/").toString().trimEnd('/') })
+            val list = local.chapters(slug)
+            // The throttled group was retried, so every chapter still arrives.
+            assertEquals(listOf(27, 26, 3, 2, 1), list.map { it.number })
+            assertTrue("the 429 was retried", chapterCalls >= 3)
+        } finally {
+            throttled.shutdown()
+        }
+    }
+
+    @Test fun aGroupThatStaysRateLimitedKeepsTheEarlierChapters() = runBlocking {
+        val throttled = MockWebServer()
+        throttled.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.path.orEmpty()
+                return when {
+                    path == "/novel/$slug" -> MockResponse().setBody(res("detail.html"))
+                    path.contains("from=1&") -> MockResponse().setBody(res("chapters-1-25.json"))
+                    // Every retry of the second group is throttled.
+                    path.contains("/chapters?") -> MockResponse().setResponseCode(429)
+                    else -> MockResponse().setResponseCode(500)
+                }
+            }
+        }
+        throttled.start()
+        try {
+            val local = NovelSource(OkHttpClient(), base = { throttled.url("/").toString().trimEnd('/') })
+            val list = local.chapters(slug)
+            // Only the first group survives; the walk must not throw away what it already had.
+            assertEquals(listOf(3, 2, 1), list.map { it.number })
+        } finally {
+            throttled.shutdown()
+        }
     }
 }

@@ -17,11 +17,25 @@ class NovelSource(private val client: OkHttpClient, private val base: () -> Stri
     private suspend fun get(path: String): String = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(base() + path).header("User-Agent", UA)
             .header("Accept-Language", "id,en;q=0.8").build()
-        client.newCall(req).execute().use { res ->
-            val body = res.body?.string().orEmpty()
-            if (!res.isSuccessful) throw IOException("HTTP ${res.code} untuk $path")
-            body
+        var attempt = 0
+        while (true) {
+            val res = client.newCall(req).execute()
+            res.use {
+                val body = it.body?.string().orEmpty()
+                if (it.isSuccessful) return@withContext body
+                // The chapter-list walk issues ~24 requests back to back and the site starts
+                // answering 429 after roughly 20; the window clears in about a minute.
+                if (it.code == 429 && attempt < MAX_429_RETRIES) {
+                    attempt++
+                    val wait = RETRY_BASE_MS * attempt
+                    Thread.sleep(wait)
+                    continue
+                }
+                throw IOException("HTTP ${it.code} untuk $path")
+            }
         }
+        @Suppress("UNREACHABLE_CODE")
+        ""
     }
 
     suspend fun browse(page: Int = 1): List<Novel> =
@@ -59,7 +73,13 @@ class NovelSource(private val client: OkHttpClient, private val base: () -> Stri
         var from = 1
         while (from <= maxTo) {
             val to = from + 24
-            val json = runCatching { get("/novel/$slug/chapters?from=$from&to=$to") }.getOrNull() ?: break
+            // A failed group must not throw away the chapters already collected; get() retries a
+            // 429, and anything that still fails is skipped so the rest of the list still loads.
+            val json = runCatching { get("/novel/$slug/chapters?from=$from&to=$to") }.getOrNull()
+            if (json == null) {
+                from = to + 1
+                continue
+            }
             runCatching {
                 val arr = org.json.JSONObject(json).optJSONArray("chapters") ?: return@runCatching
                 for (i in 0 until arr.length()) {
@@ -144,6 +164,9 @@ class NovelSource(private val client: OkHttpClient, private val base: () -> Stri
 
     companion object {
         const val BASE = "https://ranahnovel.com"
+        /** The site 429s after ~20 rapid requests; back off and retry rather than losing the list. */
+        private const val MAX_429_RETRIES = 3
+        private const val RETRY_BASE_MS = 15_000L
         private const val UA = "Mozilla/5.0 (Linux; Android 10)"
         private const val CARD = "class=\"card novel-card"
         private val SLUG = Regex("""href="/novel/([^/"?]+)"""")
