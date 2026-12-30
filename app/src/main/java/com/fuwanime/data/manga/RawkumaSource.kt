@@ -5,7 +5,6 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
-import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -35,9 +34,6 @@ class RawkumaSource(
     private val moshi = com.squareup.moshi.Moshi.Builder().build()
     private val mapAdapter = moshi.adapter(Map::class.java)
 
-    @Volatile private var searchNonce: String? = null
-    @Volatile private var searchNonceAt = 0L
-
     private suspend fun get(url: String, referer: String = "$base/"): String? = runSuspendCatching {
         val req = Request.Builder().url(url)
             .header("User-Agent", UA)
@@ -47,16 +43,6 @@ class RawkumaSource(
         body(req)
     }.getOrNull()?.takeIf { it.length > 300 && "Just a moment" !in it }
 
-    private suspend fun post(url: String, form: Map<String, String>): String? = runSuspendCatching {
-        val req = Request.Builder().url(url)
-            .post(FormBody.Builder().apply { form.forEach { (k, v) -> add(k, v) } }.build())
-            .header("User-Agent", UA)
-            .header("Referer", "$base/library/")
-            .header("Accept-Language", "en-US,en;q=0.9")
-            .build()
-        body(req)
-    }.getOrNull()?.takeIf { "Just a moment" !in it }
-
     private suspend fun body(req: Request): String? {
         val call = client.newCall(req)
         call.timeout().timeout(NETWORK_TIMEOUT_MS, TimeUnit.MILLISECONDS)
@@ -65,7 +51,8 @@ class RawkumaSource(
 
     suspend fun browse(page: Int = 1): MangaPage {
         val pageNum = page.coerceAtLeast(1)
-        val html = get("$base/latest-update/?the_page=$pageNum${matureQuery()}", "$base/latest-update/")
+        // /latest-update/ now answers 404; the catalogue is the /library/ page.
+        val html = get("$base/library/?page=$pageNum${matureQuery()}", "$base/library/")
             ?: return MangaPage(emptyList(), 0, 0)
         val items = parseList(html)
         return MangaPage(items, items.size, (pageNum - 1) * 24)
@@ -74,13 +61,11 @@ class RawkumaSource(
     suspend fun search(query: String): List<Manga> {
         val q = query.trim()
         if (q.isBlank()) return emptyList()
-        repeat(2) { attempt ->
-            val nonce = nonce(force = attempt > 0) ?: return@repeat
-            val html = post("$base/wp-admin/admin-ajax.php?nonce=$nonce&action=search", mapOf("query" to q))
-                ?: return@repeat
-            if (html.trim() !in setOf("0", "-1")) return parseSearch(html)
-        }
-        return emptyList()
+        // The site moved search from the WordPress admin-ajax endpoint to a server-rendered
+        // /search?q= page; the nonce the old path needed is no longer emitted on /library/.
+        val html = get("$base/search?q=${java.net.URLEncoder.encode(q, "UTF-8")}", "$base/library/")
+            ?: return emptyList()
+        return parseSearch(html)
     }
 
     override suspend fun find(names: List<String>): Manga? {
@@ -97,14 +82,14 @@ class RawkumaSource(
     override suspend fun detail(id: String): Manga {
         val slug = slugOf(id)
         if (slug.isBlank()) throw IllegalStateException("Manga not found")
-        val html = get("$base/manga/$slug/") ?: throw IllegalStateException("Manga not found")
+        val html = get("$base/series/$slug") ?: throw IllegalStateException("Manga not found")
         return parseDetail(html, slug)
     }
 
     override suspend fun chapters(id: String): List<MangaChapter> {
         val slug = slugOf(id)
         if (slug.isBlank()) return emptyList()
-        val html = get("$base/manga/$slug/") ?: return emptyList()
+        val html = get("$base/series/$slug") ?: return emptyList()
         return pickChapters(parseChapters(html, slug), "ja")
     }
 
@@ -113,20 +98,29 @@ class RawkumaSource(
         val slug = raw.substringBefore('|').trim()
         val chapterSlug = raw.substringAfter('|', "").trim().trim('/')
         if (slug.isBlank() || chapterSlug.isBlank()) return emptyList()
-        val html = get("$base/manga/$slug/$chapterSlug/", "$base/manga/$slug/") ?: return emptyList()
+        val html = get("$base/series/$slug/chapter/$chapterSlug", "$base/series/$slug") ?: return emptyList()
         return parsePages(html)
     }
 
     internal fun parseList(html: String): List<Manga> {
         val out = LinkedHashMap<String, Manga>()
-        val titleRe = Regex("""(?s)<a[^>]+href="${Regex.escape(base)}/manga/([^"/]+)/"[^>]*>\s*<h1[^>]*>(.*?)</h1>""")
+        // Nuxt cards: <article class="card"><a href="/series/<slug>"><img src=... alt="X cover"></a>
+        // <a class="title mangaLink" href="/series/<slug>">X</a>. Old /manga/ + <h1> markup is gone.
+        val titleRe = Regex("""(?s)<a[^>]+href="(?:${Regex.escape(base)})?/series/([^"/]+)[^"]*"[^>]*class="[^"]*\btitle\b[^"]*"[^>]*>(.*?)</a>""")
         for (m in titleRe.findAll(html)) {
             val slug = m.groupValues[1]
-            val title = htmlLine(m.groupValues[2])
+            // Nuxt alt text is "<title> cover"; the anchor text is the clean title, so drop a
+            // trailing " cover" if the fallback picked the alt up.
+            val title = htmlLine(m.groupValues[2]).replace(Regex("""\s+cover$""", RegexOption.IGNORE_CASE), "").trim()
             if (title.isBlank() || slug in out) continue
+            // The old theme put the status line above the title anchor; the Nuxt card puts it in
+            // .cardBody below it, so look both ways and take the nearest match.
+            val after = html.substring(m.range.last + 1, (m.range.last + 1 + 1_500).coerceAtMost(html.length))
             val before = html.substring((m.range.first - 6_000).coerceAtLeast(0), m.range.first)
             val statusText = Regex(""">\s*(Ongoing|Completed|Hiatus|Cancelled)\s*<""", RegexOption.IGNORE_CASE)
-                .findAll(before).lastOrNull()?.groupValues?.get(1)
+                .find(after)?.groupValues?.get(1)
+                ?: Regex(""">\s*(Ongoing|Completed|Hiatus|Cancelled)\s*<""", RegexOption.IGNORE_CASE)
+                    .findAll(before).lastOrNull()?.groupValues?.get(1)
             out[slug] = Manga(
                 id = idFor(slug),
                 title = title,
@@ -144,17 +138,24 @@ class RawkumaSource(
 
     internal fun parseSearch(html: String): List<Manga> {
         val out = LinkedHashMap<String, Manga>()
-        val linkRe = Regex("""(?s)<a[^>]+href="${Regex.escape(base)}/manga/([^"/]+)/"[^>]*>(.*?)</a>""")
+        // Nuxt search results use the same card markup as the catalogue: /series/<slug> links and
+        // an <a class="title mangaLink"> anchor; there is no <h3> heading any more.
+        val linkRe = Regex("""(?s)<a[^>]+href="(?:${Regex.escape(base)})?/series/([^"/]+)[^"]*"[^>]*>(.*?)</a>""")
         for (m in linkRe.findAll(html)) {
             val slug = m.groupValues[1]
-            if (slug in setOf("manga", "genre", "library")) continue
+            if (slug in setOf("series", "genre", "library")) continue
             val block = m.groupValues[2]
-            val title = Regex("""(?s)<h3[^>]*>(.*?)</h3>""").find(block)?.groupValues?.get(1)?.let(::htmlLine)
+            val rawTitle = Regex("""(?s)<h3[^>]*>(.*?)</h3>""").find(block)?.groupValues?.get(1)?.let(::htmlLine)
                 ?: Regex("""<img[^>]+alt="([^"]+)"""", RegexOption.IGNORE_CASE).find(block)
                     ?.groupValues?.get(1)?.let(::htmlLine)
+                ?: htmlLine(block).takeIf { it.isNotBlank() }
                 ?: continue
+            // Nuxt card alt text is "<title> cover"; strip the suffix whichever path produced it.
+            val title = rawTitle.replace(Regex("""\s+cover$""", RegexOption.IGNORE_CASE), "").trim()
             if (title.isBlank() || slug in out) continue
             val cover = Regex("""<img[^>]+>""").find(block)?.value?.let(::imgSrc)?.let(::absUrl)
+                ?: Regex("""<img[^>]+src="(https://cdn\.rawkuma\.com/[^"]+)"""", RegexOption.IGNORE_CASE)
+                    .find(html)?.groupValues?.get(1)
             out[slug] = Manga(
                 id = idFor(slug),
                 title = title,
@@ -215,19 +216,20 @@ class RawkumaSource(
     }
 
     internal fun parseChapters(html: String, slug: String): List<MangaChapter> {
-        val starts = Regex("""data-chapter-number="([^"]*)"""").findAll(html).toList()
+        // Nuxt chapter rows no longer carry data-chapter-number: each row is a
+        // <div class="chapterRowV11"> holding <a href="/series/<slug>/chapter/<n>">Chapter <n></a>.
+        val starts = Regex("""class="[^"]*chapterRowV11[^"]*"""").findAll(html).toList()
         val out = ArrayList<MangaChapter>(starts.size)
         for ((i, m) in starts.withIndex()) {
             val end = starts.getOrNull(i + 1)?.range?.first ?: minOf(html.length, m.range.first + 5_000)
             val block = html.substring(m.range.first, end)
-            val href = Regex("""href="(${Regex.escape(base)}/manga/[^"/]+/chapter-[^"]+/?)"""")
+            val href = Regex("""href="((?:${Regex.escape(base)})?/series/[^"/]+/chapter/[^"]+)""")
                 .find(block)?.groupValues?.get(1)?.trim() ?: continue
             val chapterSlug = href.trimEnd('/').substringAfterLast('/')
-            val label = Regex("""<span>\s*Chapter\s*([^<]*)</span>""").find(block)?.groupValues?.get(1)?.trim()
-            val number = m.groupValues[1].trim().ifBlank {
-                Regex("""^([0-9]+(?:\.[0-9]+)?)""").find(label.orEmpty())?.groupValues?.get(1)
-                    ?: Regex("""chapter-([0-9]+(?:\.[0-9]+)?)""").find(chapterSlug)?.groupValues?.get(1)
-            }
+            val label = Regex("""class="[^"]*chapterMainLink[^"]*"[^>]*>\s*Chapter\s*([^<]*)<""")
+                .find(block)?.groupValues?.get(1)?.trim()
+            val number = Regex("""^chapter-(.+)$""").find(chapterSlug)?.groupValues?.get(1)?.trim()
+                ?: label?.let { Regex("""^([0-9]+(?:\.[0-9]+)?)""").find(it)?.groupValues?.get(1) }
             val chapterTitle = label?.replace(Regex("""^[0-9]+(?:\.[0-9]+)*\s*[:\-–]?\s*"""), "")?.trim()
                 ?.takeIf { it.isNotBlank() }
             val time = Regex("""<time[^>]*datetime="([^"]+)"""").find(block)?.groupValues?.get(1)
@@ -246,8 +248,14 @@ class RawkumaSource(
     }
 
     internal fun parsePages(html: String): List<String> {
-        val section = Regex("""(?s)<section[^>]+data-image-data[^>]*>(.*?)</section>""")
-            .find(html)?.groupValues?.get(1) ?: html
+        // The reader used to wrap pages in <section data-image-data>; the Nuxt reader puts them in
+        // <img class="fitWidth readerPage"> inside .readerPages, so match that class first and fall
+        // back to the whole document.
+        val section = Regex("""(?s)<div[^>]+class="[^"]*readerPages[^"]*"[^>]*>(.*?)</div>\s*</div>""")
+            .find(html)?.groupValues?.get(1)
+            ?: Regex("""(?s)<section[^>]+data-image-data[^>]*>(.*?)</section>""")
+                .find(html)?.groupValues?.get(1)
+            ?: html
         val images = Regex("""<img[^>]+>""").findAll(section).mapNotNull { imgSrc(it.value) }
             .map(::absUrl)
             .filter { "cdn.rawkuma.com" in it }
@@ -261,33 +269,25 @@ class RawkumaSource(
     private suspend fun matureQuery(): String =
         if (mature()) "" else "&genre_exclude=adult,smut,ecchi,mature,hentai"
 
-    private suspend fun nonce(force: Boolean): String? {
-        val now = System.currentTimeMillis()
-        val cached = searchNonce
-        if (!force && cached != null && now - searchNonceAt < NONCE_TTL_MS) return cached
-        val html = get("$base/library/") ?: return cached
-        val fresh = Regex("""admin-ajax\.php\?nonce=([A-Za-z0-9]+)(?:&|&amp;|&#0*38;)action=search""")
-            .find(html)?.groupValues?.get(1)
-            ?: Regex("""nonce=([A-Za-z0-9]+)""").find(html)?.groupValues?.get(1)
-            ?: return cached
-        searchNonce = fresh
-        searchNonceAt = now
-        return fresh
-    }
-
     @Suppress("UNCHECKED_CAST")
     private fun bookJsonLd(html: String): Map<String, Any?>? {
-        val scripts = Regex("""(?s)<script type="application/ld\+json">(.*?)</script>""").findAll(html)
+        // Nuxt emits one schema-org graph; the series node is an entry of @graph, not the root.
+        val scripts = Regex("""(?s)<script type="application/ld\+json"[^>]*>(.*?)</script>""").findAll(html)
         for (m in scripts) {
             val parsed = runSuspendCatching { mapAdapter.fromJson(m.groupValues[1].trim()) as? Map<*, *> }.getOrNull()
                 ?: continue
             val root = parsed.entries.associate { it.key.toString() to it.value }
-            val types = when (val t = root["@type"]) {
-                is List<*> -> t.mapNotNull { it?.toString() }
-                is String -> listOf(t)
-                else -> emptyList()
+            val nodes = (root["@graph"] as? List<*>)?.mapNotNull { it as? Map<*, *> }?.map { n ->
+                n.entries.associate { e -> e.key.toString() to e.value }
+            } ?: listOf(root)
+            for (node in nodes) {
+                val types = when (val t = node["@type"]) {
+                    is List<*> -> t.mapNotNull { it?.toString() }
+                    is String -> listOf(t)
+                    else -> emptyList()
+                }
+                if (types.any { it == "Book" || it == "ComicSeries" }) return node
             }
-            if (types.any { it == "Book" || it == "ComicSeries" }) return root
         }
         return null
     }
@@ -324,7 +324,7 @@ class RawkumaSource(
         val match = tags.lastOrNull { tag ->
             val alt = Regex("""alt="([^"]*)"""", RegexOption.IGNORE_CASE).find(tag.value)?.groupValues?.get(1)
             alt != null && htmlLine(alt).equals(title, ignoreCase = true)
-        } ?: tags.lastOrNull { "wp-content/uploads" in it.value }
+        } ?: tags.lastOrNull { "wp-content/uploads" in it.value || "cdn.rawkuma.com" in it.value }
         return match?.value?.let(::imgSrc)?.let(::absUrl)
     }
 
@@ -385,6 +385,5 @@ class RawkumaSource(
     private companion object {
         const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
         const val NETWORK_TIMEOUT_MS = 6_000L
-        const val NONCE_TTL_MS = 10 * 60_000L
     }
 }
