@@ -8,6 +8,7 @@ import { donateRoutes } from "./routes/donate.js";
 import { googleAuthRoutes } from "./routes/googleAuth.js";
 import { profileRoutes } from "./routes/profile.js";
 import { syncRoutes } from "./routes/sync.js";
+import { watchLeaderboardRoutes } from "./routes/watchLeaderboard.js";
 
 export async function buildApp(options?: { logger?: boolean }): Promise<FastifyInstance> {
   const enableLogger = options?.logger ?? true;
@@ -34,5 +35,6 @@ export async function buildApp(options?: { logger?: boolean }): Promise<FastifyI
   await app.register(commentRoutes);
   await app.register(communityRoutes);
   await app.register(communitySocialRoutes);
+  await app.register(watchLeaderboardRoutes);
   return app;
 }

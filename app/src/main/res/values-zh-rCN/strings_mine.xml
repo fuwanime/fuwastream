@@ -384,4 +384,14 @@
     <string name="mine_recap_daily_avg">%1$d 分钟</string>
     <string name="mine_recap_per_day">日均</string>
     <string name="mine_recap_busiest">最活跃月份：%1$s（%2$d 分钟）</string>
+    <string name="leaderboard_watch_title">观看排行榜</string>
+    <string name="leaderboard_watch_time_tab">观看时长</string>
+    <string name="leaderboard_watch_streak_tab">连续天数</string>
+    <string name="leaderboard_streak_days">%1$d 天</string>
+    <string name="leaderboard_your_rank">我的排名</string>
+    <string name="leaderboard_unranked">未上榜</string>
+    <string name="leaderboard_hide_me">隐藏我</string>
+    <string name="leaderboard_hide_me_desc">你的名字不会出现在观看排行榜上。</string>
+    <string name="leaderboard_watch_empty">排行榜还没有人。先看一集，再同步。</string>
+    <string name="leaderboard_watch_entry_desc">看看谁看得最多、连续天数最长。</string>
 </resources>

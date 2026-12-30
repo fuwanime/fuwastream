@@ -1685,6 +1685,123 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
     }
   });
 
+  await t.test("watch leaderboard ranks total time and streak from synced days", async () => {
+    const tag = Math.random().toString(36).slice(2, 8);
+    // Direct inserts, not /auth/register: that route has a 15-per-minute IP limiter which this
+    // suite already spends elsewhere, and the leaderboard does not care how the user was created.
+    const mk = async (name: string) => {
+      const username = `${name}_${tag}`;
+      const id = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO users (username, password_hash) VALUES ($1, 'scrypt:00:00') RETURNING id`,
+          [username]
+        )
+      ).rows[0].id;
+      const sid = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO user_sessions (user_id, token_hash, device_name, expires_at)
+           VALUES ($1, $2, 'Device-Watch', now() + interval '1 day') RETURNING id`,
+          [id, hashToken(generateRefreshToken())]
+        )
+      ).rows[0].id;
+      return { id, username, token: await signAccessToken(id, sid) };
+    };
+    const heavy = await mk("heavy");
+    const streakKing = await mk("streaker");
+    const quiet = await mk("quiet");
+
+    const push = async (user: { token: string }, days: Array<[number, number]>) => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/v1/sync/push",
+        headers: { authorization: `Bearer ${user.token}` },
+        payload: {
+          items: days.map(([day, ms]) => ({
+            entityType: "watch_daily",
+            entityKey: String(day),
+            payload: { day, watchedMs: ms },
+            clientUpdatedAt: Date.now(),
+          })),
+        },
+      });
+      assert.equal(res.statusCode, 200);
+    };
+
+    // 20 days ago baseline so the fixture is independent of when the suite runs.
+    const base = 20_000;
+    // heavy: huge total, but the days are scattered so the streak stays short.
+    await push(heavy, [[base, 40 * 3600_000], [base + 2, 40 * 3600_000], [base + 4, 40 * 3600_000]]);
+    // streakKing: 6 consecutive days over the 10-minute threshold, smaller total.
+    await push(streakKing, Array.from({ length: 6 }, (_, i) => [base + 10 + i, 20 * 60_000] as [number, number]));
+    // quiet: sub-threshold time, so neither board shows them.
+    await push(quiet, [[base + 30, 60_000]]);
+
+    // The push handler recomputes asynchronously; the refresh endpoint is the deterministic path.
+    for (const u of [heavy, streakKing, quiet]) {
+      const r = await app.inject({
+        method: "POST",
+        url: "/api/v1/community/leaderboard/watch/refresh",
+        headers: { authorization: `Bearer ${u.token}` },
+        payload: {},
+      });
+      assert.equal(r.statusCode, 200);
+    }
+
+    const timeBoard = await app.inject({ method: "GET", url: "/api/v1/community/leaderboard/watch?board=time" });
+    assert.equal(timeBoard.statusCode, 200);
+    const timeEntries = timeBoard.json().entries as Array<{ username: string; totalWatchMs: number; rank: number }>;
+    const heavyRow = timeEntries.find((e) => e.username === heavy.username);
+    assert.ok(heavyRow, "heavy user must appear on the watch-time board");
+    assert.equal(heavyRow!.totalWatchMs, 3 * 40 * 3600_000);
+    // Scattered days mean a 1-day streak, so the streak board must not rank them first.
+    // 60 seconds is real watch time, so it ranks on the time board — but it is under the
+    // 10-minute streak threshold, so the streak board must not carry it.
+    assert.ok(timeEntries.some((e) => e.username === quiet.username), "any watched time ranks on the time board");
+
+    const streakBoard = await app.inject({ method: "GET", url: "/api/v1/community/leaderboard/watch?board=streak" });
+    assert.equal(streakBoard.statusCode, 200);
+    const streakEntries = streakBoard.json().entries as Array<{ username: string; bestStreak: number }>;
+    const kingRow = streakEntries.find((e) => e.username === streakKing.username);
+    assert.ok(kingRow, "streak king must appear on the streak board");
+    assert.equal(kingRow!.bestStreak, 6);
+    const heavyStreak = streakEntries.find((e) => e.username === heavy.username);
+    assert.equal(heavyStreak?.bestStreak, 1, "scattered days are a one-day streak");
+    assert.ok(
+      !streakEntries.some((e) => e.username === quiet.username),
+      "time under the 10-minute threshold must not count as a streak day"
+    );
+
+    // The caller sees their own standing even from outside the top list.
+    const withViewer = await app.inject({
+      method: "GET",
+      url: "/api/v1/community/leaderboard/watch?board=time",
+      headers: { authorization: `Bearer ${heavy.token}` },
+    });
+    const own = withViewer.json().entries.find((e: { username: string }) => e.username === heavy.username);
+    assert.equal(own?.isSelf, true, "own row is flagged for highlighting");
+    assert.equal(withViewer.json().standing.value, 3 * 40 * 3600_000);
+
+    // Opting out removes the row from both boards.
+    const optOut = await app.inject({
+      method: "POST",
+      url: "/api/v1/community/leaderboard/watch/settings",
+      headers: { authorization: `Bearer ${heavy.token}` },
+      payload: { optOut: true },
+    });
+    assert.equal(optOut.statusCode, 200);
+    const afterOptOut = await app.inject({ method: "GET", url: "/api/v1/community/leaderboard/watch?board=time" });
+    assert.ok(
+      !(afterOptOut.json().entries as Array<{ username: string }>).some((e) => e.username === heavy.username),
+      "opted-out user must be hidden"
+    );
+
+    // Bad board name is rejected rather than silently defaulting.
+    const bad = await app.inject({ method: "GET", url: "/api/v1/community/leaderboard/watch?board=donuts" });
+    assert.equal(bad.statusCode, 400);
+
+    await pool.query("DELETE FROM users WHERE id = ANY($1::uuid[])", [[heavy.id, streakKing.id, quiet.id]]);
+  });
+
   await t.test("register without email succeeds and allows username login", async () => {
     const uNoEmail = `noemail_${suffix}`;
     const pw = "NoEmailPass123!";

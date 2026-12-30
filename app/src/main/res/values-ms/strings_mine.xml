@@ -384,4 +384,14 @@
     <string name="mine_recap_daily_avg">%1$d min</string>
     <string name="mine_recap_per_day">purata/hari</string>
     <string name="mine_recap_busiest">Paling aktif: %1$s (%2$d minit)</string>
+    <string name="leaderboard_watch_title">Papan penonton</string>
+    <string name="leaderboard_watch_time_tab">Jumlah tonton</string>
+    <string name="leaderboard_watch_streak_tab">Streak</string>
+    <string name="leaderboard_streak_days">%1$d hari</string>
+    <string name="leaderboard_your_rank">Kedudukan anda</string>
+    <string name="leaderboard_unranked">Belum tersenarai</string>
+    <string name="leaderboard_hide_me">Sembunyikan saya</string>
+    <string name="leaderboard_hide_me_desc">Nama anda tidak akan muncul di papan penonton.</string>
+    <string name="leaderboard_watch_empty">Belum ada sesiapa di papan. Tonton dahulu, kemudian segerakkan.</string>
+    <string name="leaderboard_watch_entry_desc">Lihat siapa paling banyak menonton dan streak terpanjang.</string>
 </resources>
