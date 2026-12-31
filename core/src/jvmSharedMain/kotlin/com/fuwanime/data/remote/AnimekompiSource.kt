@@ -60,7 +60,7 @@ fun wibLocalTime(isoUtc: String): String {
 }
 
 /**
- * Animekompi (v11.animekompi.sbs) additive anime source. The site is a Vue SPA over a plain
+ * Animekompi (v12.animekompi.sbs) additive anime source. The site is a Vue SPA over a plain
  * JSON API at /api, so no HTML scraping is needed — every endpoint returns structured JSON.
  * Re-verify endpoint shapes before reuse; they are not a documented contract.
  *
@@ -404,7 +404,8 @@ class AnimekompiSource(
     private fun JSONArray?.orEmpty(): JSONArray = this ?: JSONArray("[]")
 
     companion object {
-        const val BASE = "https://v11.animekompi.sbs"
+        // v11 now 301s every path to v12; point at v12 directly so each request skips a redirect.
+        const val BASE = "https://v12.animekompi.sbs"
         private const val EMBED_TIMEOUT_S = 6L
         private val BATCH_SLUG = Regex("""(^|-)batch(-|$)""")
         private val DIRECT_EXTENSIONS = listOf(".mp4", ".m3u8", ".webm", ".mkv", ".mpd")
