@@ -20,13 +20,14 @@ class SourceHostOverrideTest {
 
     @Test fun rawkumaParsesTitlesServedFromTheOverrideHostOnly() {
         val s = RawkumaSource(client, remoteHost = { "new-raw.example.org" })
-        val html = """<a href="https://new-raw.example.org/manga/one-piece/"><h3>One Piece</h3></a>"""
+        // Nuxt markup: /series/ cards, chapterRowV11 rows. The host-override contract is unchanged.
+        val html = """<article class="card"><a href="https://new-raw.example.org/series/one-piece" class="title mangaLink">One Piece</a></article>"""
         assertEquals("rk:one-piece", s.parseSearch(html).single().id)
         // A link on another host (including the old one) is not trusted once the base moved.
         assertTrue(s.parseSearch(html.replace("new-raw.example.org", "rawkuma.net")).isEmpty())
         assertTrue(s.parseSearch(html.replace("new-raw.example.org", "new-raw.example.org.evil.io")).isEmpty())
         assertTrue("new-raw.example.org" in s.dohHosts)
-        val chap = """<div data-chapter-number="1"><a href="https://new-raw.example.org/manga/x/chapter-1.9/"><span>Chapter 1</span></a></div>"""
+        val chap = """<div class="chapterRowV11"><a href="https://new-raw.example.org/series/x/chapter/1.9" class="chapterMainLink">Chapter 1.9</a></div>"""
         assertEquals(1, s.parseChapters(chap, "x").size)
     }
 
