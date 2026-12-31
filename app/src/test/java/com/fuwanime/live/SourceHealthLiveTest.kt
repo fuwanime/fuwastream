@@ -100,12 +100,30 @@ class SourceHealthLiveTest {
             probe("kk", { kk.search(titles["kk"]!!).map { it.id } }, { kk.chapters(it).map { c -> c.id } }, { kk.pages(it) }),
             probe("mp", { mp.search(titles["mp"]!!).map { it.id } }, { mp.chapters(it).map { c -> c.id } }, { mp.pages(it) }),
             probe("rk", { rk.search(titles["rk"]!!).map { it.id } }, { rk.chapters(it).map { c -> c.id } }, { rk.pages(it) }),
-            probe("ak", { ak.search(titles["ak"]!!).map { it.id } }, { ak.episodes(it).map { e -> e.id } }, { ak.stream(it).sources.map { s -> s.toString() } }),
             // probe() feeds the chapter step's value into the pages step, but for novels that value
             // is a chapter *number* while chapterText() needs the novel *slug* — the old lambda
             // therefore requested /novel/<number>/chapter-1 and got a 404. Probe one chapter of the
             // first browsed slug directly instead of chaining through the chapter number.
         )
+        // Animekompi: search("One Piece") returns Movies first, and a movie's only sources are embed
+        // hosts (short.icu, berkasdrive, terabox) that need JavaScript — 0 resolvable streams, which
+        // reads as a broken source. The TV series resolves through its Blogger source, so probe that
+        // instead of whatever ranks first.
+        results += runBlocking {
+            val hits = ak.search(titles["ak"]!!)
+            val tv = hits.firstOrNull { it.type.equals("TV", ignoreCase = true) } ?: hits.firstOrNull()
+            val eps = if (tv == null) emptyList() else runCatching { ak.episodes(tv.id) }.getOrDefault(emptyList())
+            val ep = eps.firstOrNull()
+            val sources = if (ep == null) emptyList() else runCatching { ak.stream(ep.id).sources }.getOrDefault(emptyList())
+            JSONObject().put("id", "ak")
+                .put("status", if (sources.isNotEmpty()) "ok" else "broken")
+                .put("step", if (tv == null) "search" else if (eps.isEmpty()) "episodes" else "stream")
+                .put(
+                    "detail",
+                    if (sources.isNotEmpty()) "${sources.size} sources from a ${tv?.type ?: "?"} title"
+                    else "0 sources (${tv?.type ?: "no tv result"})",
+                )
+        }
         results += runBlocking {
             val slug = novel.browse().firstOrNull()?.slug
             val pages = if (slug == null) emptyList() else {
