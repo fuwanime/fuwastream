@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/Bahasa-ID%20%C2%B7%20MS%20%C2%B7%20EN%20%C2%B7%20ZH-0B0A0F?style=flat-square&labelColor=0B0A0F&color=1F1C27" alt="Bahasa Indonesia, Melayu, Inggris, Mandarin">
 </p>
 
-[**Download Rilis Terbaru (APK · .msi · .deb)**](https://github.com/fuwanime/fuwastream/releases/latest) &nbsp;·&nbsp; [**Gabung Komunitas**](https://chat.whatsapp.com/BD9q9veoNaAIhkdneKD4us) &nbsp;·&nbsp; [**Laporkan Bug**](https://github.com/fuwanime/fuwastream/issues)
+[**Download Rilis Terbaru (APK · .msi · .deb)**](https://github.com/fuwanime/fuwastream/releases/latest) &nbsp;·&nbsp; [**Dukung di Trakteer**](https://trakteer.id/fuwanime) &nbsp;·&nbsp; [**Gabung Komunitas**](https://chat.whatsapp.com/BD9q9veoNaAIhkdneKD4us) &nbsp;·&nbsp; [**Laporkan Bug**](https://github.com/fuwanime/fuwastream/issues)
 
 <br>
 
@@ -252,6 +252,17 @@ fuwastream/
 1. **Fork** repository ini dan buat branch per perubahan.
 2. Uji perubahanmu (`gradle :core:desktopTest :app:testDebugUnitTest :desktop:test -PskipRust=true`, dan `npm test` di `server/account-api` bila mengubah server).
 3. Kirim **Pull Request** dengan penjelasan singkat dan bukti uji. Ide fitur atau laporan bug masuk ke [Issues](https://github.com/fuwanime/fuwastream/issues).
+
+## Dukung FuwaStream
+
+FuwaStream gratis, tanpa iklan, dan tanpa akun wajib. Biaya domain, server, dan pengembangan ditutup dari dukungan sukarela:
+
+<p>
+  <a href="https://trakteer.id/fuwanime"><img src="https://img.shields.io/badge/Trakteer-Dukung%20FuwaStream-FF5D6C?style=for-the-badge&labelColor=0B0A0F&logo=heart&logoColor=FFFFFF" alt="Dukung FuwaStream di Trakteer"></a>
+</p>
+
+- **Dukung lewat [Trakteer](https://trakteer.id/fuwanime)** — sekali atau rutin, sebesar apa pun. Pendukung muncul di papan Top Donatur dalam aplikasi dan bisa mengklaim **border avatar Supporter** dari halaman Profil.
+- **Tanpa biaya:** beri bintang pada repository ini, laporkan bug dengan detail, atau kirim PR. Semuanya membantu sama besarnya.
 
 ## Catatan konten
 
