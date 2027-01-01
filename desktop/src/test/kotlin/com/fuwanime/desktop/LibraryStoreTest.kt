@@ -32,7 +32,7 @@ class LibraryStoreTest {
     @Test fun missingFileIsEmptyState() {
         val lib = library()
         assertTrue(lib.history.isEmpty()); assertTrue(lib.favorites.isEmpty())
-        assertTrue(lib.hideMature); assertTrue(lib.autoPlayNext); assertEquals(listOf("od", "kr", "ak"), lib.order); assertEquals(1080, lib.preferredQuality)
+        assertTrue(lib.hideMature); assertTrue(lib.autoPlayNext); assertEquals(listOf("opl", "od", "kr", "ak", "ab"), lib.order); assertEquals(1080, lib.preferredQuality)
     }
 
     @Test fun progressSurvivesARestart() {
@@ -90,10 +90,10 @@ class LibraryStoreTest {
         val lib = library()
         lib.setHideMature(false); lib.setAutoPlayNext(false); lib.setOrder(listOf("ak", "kr", "od")); lib.setPreferredQuality(480); lib.setLanguage("en")
         val again = library()
-        assertFalse(again.hideMature); assertFalse(again.autoPlayNext); assertEquals(listOf("ak", "kr", "od"), again.order)
+        assertFalse(again.hideMature); assertFalse(again.autoPlayNext); assertEquals(listOf("ak", "kr", "od", "opl", "ab"), again.order)
         assertEquals(480, again.preferredQuality); assertEquals("en", again.language)
         again.setPreferredQuality(1080); assertEquals(1080, library().preferredQuality)
-        again.resetOrder(); assertEquals(listOf("od", "kr", "ak"), library().order)
+        again.resetOrder(); assertEquals(listOf("opl", "od", "kr", "ak", "ab"), library().order)
     }
 
     @Test fun importRejectsNewerFormat() {
@@ -111,7 +111,7 @@ class LibraryStoreTest {
         assertEquals(ImportResult.Done, lib.importJson(android))
         assertEquals(1_000_000L, lib.history.single().positionMs)
         assertEquals(setOf("od:frieren", "kr:op"), lib.favoriteIds)
-        assertEquals(listOf("ak", "od", "kr"), lib.order)
+        assertEquals(listOf("ak", "od", "kr", "opl", "ab"), lib.order)
     }
 
     @Test fun importTakesTheFilesProgressWhenItIsNewer() {
@@ -142,7 +142,7 @@ class LibraryStoreTest {
         val lib = library()
         lib.setPreferredQuality(480); lib.setHideMature(false)
         lib.importJson(android) // the file has source_order and theme_mode only
-        assertEquals(480, lib.preferredQuality); assertFalse(lib.hideMature); assertEquals(listOf("ak", "od", "kr"), lib.order)
+        assertEquals(480, lib.preferredQuality); assertFalse(lib.hideMature); assertEquals(listOf("ak", "od", "kr", "opl", "ab"), lib.order)
     }
 
     @Test fun stateFromANewerVersionIsSetAsideNotOverwritten() {

@@ -334,10 +334,13 @@ test("account-api Postgres integration suite", { skip: !hasDb }, async (t) => {
        ON CONFLICT (id) DO UPDATE SET unit_price = EXCLUDED.unit_price, goal_title = EXCLUDED.goal_title,
          goal_target = EXCLUDED.goal_target, goal_collected = EXCLUDED.goal_collected, history_complete = TRUE, updated_at = now()`
     );
+    // Pin both tips inside the current month window. Using "now() - 1 day" breaks on the 1st of the
+    // month: periodStart("month") is 00:00 Jakarta, so yesterday's tip falls outside and donors[0]
+    // is undefined. now() is always >= that boundary.
     await pool.query(
       `INSERT INTO trakteer_supports (id, supporter_name, is_anonym, quantity, unit_name, unit_price, message, created_at)
-       VALUES ($1, $2, FALSE, 10, 'Cendol', 5000, 'hi', now() - interval '1 day'),
-              ($3, $4, FALSE, 1, 'Cendol', 5000, NULL, now() - interval '2 days')
+       VALUES ($1, $2, FALSE, 10, 'Cendol', 5000, 'hi', now()),
+              ($3, $4, FALSE, 1, 'Cendol', 5000, NULL, now() - interval '1 minute')
        ON CONFLICT (id) DO NOTHING`,
       [`it_${suffix}_1`, topName, `it_${suffix}_2`, otherName]
     );

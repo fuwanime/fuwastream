@@ -25,6 +25,11 @@
 -keep class com.fuwanime.data.account.** { *; }
 -keep class com.fuwanime.data.comments.** { *; }
 -keep class com.fuwanime.data.community.** { *; }
+# Leaderboard, donate, meta and sync DTOs (@JsonClass): same Moshi reflection rule as above.
+-keep class com.fuwanime.data.leaderboard.** { *; }
+-keep class com.fuwanime.data.donate.** { *; }
+-keep class com.fuwanime.data.meta.** { *; }
+-keep class com.fuwanime.data.sync.** { *; }
 
 # Rust core: JNA loads the library and reflects on the generated UniFFI bindings; RustCore is found by name (NativeCore).
 -keep class com.sun.jna.** { *; }
